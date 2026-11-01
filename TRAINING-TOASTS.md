@@ -31,6 +31,10 @@ newest at the top. Sources are under `website/training/` — search the file for
 | Tindeq Arcade | This browser can't connect to a Tindeq Progressor. Use Chrome or Edge on Android or a computer - or hold the screen to play. | Warning | Until closed | The page opens in a browser without Web Bluetooth | gaps/main.js | Yes | Text, with its link, is the `#noBluetoothToast` template in gaps/index.html |
 | Tindeq Arcade | The Progressor's battery is low | Warning | Until closed | The Progressor reports low power | gaps/progressor.js | No | |
 | Tindeq Arcade | The Progressor disconnected | Info | 5.2 s | The Progressor drops out without being disconnected in the app | gaps/progressor.js | Yes | |
+| Entorns | Zeroed | Info | 5.2 s | Zeroing either Progressor from the cog | entorns/main.js | No | |
+| Entorns | The left Progressor's battery is low / The right Progressor's battery is low | Warning | Until closed | That Progressor reports low power | gaps/progressor.js | No | The Arcade's, with the side named |
+| Entorns | The left Progressor disconnected / The right Progressor disconnected | Info | 5.2 s | That Progressor drops out without being disconnected in the app | gaps/progressor.js | No | The Arcade's, with the side named |
+| Entorns | New high score | Info | 5.2 s | A run's score passes the best on the device, of its kind | entorns/main.js | No | As the Arcade's |
 | Tabata | Routine saved | Info | 5.2 s | SAVE in repeater mode, with a name not saved before | tabata/main.js | Yes | |
 | Tabata | Routine updated | Info | 5.2 s | SAVE in repeater mode, with the name of a routine already saved: its settings are replaced | tabata/main.js | Yes | Names match whatever their capitals |
 | Tabata | Reset the session to open a routine | Warning | 5.2 s | A routine tapped under the cog while a session is under way | tabata/main.js | Yes | |

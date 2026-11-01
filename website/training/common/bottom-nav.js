@@ -43,6 +43,8 @@
                 <path d="M40,8 H60 M50,8 V20"/>
             </g>
             <path fill="currentColor" d="M50,56 V30 A26,26 0 0 1 72.5,69 Z"/>`) },
+        "entorns" : { "name" : "Entorns", "icon" : svg("0 0 100 100",
+            `<path fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" d="M14,92 V34 H40 V92 M60,92 V12 H86 V92"/>`) },
         "gaps" : { "name" : "Tindeq Arcade", "icon" : svg("0 0 100 100",
             `<path fill="none" stroke="currentColor" stroke-width="8" d="M44,43.7 L34.6,28.3 L8,71.7 H38.8 L65.4,28.3 L92,71.7 H47.2"/>`) },
         "trad" : { "name" : "Outside", "icon" : svg("0 0 100 100",

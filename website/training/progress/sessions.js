@@ -128,6 +128,8 @@
           "line" : tabataSession, "minutes" : entry => ranFor(entry, tabataSeconds(entry)) },
         // a run on the screen is a game, not training
         { "key" : "gapsLog", "name" : "Tindeq Arcade", "href" : "/training/gaps/", "kind" : "Other",
+          "line" : gapsSession, "keep" : entry => entry.input === "tindeq", "minutes" : entry => count(entry.time) / 60 },
+        { "key" : "entornsLog", "name" : "Entorns", "href" : "/training/entorns/", "kind" : "Other",
           "line" : gapsSession, "keep" : entry => entry.input === "tindeq", "minutes" : entry => count(entry.time) / 60 }
     ];
 

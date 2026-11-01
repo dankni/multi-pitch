@@ -1,9 +1,10 @@
 /* A Tindeq Progressor over Web Bluetooth - Chrome and Edge, not iOS. The protocol
    is Tindeq's sample client, github.com/blims/Tindeq-Progressor-API: one byte
    commands to the control point, and notifications on the data point of a
-   response code, a length, then the payload, all little endian. */
+   response code, a length, then the payload, all little endian.
+   One a call, so Entorns can have a left and a right; label names it in a toast. */
 
-const progressor = (function(){
+function makeProgressor(label = "Progressor"){
     const service = "7e4e1701-1ea6-40c9-9dcc-13d34ffead57";
     const dataPoint = "7e4e1702-1ea6-40c9-9dcc-13d34ffead57";
     const controlPoint = "7e4e1703-1ea6-40c9-9dcc-13d34ffead57";
@@ -60,7 +61,7 @@ const progressor = (function(){
             batteryAsked = false;
             self.onChange();
         } else if(code === response.lowPower){
-            toast("The Progressor's battery is low", null, true, true);   // up until closed, so it isn't missed mid-pull
+            toast("The " + label + "'s battery is low", null, true, true);   // up until closed, so it isn't missed mid-pull
         }
     }
 
@@ -70,7 +71,7 @@ const progressor = (function(){
         self.kg = 0;
         self.batteryMv = null;
         setStatus("off");
-        if(!leaving){ toast("The Progressor disconnected"); }
+        if(!leaving){ toast("The " + label + " disconnected"); }
         leaving = false;
     }
 
@@ -127,4 +128,4 @@ const progressor = (function(){
     }
 
     return self;
-})();
+}

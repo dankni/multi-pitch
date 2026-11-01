@@ -8,7 +8,7 @@
    the one before it for a big release (v180.0). It is the app version shown in
    the apps. */
 
-const CACHE_VERSION = 'v181.10';
+const CACHE_VERSION = 'v182.0';
 const CACHE_NAME = 'training-' + CACHE_VERSION;
 
 // Everything an app needs with no network. Add to it when you add a file.
@@ -142,13 +142,37 @@ const SHELL = [
     '/img/favicon/apple-icon-180x180.png'
 ];
 
+/* A hidden app's own files, kept only once it has been added on the Apps page,
+   which asks for them by name, so not everyone downloads it */
+const HIDDEN = {
+    'entorns': ['/training/entorns/', '/training/entorns/main.js', '/training/entorns/style.css']
+};
+
+function cacheFiles(cache, urls){
+    return cache.addAll(urls.map(url => new Request(url, { cache: 'reload' })));
+}
+
 /* All or nothing - half a shell is worse than none - and past the browser's
-   own cache, so an install can't pick up a copy the deploy has just replaced. */
+   own cache, so an install can't pick up a copy the deploy has just replaced.
+   A hidden app the last version kept is kept again, but its failing doesn't
+   fail the install. */
 self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' }))))
+            .then(cache => cacheFiles(cache, SHELL)
+                .then(() => Promise.all(Object.values(HIDDEN).map(urls =>
+                    caches.match(urls[0]).then(kept => kept ? cacheFiles(cache, urls) : null).catch(() => null)))))
             .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('message', event => {
+    const urls = HIDDEN[event.data && event.data.cache];
+    if(!urls){ return; }
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then(cache => cache.match(urls[0]).then(kept => kept ? null : cacheFiles(cache, urls)))
+            .catch(() => {})
     );
 });
 
