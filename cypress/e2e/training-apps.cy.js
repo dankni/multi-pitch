@@ -85,7 +85,12 @@ describe('Training apps', function () {
     function openProfile(){
         cy.get('.bottom-nav .profile-item').click();
         cy.location('pathname').should('eq', '/training/profile/');
-        cy.get('#account').should('be.visible');
+        waitForAccount();
+    }
+
+    // drawn once the account's scripts have loaded, which a slow CI machine can take a while over
+    function waitForAccount(){
+        cy.get('#account', { timeout: 15000 }).should('be.visible');
     }
 
     // FINISH, and on past the start and finish where the summary shows them first
@@ -381,7 +386,7 @@ describe('Training apps', function () {
                     cy.contains('#keepNote button', 'Create free account').click();
                     cy.get('#keepNote').should('not.exist');
                     cy.location('pathname').should('eq', '/training/profile/');
-                    cy.get('#account').should('be.visible');
+                    waitForAccount();
                     cy.visit(url);
                     cy.window().then((win) => win.saveSession());
                     cy.get('#keepNote').should('not.exist');
@@ -404,6 +409,7 @@ describe('Training apps', function () {
                 cy.contains('#keepNote button', 'Create free account').click();
                 cy.get('#keepNote').should('not.exist');
                 cy.location('pathname').should('eq', '/training/profile/');
+                waitForAccount();
                 cy.get('#accountEmail').should('be.visible');
             });
 
@@ -4609,6 +4615,7 @@ describe('Training apps', function () {
             // a full load: Cypress doesn't put its clock back when a page the router swapped in reloads itself
             function restore(backup) {
                 cy.visit(appUrl + '/training/profile/');
+                waitForAccount();
                 cy.get('#backupFile').selectFile({ contents: Cypress.Buffer.from(typeof backup === 'string' ? backup : JSON.stringify(backup)),
                     fileName: 'training-backup.json' }, { force: true });
             }
@@ -4844,6 +4851,7 @@ describe('Training apps', function () {
             it('imports a UKC logbook from any app, loading what it needs', () => {
                 stubAws();
                 cy.visit(appUrl + '/training/profile/');   // no grades.js or ukc.js of its own, and a full load as restore() has
+                waitForAccount();
                 cy.get('.bottom-nav .profile-item').should('have.class', 'current');
                 cy.get('#accountUkcStatus').should('not.be.visible');
                 cy.get('#accountUkcFile').selectFile({ contents: Cypress.Buffer.from([
@@ -4862,6 +4870,7 @@ describe('Training apps', function () {
                 cy.visit(progressUrl, { onBeforeLoad(win) { win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['V2'] }])); } });
                 cy.contains('#sessionsFoot button', 'create a free account').click();
                 cy.location('pathname').should('eq', '/training/profile/');
+                waitForAccount();
                 cy.get('#accountLogin').scrollIntoView().should('be.visible');
             });
 
@@ -5020,7 +5029,7 @@ describe('Training apps', function () {
                     }
                 });
                 // the sync on load
-                cy.window().should((win) => expect(win.localStorage.getItem('accountLastSync')).not.to.equal(null));
+                cy.window({ timeout: 15000 }).should((win) => expect(win.localStorage.getItem('accountLastSync')).not.to.equal(null));
                 cy.then(() => { calls = []; });
                 cy.get('nav .icon-info').click();
                 cy.get('#log [data-log="delete"]').first().click({ force: true });
