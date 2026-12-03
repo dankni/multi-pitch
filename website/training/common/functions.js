@@ -128,8 +128,9 @@ function drawTopNav(){
     let nav = document.querySelector("body > nav:not(.bottom-nav)");
     if(nav === null || nav.querySelector(".left-nav") !== null){ return; }
     let info = nav.dataset.info;
+    // the cog only where there is a settings panel - the Profile page has none
     let left = (info === undefined ? "" : `<button type="button" class="icon-button demo-icon icon-info" data-action="openInfoBox" aria-label="${info || "About this training app"}"></button>`)
-        + '<button type="button" class="icon-button demo-icon icon-cog" data-action="openSettings" aria-label="Settings"></button>';
+        + (document.getElementById("settings") === null ? "" : '<button type="button" class="icon-button demo-icon icon-cog" data-action="openSettings" aria-label="Settings"></button>');
     let right = '<button type="button" id="fullscreen" class="icon-button demo-icon icon-resize-full" data-action="fullscreen" aria-label="Toggle fullscreen" hidden></button>'
         + ("sound" in nav.dataset ? '<button type="button" id="sound" class="icon-button demo-icon icon-volume-high" data-action="toggleSound" aria-label="Toggle sound"></button>' : "");
     nav.insertAdjacentHTML("afterbegin", `<div class="left-nav">${left}</div>`);
@@ -353,11 +354,7 @@ function hideKeepNote(){
 // at the sign up rather than the backup above it
 function keepNoteAccount(){
     hideKeepNote();
-    loadAccount().then(() => {
-        drawAccountPanel();
-        openOverlay("account");
-        document.getElementById("accountLogin").scrollIntoView();
-    });
+    goToProfile("#accountLogin");
 }
 
 // iOS can clear a site's storage. Not asked elsewhere, as Firefox makes it a permission prompt
@@ -608,6 +605,48 @@ function resetSavePanel(){
     setSessionTitle("");
 }
 
+/* Each app's icon, by its folder: the bottom nav's and the logs'. The same icons the app cards on the overview wear. */
+var trainingAppIcons = {
+    "rings" : { "viewBox" : "0 0 100 126", "inner" : `<path fill="currentColor" fill-rule="evenodd" d="M11.5,0 C5.5,0.5 1,7 0,19 C0,29 2.2,37 4.5,44 C6.8,52 11,62 13.1,69 C15.2,82 18.6,97 20.9,107 C23,116 33,126 46,126 L54,126 C67,126 77,116 79.1,107 C81.4,97 84.8,82 86.9,69 C89,62 93.2,52 95.5,44 C97.8,37 100,29 100,19 C99,7 94.5,0.5 88.5,0 C85,3.5 81.5,8 78,8 C69,7 61,2.5 50,2.5 C39,2.5 31,7 22,8 C18.5,8 15,3.5 11.5,0 Z M26.5,22.5 H73.5 A8,8 0 0 1 81.5,30.5 V38.5 A8,8 0 0 1 73.5,46.5 H26.5 A8,8 0 0 1 18.5,38.5 V30.5 A8,8 0 0 1 26.5,22.5 Z M32,60 H68 A7,7 0 0 1 75,67 V75 A7,7 0 0 1 68,82 H32 A7,7 0 0 1 25,75 V67 A7,7 0 0 1 32,60 Z M38,94 H62 A6,6 0 0 1 68,100 V105 A6,6 0 0 1 62,111 H38 A6,6 0 0 1 32,105 V100 A6,6 0 0 1 38,94 Z"/>` },
+    "timer" : { "glyph" : "icon-ccw" },
+    "gilford" : { "glyph" : "icon-ok" },
+    "boulder" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12,34 C11,26 15,22 22,22 L86,20 C92,20 94,26 93,33 C92,50 86,62 76,70 C67,77 58,80 50,80 C40,80 30,75 23,66 C16,57 13,45 12,34 Z"/>
+            <path d="M20,31 C41,38 70,37 86,27"/>
+            <circle cx="52" cy="54" r="11"/>
+        </g>
+        <circle fill="currentColor" cx="52" cy="54" r="4"/>` },
+    "endurance" : { "viewBox" : "0 0 100 100", "inner" : `<path fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M6,56 H26 L36,28 L52,76 L62,50 L70,56 H94"/>` },
+    "loft" : { "glyph" : "icon-mic" },
+    "dansloft" : { "viewBox" : "0 0 100 100", "inner" : `<path fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" d="M7,68 V55.2 L39,32 H43.4 L93,63 V68 Z"/>` },
+    "nohangs" : { "viewBox" : "0 0 100 100", "inner" : `<rect fill="currentColor" x="18" y="4" width="64" height="14" rx="3"/>
+        <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M30,18 L50,48 L70,18"/>
+            <circle cx="50" cy="32" r="8"/>
+            <path d="M50,40 V70 L40,94 M50,70 L60,94"/>
+        </g>
+        <path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M22,97.5 H78"/>` },
+    "tabata" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round">
+            <circle cx="50" cy="56" r="36"/>
+            <path d="M40,8 H60 M50,8 V20"/>
+        </g>
+        <path fill="currentColor" d="M50,56 V30 A26,26 0 0 1 72.5,69 Z"/>` },
+    "gaps" : { "viewBox" : "0 0 100 100", "inner" : `<path fill="none" stroke="currentColor" stroke-width="8" d="M44,43.7 L34.6,28.3 L8,71.7 H38.8 L65.4,28.3 L92,71.7 H47.2"/>` },
+    "maxpull" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"><path d="M14,72 A38,38 0 1 1 86,72"/><path d="M50,62 L68,36"/></g><circle fill="currentColor" cx="50" cy="62" r="7"/>` },
+    "trad" : { "viewBox" : "0 0 100 100", "inner" : `<g transform="rotate(30 50 50)">
+            <path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="4" stroke-linejoin="round" d="M39,5 Q50,0 61,5 L57,25 Q50,21 43,25 Z M46,9 Q50,7 54,9 V19 Q50,17 46,19 Z"/>
+            <path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M50,24 Q56,52 50,80"/>
+            <path fill="none" stroke="currentColor" stroke-width="4.5" d="M50,78 C41,84 42,96 50,96 C58,96 59,84 50,78 Z"/>
+        </g>` }
+};
+
+function appIcon(page, cls){
+    let icon = trainingAppIcons[page];
+    if(!icon){ return ""; }
+    return icon.glyph ? `<i class="demo-icon ${icon.glyph} ${cls}" aria-hidden="true"></i>`
+        : `<svg class="${cls}" viewBox="${icon.viewBox}" aria-hidden="true" focusable="false">${icon.inner}</svg>`;
+}
+
 /* ================= The activity log =================
    Drawn into #log as a table, one row a session. An app describes its own:
 
@@ -647,21 +686,37 @@ function drawSessionLog(view){
         holder.innerHTML = "<p>No sessions saved yet.</p>";
         return;
     }
-    holder.innerHTML = `<table class="log-table">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Session</th>
-                <th class="log-rating">${sessionLogView.unrated ? "" : "Rating"}</th>
-                <th><span class="sr-only">Delete</span></th>
-            </tr>
-        </thead>
-        <tbody>${log.map(sessionLogRow).join("")}</tbody>
-    </table>`;
+    holder.innerHTML = `<div class="log-list">${log.map(sessionLogRow).join("")}</div>`;
     let row = holder.querySelector(".log-new");
     logHighlight = null;
     // once the info panel it is in is open
     if(row !== null){ setTimeout(() => row.scrollIntoView({ "block" : "nearest" }), 100); }
+    if(view){ editFromLink(); }
+}
+
+// The Logs page's Edit: /training/boulder/#edit-12 reopens session 12, once the page is drawn
+function editFromLink(){
+    let match = /^#edit-(\d+)$/.exec(location.hash);
+    if(match === null || !sessionLogView.onEdit){ return; }
+    history.replaceState(history.state, "", location.pathname + location.search);
+    let id = Number(match[1]);
+    setTimeout(() => sessionLogView.onEdit(id), 0);
+}
+
+/* A session in a log, folded: the date, the app's icon, its title (or the app's
+   name) and the chevron over the summary and the face. Open, the note and the
+   buttons. With neither, it doesn't open.
+     { date, icon, name, titled, summary (html), face (html), note, buttons (html), isNew } */
+function logEntry(row){
+    let head = `<span class="log-top"><span class="log-date">${escapeHtml(logDate(row.date))}</span>`
+        + `<span class="log-icon">${row.icon || ""}</span>`
+        + `<span class="log-name${row.titled ? " log-title" : ""}">${escapeHtml(row.name)}</span>`;
+    let line = `<span class="log-line"><span class="log-summary">${row.summary}</span>${row.face || ""}</span>`;
+    let body = (row.note ? `<p class="log-note">${escapeHtml(row.note)}</p>` : "")
+        + (row.buttons ? `<p class="log-buttons">${row.buttons}</p>` : "");
+    let cls = "log-entry" + (row.isNew ? " log-new" : "");
+    if(body === ""){ return `<div class="${cls}"><div class="log-head">${head}</span>${line}</div></div>`; }
+    return `<details class="${cls}"><summary>${head}${foldChevron}</span>${line}</summary><div class="log-body">${body}</div></details>`;
 }
 
 /* With sessions in it, the log is what the info panel opens on: the cards above
@@ -701,14 +756,6 @@ function sessionStars(entry){
     return `<span class="rating-face rating-${value}" role="img" aria-label="Rated ${value} of 5">${ratingFace(value)}</span>`;
 }
 
-function logButton(action, id, icon, label){
-    return `<button type="button" class="icon-button demo-icon ${icon}" data-log="${action}" data-id="${id}" aria-label="${label}"></button>`;
-}
-
-// The Tindeq mark, two peaks, after a session that was pulled on a Progressor
-var tindeqMark = '<svg class="tindeq-mark" viewBox="0 0 100 100" role="img" aria-label="pulled on a Tindeq Progressor">'
-    + '<path fill="none" stroke="currentColor" stroke-width="9" d="M44,43.7 L34.6,28.3 L8,71.7 H38.8 L65.4,28.3 L92,71.7 H47.2"/></svg>';
-
 // No rating for a view that says it has none, as a game with a score
 function logStars(entry){
     return sessionLogView.unrated ? "" : sessionStars(entry);
@@ -719,25 +766,40 @@ function logComment(entry){
     return sessionLogView.comment ? sessionLogView.comment(entry) : entry.comment;
 }
 
-// The title typed for a session, on a line of its own over what the app makes of it
+// The title typed for a session, if any
 function logTitle(entry){
-    return typeof entry.title === "string" && entry.title !== ""
-        ? `<span class="log-title">${escapeHtml(entry.title.slice(0, titleLimit))}</span><br />` : "";
+    return typeof entry.title === "string" ? entry.title.slice(0, titleLimit) : "";
+}
+
+// This app's icon and name, for its own log
+function thisApp(){
+    let match = /^\/training\/([a-z]+)\//.exec(location.pathname);
+    let heading = document.querySelector("nav h1");
+    return { "icon" : match ? appIcon(match[1], "log-app-icon") : "", "name" : heading ? heading.textContent.trim() : "" };
+}
+
+function logButton(action, entry, icon, label){
+    return `<button type="button" class="icon-button demo-icon ${icon}" data-log="${action}" data-id="${entry.id}"`
+        + ` aria-label="${label} session ${logDate(entry.date)}"></button>`;
 }
 
 function sessionLogRow(entry){
     let described = sessionLogView.describe(entry);
-    let when = logDateParts(entry.date);
-    let date = logDate(entry.date);
-    let note = logComment(entry) ? logButton("note", entry.id, "icon-note", "Read the note from " + date) : "";
-    let edit = sessionLogView.onEdit && !entry.readOnly ? logButton("edit", entry.id, "icon-wrench", "Edit session " + date) : "";
-    let remove = entry.readOnly ? "" : " " + logButton("delete", entry.id, "icon-trash", "Delete session " + date);
-    return `<tr${logHighlight !== null && entry.id === logHighlight ? " class=\"log-new\"" : ""}>
-        <td class="log-date">${when.day}${when.year === "" ? "" : `<br /><span class="log-year">${when.year}</span>`}</td>
-        <td>${logTitle(entry)}${described.title}${described.detail ? `<br /><span class="log-detail">${described.detail}</span>` : ""}</td>
-        <td class="log-rating">${logStars(entry)}</td>
-        <td class="log-actions">${note}${edit}${remove}</td>
-    </tr>`;
+    let app = thisApp();
+    let title = logTitle(entry);
+    let edit = sessionLogView.onEdit && !entry.readOnly ? logButton("edit", entry, "icon-wrench", "Edit") : "";
+    let remove = entry.readOnly ? "" : logButton("delete", entry, "icon-trash", "Delete");
+    return logEntry({
+        "date" : entry.date,
+        "icon" : app.icon,
+        "name" : title || app.name,
+        "titled" : title !== "",
+        "summary" : described.title + (described.detail ? ` <span class="log-detail">· ${described.detail}</span>` : ""),
+        "face" : logStars(entry),
+        "note" : logComment(entry),
+        "buttons" : edit + remove,
+        "isNew" : logHighlight !== null && entry.id === logHighlight
+    });
 }
 
 function logClicked(event){
@@ -745,11 +807,6 @@ function logClicked(event){
     if(button === null){ return; }
     let id = Number(button.dataset.id);
     let action = button.dataset.log;
-    if(action === "note"){
-        event.stopPropagation();   // or the page's own listener closes it again
-        let entry = sessionLogEntries().find(item => item.id === id);
-        showNote(button, logComment(entry), logStars(entry), "Note from " + logDate(entry.date));
-    }
     if(action === "edit"){ sessionLogView.onEdit(id); }
     // asked in a toast first - see confirmToast()
     if(action === "delete"){
@@ -1109,11 +1166,11 @@ function hideToast(box){
 /* ================= Overlays =================
    Info behind the i, settings behind the cog. One at a time; CSS holds the page
    still behind whichever is open. */
-var overlays = ["about", "settings", "account"];
+var overlays = ["about", "settings"];
 
-/* These three sit between the navs, which stay up, and close from the button that
+/* These two sit between the navs, which stay up, and close from the button that
    opened them, the page's name, the current page's in the bottom nav, or Escape. */
-var navPanels = { "about" : "openInfoBox", "settings" : "openSettings", "account" : "openAccount" };
+var navPanels = { "about" : "openInfoBox", "settings" : "openSettings" };
 
 function showNavPanel(){
     let open = Object.keys(navPanels).filter(isOpen);
@@ -1154,7 +1211,6 @@ function toggleOverlay(id, button){
 }
 
 function openInfoBox(button){ toggleOverlay("about", button); }
-function hideAccount(){ closeOverlay("account"); }
 function hideAbout(){ closeOverlay("about"); }
 function openSettings(button){ toggleOverlay("settings", button); }
 function hideSettings(){ closeOverlay("settings"); }
@@ -1278,9 +1334,8 @@ function tagFeedbackLinks(){
     });
 }
 
-/* The account and the backup file, behind the person at the top right of every
-   page. Their scripts load when it is first tapped - or straight away when signed
-   in, so every page syncs. */
+/* The account and the backup file, on the Profile page. Their scripts load there -
+   or straight away on every page when signed in, so every page syncs. */
 var accountRefreshKey = "accountRefresh";
 var accountLoading = null;
 var accountFiles = ["grades.js", "ukc.js", "gilford-routes.js", "dansloft-routes.js", "charts.js", "apps.js", "aws4fetch.js", "backup.js", "account.js"];
@@ -1306,12 +1361,13 @@ function loadAccount(){
     return accountLoading;
 }
 
-function openAccount(button){
-    if(button && isOpen("account")){ return closeOverlay("account"); }
-    loadAccount().then(() => {
-        drawAccountPanel();
-        openOverlay("account");
-    });
+function goToProfile(hash){
+    let url = "/training/profile/" + (hash || "");
+    window.trainingGo ? trainingGo(url) : location.assign(url);
+}
+
+function openAccount(){
+    goToProfile();
 }
 
 // outlined, and solid while signed in
@@ -1320,25 +1376,10 @@ var personIcon = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
     + '<g class="person-solid" fill="currentColor"><circle cx="8" cy="4.75" r="3.5"/>'
     + '<path d="M1.2 15.2c0-3.7 3-6.1 6.8-6.1s6.8 2.4 6.8 6.1c0 .45-.35.8-.8.8H2c-.45 0-.8-.35-.8-.8z"/></g></svg>';
 
-function addAccountButton(){
-    let side = document.querySelector("nav .right-nav");
-    if(side === null){ return; }
-    let button = document.createElement("button");
-    button.type = "button";
-    button.className = "icon-button account-button";
-    button.dataset.action = "openAccount";
-    button.innerHTML = personIcon;
-    side.prepend(button);   // floated right, so first is furthest right
-    showSignedIn();
-}
-
-// Filled in while signed in, and said so
+// The bottom nav's Profile, filled in while signed in
 function showSignedIn(){
-    let button = document.querySelector("nav .account-button");
-    if(button === null){ return; }
     let signedIn = localStorage.getItem(accountRefreshKey) !== null;
-    button.classList.toggle("signed-in", signedIn);
-    button.setAttribute("aria-label", signedIn ? "Account and backup, signed in" : "Account and backup");
+    document.querySelectorAll(".bottom-nav .profile-item").forEach(item => item.classList.toggle("signed-in", signedIn));
 }
 
 // A restored backup file reloads the page, and says what it added once it has
@@ -1431,7 +1472,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // hidden where the browser can't go full screen, which an iPhone can't, and in the home screen app
     let full = document.getElementById("fullscreen");
     if(full !== null && document.documentElement.requestFullscreen && document.fullscreenEnabled !== false && !installedApp()){ full.hidden = false; }
-    addAccountButton();
     showRestored();
     if(localStorage.getItem(accountRefreshKey) !== null){ loadAccount().then(() => { if(signedIn()){ syncNow(); } }); }
     loadAnalytics();

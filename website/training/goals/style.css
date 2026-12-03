@@ -134,6 +134,25 @@
 }
 @keyframes goal-grow { from { width: 0; } }
 
+/* how far past it a met goal went, in the end of its bar once grown - a bar tall enough to hold it */
+.goal.over .goal-bar {
+    height: 16px;
+}
+.goal-over {
+    position: absolute;
+    right: var(--s2);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--surface);
+    font-size: var(--t-xs);
+    font-weight: 700;
+    line-height: 1;
+}
+.goal-list[data-grow] .goal-over {
+    animation: goal-over 0.3s calc(var(--i) * 90ms + 1s) ease-out both;
+}
+@keyframes goal-over { from { opacity: 0; transform: translateY(-50%) scale(0.6); } }
+
 /* popConfetti(): a burst from the end of a met goal's bar */
 .confetti {
     position: absolute;
@@ -156,7 +175,7 @@
     100% { transform: translate(var(--x), calc(var(--y) + 14px)) rotate(var(--r)) scale(1); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .goal-list[data-grow] .goal-bar > span {
+    .goal-list[data-grow] .goal-bar > span, .goal-list[data-grow] .goal-over {
         animation: none;
     }
 }

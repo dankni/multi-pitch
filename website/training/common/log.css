@@ -24,27 +24,6 @@
     margin-right: var(--s2);
 }
 /* Started and finished, once the session is finished */
-.session-times {
-    display: none;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--s2) var(--s4);
-    margin-top: var(--s3);
-}
-[data-state="saving"] .session-times {
-    display: flex;
-}
-#sessionBar .session-times label {
-    margin-right: 0;
-}
-.session-times .field {
-    margin-left: var(--s2);
-}
-.session-length {
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-}
 #sessionBar h3 {
     font-size: 44px;
     margin: var(--s3) 0 0;

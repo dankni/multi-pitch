@@ -90,11 +90,34 @@
     width: 24px;
     height: 24px;
 }
-#summarySave .session-times {
-    display: flex;
+/* A timed session's start and finish, a step of their own before the rest: data-step on the panel */
+.summary-times {
+    display: none;
+    text-align: center;
 }
-#summarySave .session-times label {
+#finishSummary[data-step] .summary-times {
+    display: block;
+}
+#finishSummary[data-step] #summaryCharts, #finishSummary[data-step] #summarySave,
+#finishSummary[data-step] #saveSession, #finishSummary[data-step] .summary-share-icon {
+    display: none;
+}
+.session-times {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s3);
+    margin: var(--s5) 0;
+}
+.session-times label {
+    margin: 0;
+}
+.session-times .field {
+    margin-left: var(--s2);
+}
+.session-length {
     font-size: var(--t-sm);
+    color: var(--ink-2);
 }
 
 /* back from the summary: RESET and DELETE SAVE in place of DISCARD, see drawStoredActions() */

@@ -1,8 +1,9 @@
-/* The summary a session opens on at FINISH: the app's name, the climbs by grade
+/* The summary a session opens on at FINISH. A timed one (app.timed, or a session
+   with a start) first shows only its start and finish, to put right, and NEXT
+   on to the rest: the app's name, the climbs by grade
    against the last session saved in the same app, drawn as the progress page
    draws them (common/charts.js), the heart rate (common/heartrate.js) where
-   there is any, then the save panel (#endingDiv, and a log.js app's
-   start and finish times) moved in under them, and a share of the lot as one
+   there is any, then the save panel (#endingDiv) moved in under them, and a share of the lot as one
    picture. A full screen panel, as the overlays are.
 
    The title, note and rating show as they were put in, with a pencil to edit
@@ -78,9 +79,44 @@ function climbFigures(width){
     }).join("");
 }
 
+/* Started and finished, to put right before saving: a start forgotten until the
+   second climb, or a finish tapped on the drive home. A time is on the session's
+   date, and a finish before the start is the next morning. */
+function clockTime(at){
+    let when = new Date(at);
+    return String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
+}
+
+function drawSessionTimes(){
+    if(document.getElementById("sessionStart") === null || session === null){ return; }
+    document.getElementById("sessionStart").value = session.start ? clockTime(session.start) : "";
+    document.getElementById("sessionFinish").value = session.finish ? clockTime(session.finish) : "";
+    document.getElementById("sessionLengthShown").innerText = sessionLength(sessionTiming(session));
+}
+
+// Both read back, so they land on the same day whichever was changed
+function setSessionTime(){
+    if(!session){ return; }
+    let start = document.getElementById("sessionStart").value;
+    let finish = document.getElementById("sessionFinish").value;
+    // local time, with no zone given
+    if(start){ session.start = Date.parse(session.date + "T" + start); }
+    if(finish){ session.finish = Date.parse(session.date + "T" + finish); }
+    if(session.start && session.finish && session.finish < session.start){ session.finish += 86400000; }
+    keepSession();
+    storeChange();
+    drawSessionTimes();
+}
+
+// NEXT: from the times on to the rest of the summary
+function showSummaryResults(){
+    document.getElementById("finishSummary").removeAttribute("data-step");
+    drawSummary();
+}
+
 function drawSummary(){
     let panel = document.getElementById("finishSummary");
-    if(panel === null || !isOpen("finishSummary") || session === null){ return; }
+    if(panel === null || !isOpen("finishSummary") || session === null || panel.hasAttribute("data-step")){ return; }
     let width = Math.round(document.getElementById("summaryCharts").clientWidth) || 320;
     summaryWidth = width;
     let heartSvg = typeof heartChartSvg === "function" ? heartChartSvg(width) : "";
@@ -104,7 +140,6 @@ function openSummary(){
         summaryMoved.push([element, placeholder]);
         into.appendChild(element);
     };
-    move(document.querySelector(".session-times"), save);
     move(document.getElementById("endingDiv"), save);
     move(document.getElementById("saveSession"), document.getElementById("summaryActions"));
     drawSummaryNotes();
@@ -120,6 +155,9 @@ function openSummary(){
         button.innerText = "DONE";
     }
     showKeepNote();
+    let timed = app.timed || typeof session.start === "number";
+    document.getElementById("finishSummary").toggleAttribute("data-step", timed);
+    if(timed){ drawSessionTimes(); }
     openOverlay("finishSummary");
     drawSummary();
 }
@@ -326,6 +364,14 @@ function drawSummaryMarkup(){
     document.body.insertAdjacentHTML("beforeend", `
         <aside id="finishSummary" class="overlay summary">
             <h2><span id="summaryName"></span><button type="button" class="icon-button summary-share-icon" data-action="shareSummary" aria-label="Share the summary"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10.5H6.5a1.5 1.5 0 0 0-1.5 1.5v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/></g></svg></button></h2>
+            <div class="summary-times" id="summaryTimes">
+                <div class="session-times">
+                    <label>Started <input type="time" class="field" id="sessionStart" data-change="setSessionTime" /></label>
+                    <label>Finished <input type="time" class="field" id="sessionFinish" data-change="setSessionTime" /></label>
+                    <span class="session-length" id="sessionLengthShown"></span>
+                </div>
+                <button type="button" id="summaryNext" data-action="showSummaryResults"><i class="demo-icon icon-ok"></i>NEXT</button>
+            </div>
             <div id="summaryCharts">
                 <div id="summaryClimbs"></div>
                 <div id="summaryHeart"></div>

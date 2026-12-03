@@ -19,11 +19,7 @@
 .ukc-prompt a {
     text-decoration: underline;
 }
-/* Bouldering or routes, and the table of it: a colour for each grade the charts
-   count, and a row that fits a phone */
-.conversion-picker .nice-radios + label {
-    max-width: 120px;
-}
+/* The table of conversions: a colour for each grade the charts count, and a row that fits a phone */
 .conversion-table {
     font-size: var(--t-sm);
 }
@@ -54,10 +50,6 @@
 .overlay .conversion-note {
     margin: var(--s4) auto 0;
 }
-.conversion-picker.picker {
-    margin-left: auto;
-    margin-right: auto;
-}
 .performance {
     margin: var(--s5) auto var(--s6);
 }
@@ -77,7 +69,6 @@
     white-space: nowrap;
 }
 .conversion-picker.picker {
-    max-width: calc(2 * 120px + 2px + 6px);
     margin-top: calc(-1 * var(--s1));
 }
 /* every figure the same: caption, total, chart, key */
@@ -164,8 +155,7 @@
     border: 1px dashed var(--grid);
     border-radius: var(--r-lg);
 }
-/* Every app's log on one page: the apps' .log-table, but on the page rather
-   than in a black overlay, so the stripe and the star follow the theme */
+/* Every app's log on one page, as the apps' logs are drawn */
 .sessions {
     margin: var(--s5) auto var(--s3);
 }
@@ -225,23 +215,6 @@
     .calendar .day {
         animation: none;
     }
-}
-.sessions .log-table tbody tr:nth-child(even) {
-    background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
-}
-.log-app {
-    white-space: nowrap;
-}
-/* a title can wrap, or a long one would widen the column off a phone */
-.log-app .log-title {
-    white-space: normal;
-}
-.log-app a {
-    color: var(--link);
-    text-decoration: none;
-}
-.log-app a:hover, .log-app a:focus {
-    text-decoration: underline;
 }
 
 /* Side by side on a wide screen, top aligned */

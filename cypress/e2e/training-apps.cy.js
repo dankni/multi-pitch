@@ -81,6 +81,33 @@ describe('Training apps', function () {
             value: { requestDevice: () => Promise.resolve(device) } });
     }
 
+    // The Profile page, from the bottom nav: the account, the backup and the UKC import
+    function openProfile(){
+        cy.get('.bottom-nav .profile-item').click();
+        cy.location('pathname').should('eq', '/training/profile/');
+        cy.get('#account').should('be.visible');
+    }
+
+    // FINISH, and on past the start and finish where the summary shows them first
+    function finish(){
+        cy.get('#finishButton').click();
+        cy.get('body').then(($body) => {
+            let next = $body.find('#finishSummary[data-step] #summaryNext');
+            if(next.length){ cy.wrap(next).click(); }
+        });
+    }
+
+    // A session in an app's log opened, if it folds, and what is inside it
+    function openLog(index = 0){
+        cy.get('#log .log-entry').eq(index).then(($entry) => {
+            if($entry.is('details') && !$entry.prop('open')){ cy.wrap($entry).find('summary').click(); }
+        });
+        return cy.get('#log .log-entry').eq(index);
+    }
+    const logEdit = (index) => openLog(index).find('[data-log="edit"]');
+    const logDelete = (index) => openLog(index).find('[data-log="delete"]');
+    const logNote = (index) => openLog(index).find('.log-note');
+
     // A stand-in Progressor: its data point fires what a test sends, and the
     // control point keeps every command written to it
     function fakeProgressor(win) {
@@ -265,7 +292,7 @@ describe('Training apps', function () {
             runSession(2);   // past the month's 1
             cy.tick(100);
             cy.get('.toast').should('not.exist');
-            cy.get('#finishButton').click();
+            finish();
             cy.tick(100);
             cy.get('.toast').should('have.length', 1)
                 .and('contain', "That's your longest session this month. You're getting strong!");
@@ -279,7 +306,7 @@ describe('Training apps', function () {
                 }
             });
             runSession(2);
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#finishSummary').should('be.visible');
             cy.get('#summaryName').should('have.text', 'Lap Timer');
             cy.get('#summaryClimbs .summary-total').should('have.text', '2 boulders · 3 last session');
@@ -306,19 +333,19 @@ describe('Training apps', function () {
             it('shows from the first session on an iPhone, and once a session after that', () => {
                 visitOn(iPhone);
                 runSession(1);
-                cy.get('#finishButton').click();
+                finish();
                 cy.tick(100);
                 cy.get('#keepNote.toast.warn').should('be.visible').and('contain', "Your iPhone can clear your sessions if you don't visit for a week.");
                 cy.get('@persist').should('have.been.calledOnce');
                 cy.get('[data-action="backToSession"]').click();
                 cy.get('#keepNote').should('not.exist');
-                cy.get('#finishButton').click();
+                finish();
                 cy.get('#finishSummary').should('be.visible');
                 cy.get('#keepNote').should('not.exist');
                 cy.get('#saveSession').click();
                 cy.get('nav .icon-info').click();
                 runSession(1);
-                cy.get('#finishButton').click();
+                finish();
                 cy.tick(100);
                 cy.get('#keepNote').should('be.visible');
             });
@@ -326,8 +353,9 @@ describe('Training apps', function () {
             it('says nothing on a session reopened from the log', () => {
                 visitOn(iPhone, (win) => win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['V2'], rating: 0 }])), appUrl + '/training/boulder/');
                 cy.get('nav .icon-info').click();
-                cy.get('#log .icon-wrench').click();
-                cy.get('#finishButton').click();
+                cy.get('#log summary').first().click();
+            cy.get('#log [data-log="edit"]').should('be.visible').click();
+                finish();
                 cy.get('#finishSummary').should('be.visible');
                 cy.get('#keepNote').should('not.exist');
             });
@@ -335,7 +363,7 @@ describe('Training apps', function () {
             it('names an iPad, even one reporting itself as a Mac', () => {
                 visitOn(iPad);
                 runSession(1);
-                cy.get('#finishButton').click();
+                finish();
                 cy.get('#keepNote').should('contain', 'Your iPad can clear');
             });
 
@@ -352,7 +380,8 @@ describe('Training apps', function () {
                     cy.tick(100);
                     cy.contains('#keepNote button', 'Create free account').click();
                     cy.get('#keepNote').should('not.exist');
-                    cy.get('#account').should('have.class', 'open');
+                    cy.location('pathname').should('eq', '/training/profile/');
+                    cy.get('#account').should('be.visible');
                     cy.visit(url);
                     cy.window().then((win) => win.saveSession());
                     cy.get('#keepNote').should('not.exist');
@@ -367,44 +396,38 @@ describe('Training apps', function () {
                 cy.get('#keepNote.toast').should('be.visible');
             });
 
-            it('opens the account over the summary, at the sign up', () => {
+            it('goes from the summary to the Profile page, at the sign up', () => {
                 visitOn(iPhone);
-                cy.get('nav .account-button').click();   // the panel drawn before the summary
-                cy.get('#account').should('have.class', 'open');
-                cy.get('nav .account-button').click();
                 runSession(1);
-                cy.get('#finishButton').click();
+                finish();
                 cy.tick(100);
                 cy.contains('#keepNote button', 'Create free account').click();
                 cy.get('#keepNote').should('not.exist');
-                cy.get('#account').should('have.class', 'open');
+                cy.location('pathname').should('eq', '/training/profile/');
                 cy.get('#accountEmail').should('be.visible');
-                cy.get('nav .account-button').should('be.visible').click();   // the nav over the summary too
-                cy.get('#account').should('not.be.visible');
-                cy.get('#finishSummary').should('be.visible');
             });
 
             it('stays away in the home screen app, signed in and off Apple devices', () => {
-                const finish = () => {
+                const finishOne = () => {
                     runSession(1);
-                    cy.get('#finishButton').click();
+                    finish();
                     cy.get('#finishSummary').should('be.visible');
                     cy.get('#keepNote').should('not.exist');
                 };
                 visitOn(iPhone, (win) => { win.navigator.standalone = true; });
-                finish();
+                finishOne();
                 visitOn(iPhone);
                 cy.window().then((win) => win.localStorage.setItem('accountRefresh', 'token'));
-                finish();
+                finishOne();
                 cy.visit(timerUrl);
-                finish();
+                finishOne();
             });
         });
 
         it('saves at FINISH, saves the stars and note as they change, and takes it out again on DELETE SAVE', () => {
             cy.visit(timerUrl);
             runSession(2);
-            cy.get('#finishButton').click();
+            finish();
             const saved = (win) => JSON.parse(win.localStorage.getItem('lapTimerLog') || '[]');
             cy.window().then((win) => expect(saved(win).map((entry) => entry.laps)).to.deep.equal([2]));
             cy.get('#saveSession').should('have.text', 'DONE');
@@ -432,7 +455,7 @@ describe('Training apps', function () {
         it('keeps the session in the log on RESET back from the summary', () => {
             cy.visit(timerUrl);
             runSession(2);
-            cy.get('#finishButton').click();
+            finish();
             cy.get('[data-action="backToSession"]').click();
             cy.get('#resetStored').click();
             cy.get('.toast.danger').should('not.exist');
@@ -446,7 +469,7 @@ describe('Training apps', function () {
             runSession(4);   // past the 3 of July
             cy.tick(100);
             cy.get('.toast').should('not.exist');
-            cy.get('#finishButton').click();
+            finish();
             cy.tick(100);
             cy.get('.toast').should('have.length', 1)
                 .and('contain', "Wow, that's your longest session ever. You're getting strong!");
@@ -455,7 +478,7 @@ describe('Training apps', function () {
         it('says nothing on FINISH of a session no longer than the month', () => {
             visitWithLaps();
             runSession(1);
-            cy.get('#finishButton').click();
+            finish();
             cy.tick(100);
             cy.get('.toast').should('not.exist');
         });
@@ -475,7 +498,7 @@ describe('Training apps', function () {
             cy.get('#primaryButton').click();
             cy.get('#lapButton').should('be.visible').and('not.be.disabled');
             cy.get('#finishButton').should('be.visible').and('not.be.disabled');
-            cy.get('#finishButton').click();
+            finish();
             // the save panel greys finish out, but LAP must not slide into its column
             cy.get('#finishButton').should('be.visible').and('be.disabled');
             cy.get('#lapButton').should('be.visible');
@@ -591,10 +614,18 @@ describe('Training apps', function () {
         it('saves a finished session to the log', () => {
             cy.visit(timerUrl);
             runSession(4);
+            // when it was started and finished first, to put right
             cy.get('#finishButton').click();
+            cy.get('#sessionStart').should('be.visible').and('have.value', '12:00');
+            cy.get('#summaryNext').click();
             cy.get('#rate4').click();
             cy.get('#saveSession').click();
             cy.get('#about').should('be.visible');
+            cy.window().then((win) => {
+                let saved = JSON.parse(win.localStorage.getItem('lapTimerLog'))[0];
+                expect(saved.start).to.be.a('number');
+                expect(saved.finish).to.be.at.least(saved.start);
+            });
             // stored as yyyy-mm-dd, listed as "13 Sep" with "2026" on the line below
             cy.get('#log').should('contain', '13 Sep').and('contain', '2026')
                 .and('contain', '4 laps').and('contain', '0:00:40');
@@ -617,7 +648,7 @@ describe('Training apps', function () {
             cy.get('body').type('{esc}');
             cy.get('#lapLabel').should('have.text', 'V3 laps');
             runSession(9);
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             cy.get('#log').should('contain', '9 laps of V3');
             cy.window().then((win) => {
@@ -663,9 +694,9 @@ describe('Training apps', function () {
         it('deletes a logged session once the delete is confirmed in a toast', () => {
             cy.visit(timerUrl);
             runSession(1);
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
-            cy.get('#log .icon-trash').click();
+            logDelete().click();
             cy.tick(100);
             cy.get('.toast.danger').should('be.visible').and('contain', 'Delete the session from');
             cy.get('.toast.danger .toast-confirm').should('have.text', 'DELETE').click();
@@ -675,22 +706,22 @@ describe('Training apps', function () {
         it('keeps a session when its delete is cancelled or the toast closed', () => {
             cy.visit(timerUrl);
             runSession(1);
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
-            cy.get('#log .icon-trash').click();
+            logDelete().click();
             cy.tick(100);
             cy.get('.toast.danger .toast-reject').click();
             cy.tick(400);
             cy.get('.toast.danger').should('not.exist');
-            cy.get('#log .icon-trash').should('have.length', 1);
-            cy.get('#log .icon-trash').click();
+            cy.get('#log [data-log="delete"]').should('have.length', 1);
+            logDelete().click();
             cy.tick(100);
             cy.get('.toast.danger .toast-close').click();
             cy.tick(400);
             cy.get('.toast.danger').should('not.exist');
-            cy.get('#log .icon-trash').should('have.length', 1);
+            cy.get('#log [data-log="delete"]').should('have.length', 1);
             cy.tick(10000);   // and it never goes ahead on its own
-            cy.get('#log .icon-trash').should('have.length', 1);
+            cy.get('#log [data-log="delete"]').should('have.length', 1);
         });
     });
 
@@ -860,11 +891,11 @@ describe('Training apps', function () {
             cy.visit(gilfordUrl);
             cy.get('#primaryButton').click();
             cy.get('#route7').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#rate3').click();
             cy.get('#saveSession').click();
             cy.get('#log').should('contain', '1 climb');
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#route7').should('have.attr', 'aria-pressed', 'true');
             cy.get('#saveSession').should('have.text', 'UPDATE SESSION');
             // the reopened session must not arrive with a stale SURE? on the button
@@ -919,7 +950,7 @@ describe('Training apps', function () {
         it('saves on FINISH, the stars saved over it, and SAVE adds no second one', () => {
             visitLoft();
             startAndCountIn();
-            cy.get('#finishButton').click();
+            finish();
             const savedLog = () => cy.window().its('localStorage').invoke('getItem', 'loftLog').then((log) => JSON.parse(log));
             savedLog().should('have.length', 1);
             cy.get('#rate3').click();
@@ -939,7 +970,7 @@ describe('Training apps', function () {
                     if (key === 'loftLog') { throw new win.DOMException('full', 'QuotaExceededError'); }
                 });
             });
-            cy.get('#finishButton').click();
+            finish();
             cy.tick(100);
             cy.get('.toast.warn').should('be.visible').and('contain', 'Session not saved');
             cy.tick(10000);
@@ -1502,15 +1533,14 @@ describe('Training apps', function () {
             });
             // a run on the screen is in the Fake log
             cy.get('#log-tap').should('be.checked');
-            cy.get('#log tbody tr').should('have.length', 1).and('contain', '180');
+            cy.get('#log .log-entry').should('have.length', 1).and('contain', '180');
             // no stars for a game, and no Tindeq mark
             cy.get('#log .rating-face, #log .tindeq-mark').should('not.exist');
             // the rest of the run behind the note button, as the other apps' notes
             cy.get('#log .log-detail').should('not.exist');
             cy.get('#stats').should('contain.text', 'Highscore 180');
             cy.get('nav .icon-info').click();
-            cy.get('#log .icon-note').click();
-            cy.get('#sessionNote').should('be.visible').and('contain', '1 wall · 3 s of pull · 0:26 played · held the screen');
+            logNote().should('be.visible').and('contain', '1 wall · 3 s of pull · 0:26 played · held the screen');
             cy.get('label[for="log-tindeq"]').click();
             cy.get('#log').should('contain', 'No sessions saved yet.');
             cy.get('nav .icon-info').click();
@@ -1623,7 +1653,7 @@ describe('Training apps', function () {
                 expect(log).to.have.length(1);
                 expect(log[0]).to.include({ routine: 'maxHang', walls: 20, input: 'tap', maxPull: 5 });
             });
-            cy.get('#log tbody tr').should('have.length', 1).and('contain', 'Max hangs');
+            cy.get('#log .log-entry').should('have.length', 1).and('contain', 'Max hangs');
             // not a score for the game to beat
             cy.window().then((win) => expect(win.eval('bestScore("tap")')).to.equal(0));
         });
@@ -2017,7 +2047,7 @@ describe('Training apps', function () {
             savedLog().its(0).should('include', { input: 'tindeq', maxPull: 20, peakKg: 5 });
             cy.get('#overStats').should('contain', 'Max pull5 kg');
             cy.get('#log-tindeq').should('be.checked');
-            cy.get('#log tbody tr').should('have.length', 1);
+            cy.get('#log .log-entry').should('have.length', 1);
             cy.get('#log .rating-face, #log .tindeq-mark').should('not.exist');
 
             // the pull through the run, a line an arm
@@ -2290,10 +2320,10 @@ describe('Training apps', function () {
             cy.get('#best').should('have.text', 'High score 800');
             cy.get('nav .icon-info').click();
             cy.get('#log-tindeq').should('be.checked');
-            cy.get('#log tbody tr').should('have.length', 1).and('contain', '800');
+            cy.get('#log .log-entry').should('have.length', 1).and('contain', '800');
             cy.get('#stats').should('contain.text', 'Highscore 800');
             cy.get('label[for="log-tap"]').click();
-            cy.get('#log tbody tr').should('have.length', 1).and('contain', '5,000');
+            cy.get('#log .log-entry').should('have.length', 1).and('contain', '5,000');
             cy.get('#stats').should('contain.text', 'Highscore 5,000');
         });
 
@@ -2560,7 +2590,7 @@ describe('Training apps', function () {
             cy.get('#discard').should('be.visible').and('contain', 'DISCARD');
             cy.get('#storedActions').should('not.be.visible');
             tap('#row-V3 .grade-add');
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#summaryBack').click();
             cy.get('#discard').should('not.be.visible');
             cy.get('#resetStored').should('be.visible');
@@ -2576,7 +2606,7 @@ describe('Training apps', function () {
             cy.get('#primaryButton').click();
             cy.get('#discard').should('be.visible');
             tap('#row-V5 .grade-add');
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#summaryBack').click();
             cy.get('#deleteSave').click();
             cy.tick(100);
@@ -2715,7 +2745,7 @@ describe('Training apps', function () {
             cy.get('#row-f6B\\+ .grade-add').click();
             cy.get('#climbCount').should('have.text', '3');
             cy.get('#summary').should('contain', 'Hardest: f6B+');
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('boulderLog'))[0].climbs).to.deep.equal(['f6B', 'f6B+', 'f6B+']));
             // reopened in V, it is still on Font's ladder as it was logged
@@ -2723,7 +2753,7 @@ describe('Training apps', function () {
             cy.get('#system-hueco').check({ force: true });
             cy.get('nav .icon-cog').click();
             cy.get('nav .icon-info').click();
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#row-f6B\\+ .grade-count').should('have.text', '2');
             cy.get('#row-f6B\\+ .route-grade').should('have.text', 'f6B+');
         });
@@ -2869,7 +2899,7 @@ describe('Training apps', function () {
             cy.get('label[for="tab-sport"]').click();
             cy.get('#row-6b .grade-add').click();
             cy.get('#row-7a .grade-add').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             cy.get('#log').should('contain', '1 boulder, 2 sport climbs').and('contain', 'hardest V3 · 7a');
             cy.window().then((win) => {
@@ -2877,7 +2907,7 @@ describe('Training apps', function () {
                 expect(saved.climbs).to.deep.equal(['V3']);
                 expect(saved.sport).to.deep.equal(['6b', '7a']);
             });
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#row-V3 .grade-count').should('have.text', '1');
             cy.get('label[for="tab-sport"]').click();
             cy.get('#row-7a .grade-count').should('have.text', '1');
@@ -2889,9 +2919,9 @@ describe('Training apps', function () {
             cy.get('.grade-harder').click();
             cy.get('.grade-harder').click();
             cy.get('#row-V12 .grade-add').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#row-V12 .grade-count').should('have.text', '1');
             cy.get('#row-V13').should('not.exist');
         });
@@ -2900,22 +2930,21 @@ describe('Training apps', function () {
             cy.visit(boulderUrl);
             cy.get('#primaryButton').click();
             cy.get('#row-V2 .grade-add').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#rate4').click();
             cy.get('#sessionComment').type('Slabby.');
             cy.get('#saveSession').click();
             cy.get('#log').should('contain', '1 boulder').and('contain', 'hardest V2');
-            // big enough to hit with a thumb, not just the 13px glyph
-            ['.icon-note', '.icon-wrench', '.icon-trash'].forEach((icon) => {
-                cy.get('#log ' + icon).then(($icon) => {
-                    const box = $icon[0].getBoundingClientRect();
+            logNote().should('be.visible').and('contain', 'Slabby.');
+            // big enough to hit with a thumb, not just the word
+            ['edit', 'delete'].forEach((action) => {
+                cy.get(`#log [data-log="${action}"]`).then(($button) => {
+                    const box = $button[0].getBoundingClientRect();
                     expect(box.width).to.be.at.least(30);
                     expect(box.height).to.be.at.least(36);
                 });
             });
-            cy.get('#log .icon-note').click();
-            cy.get('.comment-pop').should('contain', 'Slabby.');
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#climbCount').should('have.text', '1');
             cy.get('#sessionComment').should('have.value', 'Slabby.');
             cy.get('#saveSession').should('have.text', 'UPDATE SESSION');
@@ -2940,10 +2969,9 @@ describe('Training apps', function () {
             cy.get('#commentCountLine').should('not.be.visible');
             cy.get('#row-V2 .grade-add').click();
             cy.get('#rate3').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
-            cy.get('#log .icon-note').click();
-            cy.get('.comment-pop').should('contain', 'Crimpy.');
+            logNote().should('be.visible').and('contain', 'Crimpy.');
             cy.get('nav .icon-info').click();
             cy.get('#primaryButton').click();
             cy.get('#sessionComment').should('have.value', '');
@@ -2957,15 +2985,15 @@ describe('Training apps', function () {
             cy.reload();
             cy.get('#sessionTitle').should('have.value', '<b>Bold</b> limit sessio');
             cy.get('#row-V2 .grade-add').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             // over what the app makes of it, and as typed rather than as markup
             cy.get('#log .log-title').should('have.text', '<b>Bold</b> limit sessio');
             cy.get('#log .log-title b').should('not.exist');
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#sessionTitle').should('have.value', '<b>Bold</b> limit sessio');
             cy.get('#sessionTitle').clear();
-            cy.get('#finishButton').click();   // reopened, it is running again: SAVE is under FINISH
+            finish();   // reopened, it is running again: SAVE is under FINISH
             cy.get('#saveSession').click();
             cy.get('#log .log-title').should('not.exist');
             cy.window().then((win) => {
@@ -3010,7 +3038,7 @@ describe('Training apps', function () {
             tap(...times(3, '#row-V0 .grade-add'));   // 3: past the month's 2
             cy.tick(100);
             cy.get('.toast').should('not.exist');
-            cy.get('#finishButton').click();
+            finish();
             cy.tick(100);
             cy.get('.toast').should('have.length', 1)
                 .and('contain', "That's your longest session this month. You're getting strong!");
@@ -3022,14 +3050,14 @@ describe('Training apps', function () {
             tap(...times(6, '#row-V0 .grade-add'));   // 6: past July's 5
             cy.tick(100);
             cy.get('.toast').should('not.exist');
-            cy.get('#finishButton').click();
+            finish();
             cy.tick(100);
             cy.get('.toast').should('have.length', 1)
                 .and('contain', "Wow, that's your longest session ever. You're getting strong!");
             cy.get('#saveSession').click();
             cy.tick(6000);
-            cy.get('#log .icon-wrench').first().click();
-            cy.get('#finishButton').click();
+            logEdit().click();
+            finish();
             cy.tick(100);
             cy.get('.toast').should('not.exist');
         });
@@ -3057,21 +3085,25 @@ describe('Training apps', function () {
         it('puts the start and finish right when saving, and again when reopened', () => {
             cy.visit(boulderUrl);
             cy.get('#primaryButton').click();
-            cy.get('#sessionStart').should('not.be.visible');   // not until FINISH
+            cy.get('#sessionStart').should('not.exist');   // not until FINISH
             cy.get('#row-V2 .grade-add').click();
             cy.get('#finishButton').click();
+            // the times first, on their own
+            cy.get('#summaryCharts, #saveSession').should('not.be.visible');
             cy.get('#sessionStart').should('be.visible').and('have.value', '12:00');   // the frozen clock's midday
             cy.get('#sessionStart').invoke('val', '10:00').trigger('change');
             cy.get('#sessionFinish').invoke('val', '12:15').trigger('change');
             cy.get('#sessionLengthShown').should('have.text', '2h 15m');
+            cy.get('#summaryNext').click();
+            cy.get('#sessionStart').should('not.be.visible');   // and not on the rest of the summary
             cy.get('#saveSession').click();
             cy.get('#log').should('contain', '2h 15m');
             cy.window().then((win) => {
                 expect(JSON.parse(win.localStorage.getItem('boulderLog'))[0].minutes).to.equal(135);
             });
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             // reopened, they wait for FINISH as a new one's do
-            cy.get('#sessionBar #sessionStart').should('not.be.visible');
+            cy.get('#sessionStart').should('not.be.visible');
             cy.get('#finishButton').click();
             cy.get('#sessionStart').should('be.visible').and('have.value', '10:00');
             cy.get('#sessionFinish').should('have.value', '12:15');
@@ -3082,6 +3114,7 @@ describe('Training apps', function () {
             cy.get('#sessionFinish').invoke('val', '09:30').trigger('change');   // before the start: the next morning
             cy.get('#sessionLengthShown').should('have.text', '23h 30m');
             cy.get('#sessionFinish').invoke('val', '13:00').trigger('change');
+            cy.get('#summaryNext').click();
             cy.get('#saveSession').click();
             cy.window().then((win) => {
                 expect(JSON.parse(win.localStorage.getItem('boulderLog'))[0].minutes).to.equal(180);
@@ -3095,15 +3128,16 @@ describe('Training apps', function () {
                 }
             });
             cy.get('[data-action="openInfoBox"]').click();
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#discard').should('have.text', 'CANCEL EDIT');   // a saved session is only being edited, not thrown away
-            cy.get('#sessionStart').should('not.be.visible');
+            cy.get('#sessionStart').should('not.exist');
             cy.get('#finishButton').click();
             cy.get('#sessionStart').should('be.visible').and('have.value', '');
             cy.get('#sessionFinish').should('have.value', '');
             cy.get('#sessionStart').invoke('val', '18:00').trigger('change');
             cy.get('#sessionFinish').invoke('val', '19:45').trigger('change');
             cy.get('#sessionLengthShown').should('have.text', '1h 45m');
+            cy.get('#summaryNext').click();
             cy.get('#saveSession').click();
             cy.get('#sessionStart').should('not.be.visible');   // gone with the session
             cy.get('nav .icon-info').click();
@@ -3127,7 +3161,7 @@ describe('Training apps', function () {
             });
             cy.get('#primaryButton').click();
             tap('#row-V3 .grade-add', '#row-V4 .grade-add');
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#finishSummary').should('be.visible');
             cy.get('#summaryName').should('have.text', 'Gym Session');
             cy.get('#summaryHeart').should('be.empty');   // no watch
@@ -3141,7 +3175,7 @@ describe('Training apps', function () {
             cy.get('#summaryActions #saveSession').scrollIntoView().should('be.visible').and('have.text', 'DONE');
             cy.get('#summaryBack').should('have.text', 'Back').and('have.class', 'link-button');
             cy.get('#saveSession').then((done) => cy.get('#summaryBack').should((back) => expect(back[0].getBoundingClientRect().top).to.be.at.least(done[0].getBoundingClientRect().bottom)));   // under DONE
-            cy.get('#summarySave #sessionStart').should('exist');
+            cy.get('#summaryTimes').should('not.be.visible');   // asked first, and done with
             cy.get('#shareSummary').should('not.exist');   // shared from the icon by the name
             // nothing put in yet, so the fields themselves
             cy.get('#summaryNotes').should('not.be.visible');
@@ -3150,9 +3184,8 @@ describe('Training apps', function () {
             cy.get('[data-action="backToSession"]').click();
             cy.get('body').should('have.attr', 'data-state', 'running');
             cy.get('#sessionHolder #endingDiv').should('exist');
-            cy.get('#sessionBar .session-times').should('exist');
             tap('#row-V4 .grade-add');
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#summaryClimbs .summary-total').should('have.text', '3 boulders · 3 last session');
 
             cy.get('#sessionTitle').type('Crimpy');
@@ -3176,7 +3209,7 @@ describe('Training apps', function () {
             cy.get('#summaryBack').click();
             cy.get('#finishSummary').should('not.be.visible');
             cy.get('#rate4').should('be.visible').and('have.class', 'active');   // the rating on screen as the session runs
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#summaryNotes').should('be.visible').and('contain', 'Crimpy').find('.rating-face.rating-4').should('exist');
             cy.get('#sessionTitle').should('not.be.visible');
             cy.get('#summaryNotes .summary-edit').click();
@@ -3186,8 +3219,8 @@ describe('Training apps', function () {
             cy.get('#finishSummary').should('not.be.visible');
             cy.get('#sessionHolder #endingDiv #saveSession').should('exist');
             // the log opens on it, its row pulsing
-            cy.get('#log tbody tr').first().should('have.class', 'log-new');
-            cy.get('#log tr.log-new').should('have.length', 1);
+            cy.get('#log .log-entry').first().should('have.class', 'log-new');
+            cy.get('#log .log-entry.log-new').should('have.length', 1);
             cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('boulderLog'))).to.have.length(3));
         });
 
@@ -3256,6 +3289,7 @@ describe('Training apps', function () {
                 cy.window().then((win) => win.watchSays({ t: 'finish' }));
                 cy.get('body').should('have.attr', 'data-state', 'saving');
                 cy.window().should((win) => expect(lastState(win).s).to.equal('saving'));
+                cy.get('#summaryNext').click();
                 cy.get('#saveSession').click();
                 cy.window().should((win) => expect(lastState(win)).to.deep.equal({ t: 'state', m: 'ladder', s: 'idle' }));
                 cy.window().then((win) => {
@@ -3347,7 +3381,7 @@ describe('Training apps', function () {
                 cy.get('@gtag').should('have.been.calledWith', 'event', 'heart_rate_shared', { app: 'Gym Session' });
                 cy.get('[data-action="hideHeartRate"]').click();
 
-                cy.get('#finishButton').click();
+                finish();
                 cy.get('#showHeartRate').should('be.visible');   // at the end too
                 cy.get('#summaryHeart figcaption').should('have.text', 'Heart rate');   // and in the summary
                 cy.get('#summaryHeart polyline.beats').should('have.length', 1);
@@ -3371,7 +3405,7 @@ describe('Training apps', function () {
                 const wall = () => climb(100, 110).concat(flat(110, 10), climb(110, 100));
                 const metres = flat(100, 5).concat(wall(), [100.5], flat(100, 9), wall(), flat(100, 5));
                 cy.window().then((win) => metres.forEach((m, index) => win.watchSays({ t: 'alt', m: m, a: (metres.length - index) * 2 })));
-                cy.get('#finishButton').click();
+                finish();
                 cy.get('#summaryHeight figcaption').should('have.text', 'Elevation (beta)');
                 cy.get('#summaryHeight .summary-total').should('have.text', '20m up');
                 cy.get('#summaryHeight polyline.heights').should('have.length', 1);
@@ -3391,7 +3425,7 @@ describe('Training apps', function () {
                 cy.window().then((win) => win.watchSays({ t: 'hr', b: 120, a: 0 }));
                 tap('#ascent-V3 .ascent-undo');
                 cy.window().should((win) => expect(JSON.parse(win.localStorage.getItem('boulderCurrentHeart')).falls.map((each) => each[1])).to.deep.equal(['V3']));
-                cy.get('#finishButton').click();
+                finish();
                 cy.get('#summaryHeart path.fall').should('have.length', 1);
                 cy.get('#summaryHeart line.climb').should('not.exist');
                 cy.get('#summaryHeart line.axis').then((axis) => {
@@ -3503,7 +3537,7 @@ describe('Training apps', function () {
                 cy.get('#skipRest').click();
                 tickAll(4);                      // an endurance set is four laps
             }
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             cy.window().then((win) => {
                 const saved = JSON.parse(win.localStorage.getItem('enduranceLog'))[0];
@@ -3526,7 +3560,7 @@ describe('Training apps', function () {
             cy.visit(enduranceUrl);
             cy.get('#primaryButton').click();
             tickAll(4);                          // the warm up
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#finishSummary').should('be.visible');
             cy.get('#summaryName').should('have.text', 'Endurance');
             cy.get('#summaryHeart').should('be.empty');
@@ -3544,6 +3578,7 @@ describe('Training apps', function () {
             cy.get('#skipRest').click();
             tickAll(2);                          // half of set 1
             cy.get('#finishButton').should('be.visible').click();
+            cy.get('#summaryNext').click();
             cy.get('#saveSession').click();
             cy.window().then((win) => {
                 const saved = JSON.parse(win.localStorage.getItem('enduranceLog'))[0];
@@ -3628,7 +3663,7 @@ describe('Training apps', function () {
             cy.get('#primaryButton').click();
             cy.get('#row-E1 .grade-add').click();
             cy.get('#alsoOnUkc').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             // with no UKC logbook there is nothing to merge with yet
             cy.get('#log').should('contain', '1 trad climb').and('contain', 'hardest E1').and('not.contain', 'merged');
@@ -3637,7 +3672,7 @@ describe('Training apps', function () {
                 expect(saved.climbs).to.deep.equal(['E1']);
                 expect(saved.ukc).to.equal(true);
             });
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#alsoOnUkc').should('be.checked');
         });
 
@@ -3646,7 +3681,7 @@ describe('Training apps', function () {
             cy.get('#primaryButton').click();
             cy.get('#row-VS .grade-add').click();
             cy.tick(3 * 3600000 + 25 * 60000);   // three hours twenty-five at the crag
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#saveSession').click();
             cy.window().then((win) => {
                 const saved = JSON.parse(win.localStorage.getItem('tradLog'))[0];
@@ -3679,21 +3714,19 @@ describe('Training apps', function () {
             cy.get('#ukcSummary').should('have.text', 'Imported 13 Sep 2026 · 2 days, 3 climbs, in the activity log below.');
             // in the activity log with the app's own session, sport and bouldering
             // days too - but not UKC's trad climbs of the day merged here, all it had
-            cy.get('#log tbody tr').should('have.length', 3);
-            cy.get('#log tbody tr').eq(2).should('contain', '26 Jan').and('contain', '1 sport climb');
+            cy.get('#log .log-entry').should('have.length', 3);
+            cy.get('#log .log-entry').eq(2).should('contain', '26 Jan').and('contain', '1 sport climb');
             // a route beats a boulder for the day's hardest
-            cy.get('#log tbody tr').first()
+            cy.get('#log .log-entry').first()
                 .should('contain', '31 Aug').and('contain', '1 trad climb, 1 boulder')
                 .and('contain', 'hardest Goin Back (HS) · Moorhill Quarry · from UKC');
             // read only: edited in UKC, so no wrench and no bin - and no stars,
             // since UKC exports no rating
-            cy.get('#log tbody tr').first().find('.icon-wrench, .icon-trash, .rating-face').should('not.exist');
-            cy.get('#log tbody tr').first().find('.icon-note').click();
-            cy.get('.comment-pop').should('contain', 'Goin Back: Pumpy');
-            cy.get('.comment-pop-stars').should('not.exist');
+            cy.get('#log .log-entry').first().find('[data-log], .rating-face').should('not.exist');
+            logNote().should('be.visible').and('contain', 'Goin Back: Pumpy');
             // the app's own session keeps both
-            cy.get('#log tbody tr').eq(1).should('contain', '6 Aug').and('contain', 'merged with UKC')
-                .find('.icon-wrench').should('exist');
+            cy.get('#log .log-entry').eq(1).should('contain', '6 Aug').and('not.contain', 'merged with UKC')
+                .find('[data-log="edit"]').should('exist');
         });
 
         it('imports a UKC logbook from its info panel', () => {
@@ -3933,10 +3966,6 @@ describe('Training apps', function () {
             cy.get('nav .icon-info').should('have.attr', 'aria-expanded', 'false');
             cy.get('nav .icon-cog').click();
             cy.get('#settings').should('not.be.visible');
-            cy.get('nav .account-button').click();
-            cy.get('#account').should('be.visible');
-            cy.get('nav .account-button').click();
-            cy.get('#account').should('not.be.visible');
             cy.get('html').should('not.have.class', 'nav-panel');
             cy.get('nav .icon-info').click();
             cy.get('.bottom-nav .current').click();
@@ -4008,7 +4037,7 @@ describe('Training apps', function () {
                 cy.get('meta[name="apple-mobile-web-app-title"]').should('have.attr', 'content', 'Training');
                 cy.get('#fullscreen').should('be.visible').and('have.class', 'icon-resize-full');
                 cy.get('nav').should('have.css', 'background-color', 'rgb(18, 18, 18)');
-                cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4);
+                cy.get('.bottom-nav .bottom-nav-item').should('have.length', 5);
             });
         });
 
@@ -4026,17 +4055,20 @@ describe('Training apps', function () {
     describe('Bottom navigation', function () {
         it('leaves the app button empty until an app has been opened', () => {
             cy.visit(appUrl + '/training/');
-            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4);
+            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 5);
             // the overview is where you are, so Apps is not a link
             cy.get('.bottom-nav .bottom-nav-item').first().should('contain', 'Apps')
                 .and('have.attr', 'aria-current', 'page').and('not.have.attr', 'href');
-            cy.get('.bottom-nav a').first().should('contain', 'Progress').and('have.attr', 'href', '/training/progress/');
-            cy.get('.bottom-nav .bottom-nav-item').last().should('have.class', 'empty');
+            cy.get('.bottom-nav a').first().should('contain', 'Logs').and('have.attr', 'href', '/training/progress/');
+            cy.get('.bottom-nav .bottom-nav-item').eq(3).should('have.class', 'empty');
+            // and Profile last
+            cy.get('.bottom-nav .bottom-nav-item').last().should('have.class', 'profile-item').and('contain', 'Profile')
+                .and('have.attr', 'href', '/training/profile/');
         });
 
-        it('marks Progress as the page you are on', () => {
+        it('marks Logs as the page you are on', () => {
             cy.visit(appUrl + '/training/progress/');
-            cy.get('.bottom-nav .bottom-nav-item').eq(1).should('contain', 'Progress')
+            cy.get('.bottom-nav .bottom-nav-item').eq(1).should('contain', 'Logs')
                 .and('have.attr', 'aria-current', 'page');
             cy.get('.bottom-nav a').first().should('contain', 'Apps').and('have.attr', 'href', '/training/');
         });
@@ -4044,14 +4076,14 @@ describe('Training apps', function () {
         it('shows the app you are in, and links back to it from elsewhere', () => {
             cy.visit(appUrl + '/training/timer/');
             // where you are, not a link
-            cy.get('.bottom-nav .bottom-nav-item').last().should('have.class', 'current')
+            cy.get('.bottom-nav .bottom-nav-item').eq(3).should('have.class', 'current')
                 .and('contain', 'Circuit').and('not.have.attr', 'href');
             cy.get('.bottom-nav a').first().should('have.attr', 'href', '/training/');
             cy.visit(appUrl + '/training/');
-            cy.get('.bottom-nav .bottom-nav-item').last().should('contain', 'Circuit')
+            cy.get('.bottom-nav .bottom-nav-item').eq(3).should('contain', 'Circuit')
                 .and('have.attr', 'href', '/training/timer/');
             // and following it gets there
-            cy.get('.bottom-nav .bottom-nav-item').last().click();
+            cy.get('.bottom-nav .bottom-nav-item').eq(3).click();
             cy.location('pathname').should('equal', '/training/timer/');
         });
     });
@@ -4332,10 +4364,41 @@ describe('Training apps', function () {
             });
         });
 
-        it('puts a session title under the app name in the activity log', () => {
-            visitWith({ lapTimerLog: [{ id: 20, date: '2026-09-13', total: 60000, laps: 3, rating: 0, title: 'Fingers <i>off</i>' }] });
-            cy.get('#allLogs .log-app').should('contain', 'Lap Timer')
-                .find('.log-title').should('have.text', 'Fingers <i>off</i>');
+        it('puts a session title in place of the app name in the activity log, and the app name without one', () => {
+            visitWith({ lapTimerLog: [{ id: 20, date: '2026-09-13', total: 60000, laps: 3, rating: 0, title: 'Fingers <i>off</i>' },
+                                      { id: 21, date: '2026-09-12', total: 60000, laps: 2, rating: 0 }] });
+            cy.get('#allLogs .log-name').first().should('have.text', 'Fingers <i>off</i>').and('have.class', 'log-title');
+            cy.get('#allLogs .log-name').eq(1).should('have.text', 'Lap Timer').and('not.have.class', 'log-title');
+            cy.get('#allLogs .log-entry').first().find('.log-icon .log-app-icon').should('exist');
+        });
+
+        it('folds each session to its date, icon, title, summary and face, and opens on its note and wrench', () => {
+            visitWith({ boulderLog: [{ id: 7, date: '2026-09-13', climbs: ['V2', 'V4', 'V2', 'V3'], rating: 4, comment: 'Slab day',
+                                       falls: { V4: 2 }, ascents: { V2: ['flash', 'tick'], V4: ['fall', 'fall', 'tick'], V3: ['tick'] } }],
+                        rockRingsLog: [{ id: 3, date: '2026-09-12', difficulty: 'original', rating: 0 }] });
+            cy.get('#allLogs .log-entry').first().as('gym');
+            cy.get('@gym').find('.log-top').should('contain', '13 Sep 2026').and('contain', 'Gym Session');
+            cy.get('@gym').find('.log-line').should('contain', '4 boulders').and('contain', 'hardest V4');
+            cy.get('@gym').find('.log-line .rating-face.rating-4').should('be.visible');
+            cy.get('@gym').should('not.have.attr', 'open');
+            cy.get('@gym').find('summary').click();
+            cy.get('@gym').should('have.attr', 'open');
+            cy.get('@gym').find('.log-climbs').should('not.exist');
+            cy.get('@gym').find('.log-note').should('have.text', 'Slab day');
+            cy.get('@gym').find('a.icon-wrench').should('be.visible').and('have.attr', 'href', '/training/boulder/#edit-7');
+            // a Rock Rings workout has nothing inside and no way to edit it here, so it doesn't fold
+            cy.get('#allLogs .log-entry').eq(1).should('match', 'div').find('.card-chevron').should('not.exist');
+        });
+
+        it("reopens a session in its app from the Logs page's Edit", () => {
+            visitWith({ boulderLog: [{ id: 7, date: '2026-09-13', climbs: ['V2', 'V4'], rating: 4, comment: 'Slab day' }] });
+            cy.get('#allLogs summary').first().click();
+            cy.get('#allLogs a.icon-wrench').click();
+            cy.location('pathname').should('eq', '/training/boulder/');
+            cy.location('hash').should('eq', '');
+            cy.tick(10);   // reopened once the page is drawn
+            cy.get('#saveSession').should('have.text', 'UPDATE SESSION');
+            cy.get('#sessionComment').should('have.value', 'Slab day');
         });
 
         it('says there is nothing to chart with nothing logged', () => {
@@ -4348,13 +4411,14 @@ describe('Training apps', function () {
             cy.get('#ukcPrompt').should('be.visible');
         });
 
-        it('lists a Tindeq Arcade run on a Progressor with its score, the Tindeq mark and no stars, and none on the screen', () => {
+        it('lists a Tindeq Arcade run on a Progressor with its score, its app icon and no stars, and none on the screen', () => {
             visitWith({ gapsLog: [
                 { id: 1, date: '2026-09-12', score: 3000, seconds: 9, walls: 2, coins: 3, input: 'tap', maxPull: 20 },
                 { id: 2, date: '2026-09-13', score: 14900, seconds: 15, walls: 3, coins: 4, input: 'tindeq', maxPull: 20, peakKg: 14.5 }
             ] });
-            cy.get('#activity tbody tr').should('have.length', 1)
-                .and('contain', '14,900').find('.tindeq-mark').should('exist');
+            cy.get('#activity .log-entry').should('have.length', 1)
+                .and('contain', '14,900').find('.log-icon .log-app-icon').should('exist');
+            cy.get('#activity .tindeq-mark').should('not.exist');
             cy.get('#activity .rating-face').should('not.exist');
         });
 
@@ -4422,7 +4486,7 @@ describe('Training apps', function () {
             visitWith({ boulderLog: [{ id: 1, date: '2026-09-13', climbs: ['V2'], sport: ['6b', '7a', '4+'], rating: 0 }] });
             cy.get('#sportTotal').should('have.text', '3 climbs, 0 before');
             labels('#sportChart').should('include.members', ['4+', '6b', '7a']);
-            cy.get('#allLogs tbody tr').first().should('contain', 'Gym Session')
+            cy.get('#allLogs .log-entry').first().should('contain', 'Gym Session')
                 .and('contain', '1 boulder, 3 sport climbs').and('contain', 'hardest V2 · 7a');
         });
 
@@ -4430,7 +4494,7 @@ describe('Training apps', function () {
             visitWith({ boulderLog: [{ id: 1, date: '2026-09-13', climbs: [], sport: ['4a', '4c', '5b', '5c'], rating: 0 }] });
             cy.get('#sportTotal').should('have.text', '4 climbs, 0 before');
             labels('#sportChart').should('include.members', ['4', '4+', '5', '5+']);
-            cy.get('#allLogs tbody tr').first().should('contain', '4 sport climbs').and('contain', 'hardest 5c');
+            cy.get('#allLogs .log-entry').first().should('contain', '4 sport climbs').and('contain', 'hardest 5c');
             cy.get('.log-heading').should('have.text', 'Activity Log');
         });
 
@@ -4468,23 +4532,23 @@ describe('Training apps', function () {
                 cy.get('#tradFigure').should('be.visible');
                 cy.get('#ukcNote').should('not.be.visible');
                 cy.get('#tradTotal').should('have.text', '3 trad climbs, 0 before');
-                cy.get('#allLogs tbody tr').first().should('contain', 'Outside').and('contain', 'hardest VS');
+                cy.get('#allLogs .log-entry').first().should('contain', 'Outside').and('contain', 'hardest VS');
             });
 
             it('counts both when the day is not on UKC', () => {
                 visitWith({ ukcLogbook: logbook, tradLog: [session(false)] });
                 cy.get('#tradTotal').should('have.text', '6 trad climbs, 0 before');
-                cy.get('#allLogs tbody tr').should('have.length', 3);
+                cy.get('#allLogs .log-entry').should('have.length', 3);
             });
 
             it("merges the UKC day into the session, keeping the session's three over UKC's two", () => {
                 visitWith({ ukcLogbook: logbook, tradLog: [session(true)] });
                 // the app's three, and UKC's one from 6 Aug - not UKC's two from 31 Aug as well
                 cy.get('#tradTotal').should('have.text', '4 trad climbs, 0 before');
-                cy.get('#allLogs tbody tr').should('have.length', 2);
-                cy.get('#allLogs tbody tr').first().should('contain', 'Outside').and('contain', '3 trad climbs')
-                    .and('contain', 'merged with UKC');
-                cy.get('#allLogs tbody tr').eq(1).should('contain', 'UKC').and('contain', '6 Aug');
+                cy.get('#allLogs .log-entry').should('have.length', 2);
+                cy.get('#allLogs .log-entry').first().should('contain', 'Outside').and('contain', '3 trad climbs')
+                    .and('not.contain', 'merged with UKC');
+                cy.get('#allLogs .log-entry').eq(1).should('contain', 'UKC').and('contain', '6 Aug');
             });
 
             it("takes UKC's climbs and note when it has more, the session's time, and keeps UKC's sport that day", () => {
@@ -4494,14 +4558,14 @@ describe('Training apps', function () {
                 visitWith({ ukcLogbook: busier, tradLog: [{ id: 1, date: '2026-08-31', climbs: ['VS'], ukc: true, rating: 3, minutes: 240 }] });
                 // UKC's two from 31 Aug over the session's one, and its one from 6 Aug
                 cy.get('#tradTotal').should('have.text', '3 trad climbs, 0 before');
-                cy.get('#allLogs tbody tr').should('have.length', 3);
-                cy.get('#allLogs tbody tr').first().should('contain', 'Outside').and('contain', '2 trad climbs')
-                    .and('contain', 'hardest HS').and('contain', '4h 00m').and('contain', 'merged with UKC');
+                cy.get('#allLogs .log-entry').should('have.length', 3);
+                cy.get('#allLogs .log-entry').first().should('contain', 'Outside').and('contain', '2 trad climbs')
+                    .and('contain', 'hardest HS').and('contain', '4h 00m').and('not.contain', 'merged with UKC');
                 // the session has no note of its own, so it shows UKC's
-                cy.get('#allLogs tbody tr').first().find('.icon-note').click();
-                cy.get('.comment-pop').should('contain', 'Goin Back: Pumpy');
+                cy.get('#allLogs .log-entry').first().find('summary').click();
+                cy.get('#allLogs .log-entry').first().find('.log-note').should('be.visible').and('contain', 'Goin Back: Pumpy');
                 // and UKC's sport climb that day is a session of its own still
-                cy.get('#allLogs tbody tr').eq(1).should('contain', 'UKC').and('contain', '31 Aug').and('contain', '1 sport climb');
+                cy.get('#allLogs .log-entry').eq(1).should('contain', 'UKC').and('contain', '31 Aug').and('contain', '1 sport climb');
             });
         });
 
@@ -4542,8 +4606,9 @@ describe('Training apps', function () {
                 });
             }
 
+            // a full load: Cypress doesn't put its clock back when a page the router swapped in reloads itself
             function restore(backup) {
-                cy.get('nav .account-button').click();
+                cy.visit(appUrl + '/training/profile/');
                 cy.get('#backupFile').selectFile({ contents: Cypress.Buffer.from(typeof backup === 'string' ? backup : JSON.stringify(backup)),
                     fileName: 'training-backup.json' }, { force: true });
             }
@@ -4553,7 +4618,7 @@ describe('Training apps', function () {
                     win.localStorage.setItem('tabataLog', JSON.stringify([{ id: 2, date: '2026-09-11', work: 20, rest: 10, sets: 8 }]));
                     win.localStorage.setItem('tabataSettings', JSON.stringify({ work: 30, rest: 15, sets: 6 }));
                 });
-                cy.get('nav .account-button').click();
+                openProfile();
                 cy.get('#account').should('be.visible');
                 cy.contains('#account button', 'SAVE').click();
                 cy.readFile('cypress/downloads/training-backup-2026-09-13.json').then((backup) => {
@@ -4580,8 +4645,8 @@ describe('Training apps', function () {
                     },
                     settings: { boulderGradeSystem: 'british', tradGradeSystem: 'uiaa', ukcLogbook: 'x', somethingElse: 'x' }
                 });
-                // the page starts again with the sessions in it, then says so
-                cy.get('#allLogs tbody tr').should('have.length', 3);
+                // the page starts again, then says so
+                cy.location('pathname').should('eq', '/training/profile/');
                 cy.get('.toast').should('exist');
                 cy.tick(100);
                 cy.get('.toast').should('be.visible').and('contain', 'Backup restored: 2 sessions added');
@@ -4655,7 +4720,7 @@ describe('Training apps', function () {
 
             it('merges two backups: newer edits win, deletes win, settings go as a block', () => {
                 visitSeeded();
-                cy.get('nav .account-button').click();   // loads common/backup.js
+                openProfile();   // loads common/backup.js
                 cy.get('#account').should('have.class', 'open');
                 cy.window().then((win) => {
                     const backup = (logs, more) => Object.assign({ backup: 'multi-pitch training apps', version: 2, logs: logs, settings: {} }, more);
@@ -4742,8 +4807,8 @@ describe('Training apps', function () {
                         if (extra) { extra(win); }
                     }
                 });
-                cy.get('nav .account-button').click();
-                // account.js loads on the click
+                openProfile();
+                // account.js loads with the page
                 cy.get('#account').should('have.class', 'open');
             }
 
@@ -4761,23 +4826,25 @@ describe('Training apps', function () {
                 cy.get('.toast.warn').should('contain', 'Wrong email or password');
             });
 
-            it('is behind the person on every page', () => {
+            it('is a page of its own, last in the bottom nav of every page', () => {
                 stubAws();
                 cy.visit(appUrl + '/training/boulder/');
-                cy.get('nav .right-nav > :first-child').should('have.class', 'account-button').and('have.attr', 'aria-label', 'Account and backup');
-                cy.get('nav .account-button').click();
-                cy.get('#account').should('have.class', 'open');
+                cy.get('nav .account-button').should('not.exist');
+                openProfile();
+                cy.get('nav h1').should('have.text', 'Profile');
+                cy.get('.bottom-nav .profile-item').should('have.class', 'current');
                 cy.get('#account .backup').should('be.visible').and('contain', 'Old Fashioned Back up');
-                cy.get('#accountLogin').should('be.visible');
+                cy.get('#accountLogin').scrollIntoView().should('be.visible');
                 cy.get('[data-account="out"] a[href="/privacy/"]').should('have.text', 'Privacy policy');
-                cy.get('nav .account-button').click();
-                cy.get('#account').should('not.have.class', 'open');
+                // Escape leaves it be: it is the page, not a panel over one
+                cy.get('body').type('{esc}');
+                cy.get('#account').should('be.visible');
             });
 
             it('imports a UKC logbook from any app, loading what it needs', () => {
                 stubAws();
-                cy.visit(appUrl + '/training/rings/');   // no grades.js or ukc.js of its own
-                cy.get('nav .account-button').click();
+                cy.visit(appUrl + '/training/profile/');   // no grades.js or ukc.js of its own, and a full load as restore() has
+                cy.get('.bottom-nav .profile-item').should('have.class', 'current');
                 cy.get('#accountUkcStatus').should('not.be.visible');
                 cy.get('#accountUkcFile').selectFile({ contents: Cypress.Buffer.from([
                     'Name,Grade,Style,Partner(empty),Notes,Date,Crag,County,Region,Country,Pitches,Type',
@@ -4785,7 +4852,7 @@ describe('Training apps', function () {
                 ].join('\r\n')), fileName: 'dankni_Logbook_DLOG.csv' }, { force: true });
                 cy.location('pathname').should('eq', '/training/progress/');
                 cy.window().its('localStorage').invoke('getItem', 'ukcLogbook').should('contain', 'Hound Dog');
-                cy.get('nav .account-button').click();
+                openProfile();
                 cy.get('#accountUkcStatus').should('not.have.attr', 'hidden');
                 cy.get('#accountUkcImported').should('contain', 'Imported');
             });
@@ -4794,8 +4861,8 @@ describe('Training apps', function () {
                 stubAws();
                 cy.visit(progressUrl, { onBeforeLoad(win) { win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['V2'] }])); } });
                 cy.contains('#sessionsFoot button', 'create a free account').click();
-                cy.get('#account').should('have.class', 'open');
-                cy.get('#accountLogin').should('be.visible');
+                cy.location('pathname').should('eq', '/training/profile/');
+                cy.get('#accountLogin').scrollIntoView().should('be.visible');
             });
 
             it('puts the account above the backup once this device has signed in', () => {
@@ -4809,10 +4876,10 @@ describe('Training apps', function () {
                 // the backup folds away, and the account says so
                 cy.get('#accountHeading').should('have.text', 'Signed in');
                 cy.get('#accountEmailShown').should('have.text', 'climber@example.com');
-                // the person in the nav is filled in, and says so
-                cy.get('nav .account-button').should('have.class', 'signed-in').and('have.attr', 'aria-label', 'Account and backup, signed in');
-                cy.get('nav .account-button .person-solid').should('be.visible');
-                cy.get('nav .account-button .person-outline').should('not.be.visible');
+                // Profile in the bottom nav is filled in
+                cy.get('.bottom-nav .profile-item').should('have.class', 'signed-in');
+                cy.get('.bottom-nav .profile-item .person-solid').should('be.visible');
+                cy.get('.bottom-nav .profile-item .person-outline').should('not.be.visible');
                 cy.get('#backupDetails').should('not.have.attr', 'open');
                 cy.get('#backupDetails summary').click();
                 cy.get('#backupDetails').should('have.attr', 'open');
@@ -4821,8 +4888,8 @@ describe('Training apps', function () {
                 cy.get('[data-account="out"]').should('not.have.attr', 'hidden');
                 cy.get('#account > section').first().should('have.id', 'accountLogin');   // still, signed out
                 cy.get('#accountHeading').should('have.text', 'Create an account or sign in');
-                cy.get('nav .account-button').should('not.have.class', 'signed-in').and('have.attr', 'aria-label', 'Account and backup');
-                cy.get('nav .account-button .person-outline').should('be.visible');
+                cy.get('.bottom-nav .profile-item').should('not.have.class', 'signed-in');
+                cy.get('.bottom-nav .profile-item .person-outline').should('be.visible');
                 cy.get('#backupDetails').should('have.attr', 'open');
             });
 
@@ -4907,8 +4974,8 @@ describe('Training apps', function () {
                     expect(remote.deleted.map((mark) => mark.id)).to.deep.equal([3]);
                     expect(remote).not.to.have.property('ukc');   // the backup file has it, the account's copy doesn't
                 });
-                cy.tick(100);
-                cy.get('.toast').should('contain', 'Synced - tap to reload');
+                cy.get('.bottom-nav .bottom-nav-item').eq(1).click();
+                cy.contains('#allLogs .log-entry', '11 Sep').should('contain', '1 boulder');
             });
 
             it('reads and merges again when another phone wrote first', () => {
@@ -5243,51 +5310,59 @@ describe('Training apps', function () {
                 choose(csv);
                 cy.get('#performance').should('be.visible');
                 cy.get('#tradFigure').should('be.visible');
-                // HS, S, E1, and IV+ as HS. French 4b, sandstone 6b+ 5c and the one
-                // with only a year are left out.
+                // HS, S, E1, and IV+ as HS. French 4b and the one with only a year are
+                // left out; sandstone's 6b+ 5c, top roped, is a sport climb.
                 cy.get('label[for="range-all"]').click();
                 labels('#tradChart').should('deep.equal', ['VD', 'S', 'HS', 'VS', 'HVS', 'E1', 'E2']);
                 cy.get('#tradTotal').should('have.text', '4 trad climbs');
                 cy.get('#ukcImported').should('contain', 'Imported from UKC on 13 Sep 2026.')
-                    .and('contain', '3 climbs left out');
+                    .and('contain', '2 climbs left out');
             });
 
             it('adds the sport climbs to the sport chart', () => {
                 choose(csv);
-                // 4c as 4+, 5c as 5+, and 6a+ as it is
+                // 4c as 4+, 5c as 5+, 6a+ as it is, and sandstone's 6b+ 5c, top roped, as 6b+
                 cy.get('label[for="range-all"]').click();
-                cy.get('#sportTotal').should('have.text', '3 climbs');
-                labels('#sportChart').should('include.members', ['4+', '5+', '6a+']);
+                cy.get('#sportTotal').should('have.text', '4 climbs');
+                labels('#sportChart').should('include.members', ['4+', '5+', '6a+', '6b+']);
+                cy.window().then((win) => {
+                    let stain = JSON.parse(win.localStorage.getItem('ukcLogbook')).climbs.find((climb) => climb.name === 'Finger Stain');
+                    expect(stain).to.include({ type: 'sport', grade: '6b+' });
+                });
             });
 
-            it('adds the boulders to the boulder chart, Font grades as V', () => {
+            it('adds the boulders to the boulder chart, each as the nearest V', () => {
                 choose([
                     'Name,Grade,Style,Partner(empty),Notes,Date,Crag,County,Region,Country,Pitches,Type',
                     '"The Prow",f6A,"Sent O/S",,,24/Jul/25,"Bloody Bridge Boulders","Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
                     '"Buttercup Traverse Low",f6A+,"Sent O/S",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
                     'B3,f3,"Sent O/S",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
                     'Overhang,V5,"Sent",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
-                    'Mystery,5c,"Sent",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering'
+                    'Mystery,5c,"Sent",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
+                    'Split,"f6B/+","Sent",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
+                    'Range,V3-4,"Sent",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering',
+                    'Nonsense,banana,"Sent",,,19/Jun/25,Altataggart,"Co. Down","Northern Ireland","Northern Ireland",1,Bouldering'
                 ].join('\r\n'));
                 cy.window().then((win) => {
                     let grades = JSON.parse(win.localStorage.getItem('ukcLogbook')).climbs.map((climb) => climb.type + ' ' + climb.grade);
-                    // f6A and f6A+ as V3, f3 as V0, V5 as it is - and a British 5c left out
-                    expect(grades).to.deep.equal(['boulder V3', 'boulder V3', 'boulder V0', 'boulder V5']);
+                    // f6A and f6A+ as V3, f3 as V0, V5 as it is, a British 5c by the gym table,
+                    // f6B/+ as the lower, V3-4 as V3 - and no grade at all left out
+                    expect(grades).to.deep.equal(['boulder V3', 'boulder V3', 'boulder V0', 'boulder V5', 'boulder V5', 'boulder V4', 'boulder V3']);
                 });
                 cy.get('label[for="range-all"]').click();
-                cy.get('#boulderTotal').should('have.text', '4 boulders');
+                cy.get('#boulderTotal').should('have.text', '7 boulders');
                 cy.get('#ukcImported').should('contain', '1 climb left out');
-                cy.contains('#allLogs tbody tr', '19 Jun').should('contain', '3 boulders')
+                cy.contains('#allLogs .log-entry', '19 Jun').should('contain', '6 boulders')
                     .and('contain', 'hardest Overhang (V5)');
             });
 
             it('adds each day climbed to the sessions', () => {
                 choose(csv);
                 cy.get('#sessions').should('be.visible');
-                // seven days: the two climbs on 31 Aug are one session
-                cy.get('#allLogs tbody tr').should('have.length', 7);
-                cy.contains('#allLogs tbody tr', '24 Jul').should('contain', '1 boulder');
-                cy.get('#allLogs tbody tr').first().should('contain', '31 Aug')
+                // eight days: the two climbs on 31 Aug are one session
+                cy.get('#allLogs .log-entry').should('have.length', 8);
+                cy.contains('#allLogs .log-entry', '24 Jul').should('contain', '1 boulder');
+                cy.get('#allLogs .log-entry').first().should('contain', '31 Aug')
                     .and('contain', 'UKC').and('contain', '2 trad climbs')
                     .and('contain', 'hardest Goin Back (HS) · Moorhill Quarry');
             });
@@ -5295,12 +5370,12 @@ describe('Training apps', function () {
             it('puts the notes of the hardest climb of the day on its session', () => {
                 choose(csv);
                 // UKC exports no rating, so its days have no stars to show
-                cy.get('#allLogs tbody tr').first().find('.rating-face').should('not.exist');
-                cy.get('#allLogs tbody tr').first().find('.icon-note').click();
-                cy.get('.comment-pop').should('contain', 'Goin Back: Nice route, a little pumpy, good fun');
-                cy.get('.comment-pop-stars').should('not.exist');
+                cy.get('#allLogs .log-entry').first().find('.rating-face').should('not.exist');
+                cy.get('#allLogs .log-entry').first().find('summary').click();
+                cy.get('#allLogs .log-entry').first().find('.log-note').should('be.visible')
+                    .and('contain', 'Goin Back: Nice route, a little pumpy, good fun');
                 // a day whose hardest climb has no notes has no note
-                cy.get('#allLogs tbody tr').eq(2).should('contain', '26 Jan').find('.icon-note').should('not.exist');
+                cy.get('#allLogs .log-entry').eq(2).should('contain', '26 Jan').find('.log-note').should('not.exist');
             });
 
             it('keeps the name, date, grade, type, crag and notes of each climb', () => {
@@ -5320,7 +5395,7 @@ describe('Training apps', function () {
                 choose(later);
                 cy.get('#tradTotal').should('have.text', '1 trad climb, 0 before');
                 cy.get('#sportChart').should('contain', 'No climbs in the last year');
-                cy.get('#allLogs tbody tr').should('have.length', 1);
+                cy.get('#allLogs .log-entry').should('have.length', 1);
             });
 
             it('compares the last 30 days with the 30 before', () => {
@@ -5403,7 +5478,7 @@ describe('Training apps', function () {
             cy.get('#ascent-6a .ascent-open').click();
             cy.get('#ascent-6a .ascent-menu .ascent-label').then((labels) => expect([...labels].map((each) => each.textContent)).to.deep.equal(['Fall', 'Dog', 'Tick', 'Flash']));
             cy.get('#ascentScrim').click();
-            cy.get('#finishButton').click();
+            finish();
             cy.get('#summaryClimbs .chart .flashes').should('have.length', 1).and('have.text', '1').find('path').should('exist');
             cy.get('#summaryClimbs .chart .falls').then((falls) => expect([...falls].map((each) => each.textContent)).to.deep.equal(['Falls', '2']));
             // rated with a face, under the title and note
@@ -5418,10 +5493,10 @@ describe('Training apps', function () {
                 expect(entry.climbs).to.deep.equal(['V3', 'V3']);
                 expect(win.localStorage.getItem('boulderTrackFalls')).to.equal('true');
             });
-            cy.get('#log').should('contain', '1 flash').and('not.contain', 'falls');   // the log row says its flashes, not its falls
+            cy.get('#log .log-line').should('contain', '1 flash').and('not.contain', 'falls');   // the summary says its flashes, not its falls
             cy.get('#log .rating-face.rating-5').should('have.length', 1);
             // reopened, its falls come back with it
-            cy.get('#log .icon-wrench').click();
+            logEdit().click();
             cy.get('#ascent-V3 .ascent-falls').should('have.text', '2');
         });
 
@@ -5558,6 +5633,11 @@ describe('Training apps', function () {
 
     describe('Max pull', function () {
         const maxPullUrl = appUrl + '/training/maxpull/';
+        // a saved reading's fold opened, and its Edit
+        const openLogEntry = (id) => {
+            cy.get(`#log [data-log="edit"][data-id="${id}"]`).closest('details').find('summary').click();
+            cy.get(`#log [data-log="edit"][data-id="${id}"]`).click();
+        };
 
         it('saves one reading of each a day, typed in, and charts the days', () => {
             cy.visit(maxPullUrl, { onBeforeLoad: (win) => win.localStorage.setItem('maxPullLog', JSON.stringify([{ id: 1, date: '2026-09-01', left: 30, right: 28, hang: 70 }])) });
@@ -5689,7 +5769,7 @@ describe('Training apps', function () {
                 { id: 1, date: '2026-09-01', left: 30, right: 28 },
                 { id: 2, date: '2026-09-02', edge: 20, hang: 70 }])) });
             cy.get('nav .icon-info').click();
-            cy.get('#log [data-log="edit"][data-id="1"]').click();
+            openLogEntry('1');
             cy.get('#pullLeft').should('be.visible').and('have.value', '30');
             cy.get('#pullRight').should('have.value', '28');
             cy.get('#savePull').should('contain', 'FINISH & SAVE');
@@ -5705,7 +5785,7 @@ describe('Training apps', function () {
             });
             // a hang alone reopens on Manual; moved onto a day that has its own, the two are one
             cy.get('nav .icon-info').click();
-            cy.get('#log [data-log="edit"][data-id="2"]').click();
+            openLogEntry('2');
             cy.get('#pullMode-manual').should('be.checked');
             cy.get('#pullHang').should('have.value', '70');
             cy.get('#pullDate').type('2026-09-01').trigger('change');
@@ -5719,7 +5799,7 @@ describe('Training apps', function () {
             });
             // cancelled, nothing moves
             cy.get('nav .icon-info').click();
-            cy.get('#log [data-log="edit"][data-id="2"]').click();
+            openLogEntry('2');
             cy.get('#pullEdge').clear().type('25').trigger('change');
             cy.get('#discard').click().should('contain', 'SURE?');
             cy.get('#discard').click();
@@ -5810,29 +5890,38 @@ describe('Training apps', function () {
             cy.contains('button', 'SET GOAL').click();
         }
 
-        it('is on by default, and switched off and on in the account panel, which takes it out of the bottom nav and back', () => {
+        it('is on by default, and switched off and on on the Profile page, which takes it out of the bottom nav and back', () => {
             cy.visit(appUrl + '/training/rings/');
-            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4).eq(2).should('contain', 'Goals');
-            cy.get('nav .account-button').click();
+            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 5).eq(2).should('contain', 'Goals');
+            openProfile();
             cy.get('#goalsOn').should('be.checked').uncheck({ force: true });
-            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 3).and('not.contain', 'Goals');
+            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4).and('not.contain', 'Goals');
             cy.window().then((win) => expect(win.localStorage.getItem('trainingGoalsOn')).to.equal('off'));
             cy.get('#goalsOn').check({ force: true });
-            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4);
+            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 5);
             cy.get('.bottom-nav .bottom-nav-item').eq(2).should('contain', 'Goals').and('have.class', 'entering').and('have.attr', 'href', '/training/goals/');
             cy.window().then((win) => expect(win.localStorage.getItem('trainingGoalsOn')).to.equal('on'));
             cy.get('#goalsOn').uncheck({ force: true });
             cy.get('.bottom-nav .goals-item').should('have.class', 'leaving');
-            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 3);
+            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4);
             cy.get('#goalsOn').check({ force: true });
-            cy.get('nav .account-button').click();
             cy.get('.bottom-nav .bottom-nav-item').eq(2).click();
             cy.location('pathname').should('eq', '/training/goals/');
             cy.get('.bottom-nav .bottom-nav-item').eq(2).should('have.class', 'current').and('contain', 'Goals');
-            cy.get('nav .account-button').click();
+            openProfile();
             cy.get('#goalsOn').uncheck({ force: true });
             cy.get('.bottom-nav .goals-item').should('have.class', 'leaving');
-            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 3).and('not.contain', 'Goals');
+            cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4).and('not.contain', 'Goals');
+        });
+
+        it('says by how much a met goal was beaten', () => {
+            visitGoals();
+            setGoal('sessions', 2);   // 3 done
+            cy.get('.goal').eq(0).find('.goal-done').should('have.text', '✓ Met +50%');   // read out, not shown there
+            cy.get('.goal').eq(0).find('.goal-bar .goal-over').should('be.visible').and('have.text', '+50%');
+            setGoal('sessions', 3);
+            cy.get('.goal').eq(1).find('.goal-done').should('have.text', '✓ Met');
+            cy.get('.goal').eq(1).find('.goal-over').should('not.exist');
         });
 
         it('says how each goal is going against the days gone, leaving out both Tindeq apps', () => {

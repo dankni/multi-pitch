@@ -73,6 +73,7 @@ function toggleTimer(){
 function startTimer(){
     if(session === null){
         session = { "id" : Date.now(), "date" : today(), "banked" : 0, "startedAt" : null, "laps" : 0, "rating" : 0, "grade" : chosenGrade() };
+        session.start = session.id;
     }
     session.startedAt = Date.now();
     delete session.missing;   // clocked from here on, not typed in
@@ -172,7 +173,11 @@ function openSavePanel(){
     saving = true;
     drawAll();
     // on FINISH, not for one being typed in - see common/records.js
-    if(!session.missing){ cheerLongest(app.logKey, session.laps, entry => entry.laps); }
+    if(!session.missing){
+        session.finish = Date.now();
+        keepSession();
+        cheerLongest(app.logKey, session.laps, entry => entry.laps);
+    }
     // one being typed in is saved below its fields, with nothing to sum up
     if(session.missing){ document.getElementById("endingDiv").scrollIntoView({ "behavior" : "smooth", "block" : "end" }); }
     else { openSummary(); }
@@ -206,6 +211,8 @@ function storeSession(){
         "total" : elapsed(),
         "laps" : session.laps,
         "grade" : session.grade || undefined,   // left out with none
+        "start" : session.missing ? undefined : session.start,
+        "finish" : session.missing ? undefined : session.finish,
         "rating" : session.rating,
         "comment" : sessionComment,
         "title" : titleToSave()

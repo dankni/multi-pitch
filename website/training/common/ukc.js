@@ -3,9 +3,10 @@
    last. The progress page charts it and lists its days; the trad app imports it.
 
    Trad, sport and bouldering with a full date are kept, on this device only. UIAA
-   grades are turned roughly into British for trad and French for sport, and Font
-   boulder grades into V, so each lands on its chart's ladder; other trad grades
-   are too loose a fit to guess.
+   grades are turned roughly into British for trad and French for sport, and
+   boulder grades - Font, V or British tech - into the nearest V, so each lands on
+   its chart's ladder; other trad grades are too loose a fit to guess. A top rope
+   UKC calls trad but grades French, as on sandstone, counts as sport.
 
    A day the trad app has logged with "Merge with UKC" is one session - see
    session() below. ukc.climbs() leaves out only that day's trad climbs, which
@@ -97,11 +98,22 @@ var ukc = (function(){
         return sportLadder.includes(french) ? french : null;
     }
 
-    // "f6A" or "6A" as V3, "V3" as it is; null for anything else
+    /* The nearest V: "f6A" or "6A" as V3, "f6B/+" as V4 (the lower), "V3-4" or "V3+"
+       as V3, VB as V0, and a British tech grade - lower case, where Font has a
+       capital - by the gym table in common/grades.js, "5c" as V5; null for anything else */
     function boulderGrade(text){
-        let word = String(text).trim().split(/\s+/)[0].toUpperCase();
-        if(/^V\d{1,2}$/.test(word) && Number(word.slice(1)) <= 17){ return word; }
-        return fontToV[word.replace(/^F/, "")] || null;
+        let word = String(text).trim().replace(/^font\s+/i, "f").split(/\s+/)[0].replace(/[?*]+$/, "");
+        let tech = /^([3-7])[abc]$/.exec(word);
+        if(tech){
+            if(Number(tech[1]) < 4){ return "V0"; }
+            let row = boulderGradeTable.find(row => row.brit === word);
+            return row ? row.v : null;
+        }
+        let upper = word.toUpperCase();
+        if(upper === "VB" || upper === "VB+" || upper === "V0-"){ return "V0"; }
+        let v = /^V(\d{1,2})[+-]?(?:[-/]V?\d{1,2})?$/.exec(upper);
+        if(v){ return Number(v[1]) <= 17 ? "V" + Number(v[1]) : null; }
+        return fontToV[upper.replace(/^F(ONT)?/, "").split("/")[0]] || null;
     }
 
     const gradeOf = { "trad" : tradGrade, "sport" : sportGrade, "bouldering" : boulderGrade };
@@ -120,8 +132,13 @@ var ukc = (function(){
             if(!gradeOf[type]){ return; }
             let date = ukcDate(row[at("date")]);
             let grade = gradeOf[type](row[at("grade")]);
-            if(date === null || grade === null){ leftOut++; return; }
             let field = name => at(name) === -1 ? "" : String(row[at(name)] || "").trim();
+            // a top rope graded French, as on sandstone
+            if(type === "trad" && grade === null && /^tr\b/i.test(field("style"))){
+                grade = sportGrade(row[at("grade")]);
+                if(grade !== null){ type = "sport"; }
+            }
+            if(date === null || grade === null){ leftOut++; return; }
             climbs.push({ "date" : date, "grade" : grade, "type" : type === "bouldering" ? "boulder" : type,
                           "name" : field("name"), "crag" : field("crag"), "notes" : field("notes") });
         });

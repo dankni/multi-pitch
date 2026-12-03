@@ -936,18 +936,7 @@ nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon
     margin: 0;
     padding: var(--s3) var(--s3) 0 6px;
 }
-/* The person, furthest right, for the account and the backup file */
-nav .account-button {
-    float: right;
-    margin: 0;
-    padding: 11px 11px 0 6px;
-    line-height: 1;
-}
-nav .account-button svg {
-    width: 1.1em;
-    height: 1.1em;
-}
-/* the person outlined, and solid while signed in, here and in the account panel */
+/* the person outlined, and solid while signed in, in the bottom nav and the account panel */
 .person-solid,
 .signed-in .person-outline {
     display: none;
@@ -1306,7 +1295,7 @@ nav .account-button svg {
     text-align: left;
     padding: var(--s1) var(--s3);
 }
-#log p {
+#log > p {
     margin: var(--s3) auto;
     font-size: var(--t-sm);
     line-height: 1.5;
@@ -1337,13 +1326,6 @@ nav .account-button svg {
 .log-table tbody tr:nth-child(even) {
     background: light-dark(rgba(16, 24, 40, 0.04), rgba(255, 255, 255, 0.06));
 }
-.log-date {
-    white-space: nowrap;
-}
-.log-year {
-    font-size: var(--t-xs);
-    opacity: 0.7;
-}
 .log-detail {
     font-size: var(--t-sm);
     opacity: 0.8;
@@ -1353,47 +1335,108 @@ nav .account-button svg {
     font-size: var(--t-sm);
     font-weight: 600;
 }
-.log-rating {
-    white-space: nowrap;
+/* A session a fold, drawn by logEntry() in functions.js for the apps' logs and the Logs page:
+   the date, icon, title and chevron over the summary and face, and inside it
+   the note and the wrench and bin */
+.log-list {
     font-size: var(--t-sm);
+    text-align: left;
 }
-.tindeq-mark {
-    width: 1.3em;
-    height: 1.3em;
-    margin-left: var(--s2);
-    vertical-align: -0.3em;
-    color: var(--primary);
+.log-entry + .log-entry {
+    border-top: 1px solid var(--line);
 }
-.log-actions {
-    white-space: nowrap;
-    text-align: right;
-    font-size: var(--t-sm);
+.log-entry > summary, .log-head {
+    display: block;
+    padding: var(--s3) var(--s1);
+    list-style: none;
 }
-.log-table .demo-icon {
-    margin: 0 0 0 var(--s1);
+.log-entry > summary {
     cursor: pointer;
 }
-.log-table .rating-face {
+.log-entry > summary::-webkit-details-marker {
+    display: none;
+}
+.log-top, .log-line {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+.log-line {
+    justify-content: space-between;
+    margin-top: var(--s1);
+}
+.log-date {
+    white-space: nowrap;
+    font-weight: 600;
+}
+.log-icon {
+    display: inline-flex;
+    flex: 0 0 18px;
+    justify-content: center;
+    color: var(--ink-2);
+}
+.log-app-icon {
+    width: 18px;
+    height: 18px;
+}
+.log-icon .demo-icon {
+    margin: 0;
+    font-size: var(--t-md);
+    line-height: 18px;
+}
+.log-icon .demo-icon:before {
     margin: 0;
 }
+.log-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.log-entry .card-chevron {
+    display: block;
+}
+/* its own fold's, not the open card's around it */
+.log-entry:not([open]) .card-chevron {
+    transform: none;
+}
+.log-entry .rating-face {
+    flex: 0 0 auto;
+    margin: 0;
+}
+.log-body {
+    padding: 0 var(--s1) var(--s3);
+}
+.log-list .log-body p {
+    margin: var(--s2) 0 0;
+}
+.log-list .log-body p:first-child {
+    margin-top: 0;
+}
+.log-note {
+    white-space: pre-wrap;
+}
+.log-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s2);
+}
+/* 13px glyphs padded out to a thumb-sized target, without spreading the fold */
+.log-buttons .demo-icon {
+    display: inline-block;
+    margin: calc(-1 * var(--s2)) 0;
+    padding: var(--s3);
+    font-size: var(--t-md);
+    color: var(--ink-2);
+    text-decoration: none;
+}
 /* the session DONE just saved, pulsed as the log opens on it */
-.log-table tr.log-new td {
+.log-entry.log-new > summary, .log-entry.log-new > .log-head {
     animation: log-new 0.9s ease-in-out 3;
 }
 @keyframes log-new {
     50% { background: color-mix(in srgb, var(--primary) 24%, transparent); }
-}
-/* 13px glyphs padded out to a thumb-sized target, without spreading the rows */
-.log-actions .demo-icon {
-    display: inline-block;
-    padding: var(--s3) var(--s2);
-    margin: -12px 0;
-}
-.log-actions .icon-note {
-    -webkit-mask-origin: content-box;
-    mask-origin: content-box;
-    -webkit-mask-clip: content-box;
-    mask-clip: content-box;
 }
 
 /* ================= Session furniture ================= */
@@ -1679,6 +1722,10 @@ nav .account-button svg {
     margin-left: auto;
     margin-right: auto;
 }
+.card-body .log-entry > summary, .card-body .log-head, .card-body .log-body {
+    padding-left: var(--s4);
+    padding-right: var(--s4);
+}
 .card-body > #log > p {
     margin: var(--s4);
 }
@@ -1963,7 +2010,7 @@ body.red, body.orange, body.yellow {
     nav .icon-info + .icon-cog {
         margin-left: var(--s1);
     }
-    nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon-volume-off, nav .account-button {
+    nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon-volume-off {
         padding: var(--s3) var(--s2) 0 var(--s2);
     }
     button {
@@ -1979,9 +2026,6 @@ body.red, body.orange, body.yellow {
     .box h3 {
         font-size: var(--t-xl);
         margin: var(--s5) var(--s2);
-    }
-    .log-rating {
-        display: none;
     }
 }
 

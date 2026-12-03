@@ -9,7 +9,7 @@
    none may have a let, const or class at the top level - only var. */
 (function(){
     // gaps runs its own game loop and the style guide is a demo: both load in full
-    const pages = /^\/training\/((boulder|dansloft|endurance|gilford|goals|loft|maxpull|nohangs|progress|rings|tabata|timer|trad)\/)?(index\.html)?$/;
+    const pages = /^\/training\/((boulder|dansloft|endurance|gilford|goals|loft|maxpull|nohangs|profile|progress|rings|tabata|timer|trad)\/)?(index\.html)?$/;
     const self = "/training/common/router.js";
 
     const addListener = EventTarget.prototype.addEventListener;

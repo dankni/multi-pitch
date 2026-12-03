@@ -271,7 +271,8 @@ var passwordRulesList = `<ul class="password-rules" hidden>
                     <li data-rule="number">Number</li>
                 </ul>`;
 
-var accountPanel = `<aside id="account" class="overlay">
+// the Profile page's, always open there
+var accountPanel = `<aside id="account" class="overlay open">
     <h2>Account</h2>
     <section class="card-group" id="accountLogin">
         <div class="card">
@@ -325,9 +326,14 @@ var accountPanel = `<aside id="account" class="overlay">
             </summary>
             <div class="card-body">
                 <p>
-                    By default, your sessions only live in this browser. Save a backup of everything (logs and settings)
-                    and restore it here to put it back, or to move it to a new device or browser. Restoring adds what's
-                    missing and keeps what's already here. Your UKC logbook isn't included: import it again from UKC.
+                    By default, your sessions only live in this browser. You can save a backup of everything (logs and
+                    settings) to restore later, or to move it to a new device or browser. Restoring adds what's missing
+                    and keeps what's already here. Your UKC logbook isn't included: import it again from UKC.
+                </p>
+                <p>
+                    You can also export you data and give to an AI agent you trust (eg Claude), and ask it for training
+                    advice. This is only useful if you have a decent amount of data. Tell the agent its from
+                    www.multi-pitch.com/training/
                 </p>
                 <p class="button-row even">
                     <button type="button" data-action="downloadBackup">

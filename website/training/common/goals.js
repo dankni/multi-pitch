@@ -178,20 +178,22 @@ function monthRange(){
 function goalRow(goal, month, index){
     let done = goalDone(goal, month);
     let met = done >= goal.amount;
+    let over = Math.round((done / goal.amount - 1) * 100);   // 110 of 100 is +10%
     let share = Math.min(100, Math.round(done / goal.amount * 100));
     let expected = goalExpected(goal, month);
     let pace = goalPace(done, expected);
     let detail = goalDetail(goal);
     // nothing done in a month begun: a red stub
     let none = done === 0 && month <= monthOf(today());
-    return `<li class="goal${met ? " met" : ""}${none ? " none" : ""}" style="--i:${index}"${pace ? ` data-pace="${pace}"` : ""}>
+    return `<li class="goal${met ? " met" : ""}${met && over > 0 ? " over" : ""}${none ? " none" : ""}" style="--i:${index}"${pace ? ` data-pace="${pace}"` : ""}>
         <div class="goal-head">
             <span class="goal-name">${escapeHtml(goalName(goal))}${detail ? `<span class="goal-detail">${escapeHtml(detail)}</span>` : ""}</span>
-            <span class="goal-done">${met ? "✓ Met" : `${done} / ${goal.amount}`}</span>
+            <span class="goal-done">${met ? "✓ Met" + (over > 0 ? `<span class="sr-only"> +${over}%</span>` : "") : `${done} / ${goal.amount}`}</span>
             <button type="button" class="icon-button demo-icon icon-wrench" data-action="openGoalForm" data-id="${goal.id}" aria-label="Edit the goal of ${escapeHtml(goalName(goal))}"></button>
         </div>
         <div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${goal.amount}" aria-valuenow="${done}"${pace ? ` aria-valuetext="${done} / ${goal.amount}, ${paceNames[pace]}"` : ""}><span style="width: ${share}%"></span>${
-            expected === null ? "" : `<i class="goal-mark" style="left: ${Math.min(100, expected / goal.amount * 100)}%"></i>`}</div>
+            expected === null ? "" : `<i class="goal-mark" style="left: ${Math.min(100, expected / goal.amount * 100)}%"></i>`}${
+            met && over > 0 ? `<b class="goal-over" aria-hidden="true">+${over}%</b>` : ""}</div>
     </li>`;
 }
 

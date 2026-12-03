@@ -97,34 +97,6 @@ function setSessionDate(input){
     }
 }
 
-/* Started and finished, to put right before saving: a start forgotten until the
-   second climb, or a finish tapped on the drive home. A time is on the session's
-   date, and a finish before the start is the next morning. */
-function clockTime(at){
-    let when = new Date(at);
-    return String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
-}
-
-function drawSessionTimes(){
-    document.getElementById("sessionStart").value = session.start ? clockTime(session.start) : "";
-    document.getElementById("sessionFinish").value = session.finish ? clockTime(session.finish) : "";
-    document.getElementById("sessionLengthShown").innerText = sessionLength(sessionTiming(session));
-}
-
-// Both read back, so they land on the same day whichever was changed
-function setSessionTime(){
-    if(!session){ return; }
-    let start = document.getElementById("sessionStart").value;
-    let finish = document.getElementById("sessionFinish").value;
-    // local time, with no zone given
-    if(start){ session.start = Date.parse(session.date + "T" + start); }
-    if(finish){ session.finish = Date.parse(session.date + "T" + finish); }
-    if(session.start && session.finish && session.finish < session.start){ session.finish += 86400000; }
-    keepSession();
-    storeChange();
-    drawSessionTimes();
-}
-
 // a climb or a fall: nothing less is saved
 function sessionHasAnything(from){
     return app.hasClimbs(from) || Object.values(from.falls || {}).some(count => Number(count) > 0);

@@ -26,8 +26,7 @@
         let climbs = list(merge.climbs);
         let hardest = climbs.reduce((max, grade) => Math.max(max, ukc.tradLadder.indexOf(grade)), -1);
         return { "title" : plural(climbs.length, "trad climb"),
-                 "detail" : joinDetail([hardest === -1 ? "" : "hardest " + ukc.tradLadder[hardest], sessionLength(entry),
-                                        merge.merged ? "merged with UKC" : ""]),
+                 "detail" : joinDetail([hardest === -1 ? "" : "hardest " + ukc.tradLadder[hardest], sessionLength(entry)]),
                  "comment" : merge.comment };
     }
 
@@ -154,19 +153,24 @@
         });
     }
 
-    function row(session, place){
-        let when = logDateParts(session.date);
-        return '<tr><td class="log-date">' + escapeHtml(when.day)
-            + (when.year === "" ? "" : '<br /><span class="log-year">' + escapeHtml(when.year) + '</span>')
-            + '</td><td class="log-app"><a href="' + session.app.href + '">' + escapeHtml(session.app.name) + '</a>'
-            + (session.name ? '<br /><span class="log-title">' + escapeHtml(session.name) + '</span>' : "") + '</td>'
-            + '<td>' + escapeHtml(session.title) + (session.tindeq ? tindeqMark : "")
-            + (session.detail ? '<br /><span class="log-detail">' + escapeHtml(session.detail) + '</span>' : "")
-            + '</td><td class="log-rating">' + (session.unrated ? "" : sessionStars(session)) + '</td>'
-            + '<td class="log-actions">' + (session.comment
-                ? '<button type="button" class="icon-button demo-icon icon-note" data-note="' + place
-                    + '" aria-label="Read the note from ' + escapeHtml(when.day) + '"></button>'
-                : "") + '</td></tr>';
+    // the apps whose own log reopens a session to edit - see editFromLink() in common/functions.js
+    const editable = ["boulderLog", "gilfordLog", "dansLoftLog", "tradLog", "tabataLog", "maxPullLog"];
+
+    function row(session){
+        let folder = /^\/training\/([a-z]+)\//.exec(session.app.href);
+        let edit = !session.readOnly && session.id && editable.includes(session.app.key)
+            ? `<a class="icon-button demo-icon icon-wrench" href="${session.app.href}#edit-${session.id}" aria-label="Edit session ${escapeHtml(logDate(session.date))}"></a>` : "";
+        return logEntry({
+            "date" : session.date,
+            "icon" : folder ? appIcon(folder[1], "log-app-icon") : "",
+            "name" : session.name || session.app.name,
+            "titled" : session.name !== "" && session.name !== undefined,
+            "summary" : escapeHtml(session.title)
+                + (session.detail ? ' <span class="log-detail">· ' + escapeHtml(session.detail) + '</span>' : ""),
+            "face" : session.unrated ? "" : sessionStars(session),
+            "note" : session.comment,
+            "buttons" : edit
+        });
     }
 
     let sessions = [];
@@ -179,17 +183,7 @@
     let shown = sessions.slice(0, showAtMost);
 
     let table = document.getElementById("allLogs");
-    table.innerHTML = '<table class="log-table">'
-        + '<thead><tr><th>Date</th><th>App</th><th>Session</th><th class="log-rating">Rating</th>'
-        + '<th><span class="sr-only">Note</span></th></tr></thead>'
-        + '<tbody>' + shown.map(row).join("") + '</tbody></table>';
-    table.addEventListener("click", event => {
-        let button = event.target.closest("[data-note]");
-        if(button === null){ return; }
-        event.stopPropagation();   // or the page's own listener closes the note again
-        let session = shown[Number(button.dataset.note)];
-        showNote(button, session.comment, session.unrated ? "" : sessionStars(session), "Note from " + session.date);
-    });
+    table.innerHTML = '<div class="log-list">' + shown.map(row).join("") + '</div>';
 
     // "Last 30 days · 6 sessions · 1h 49m · 5 climbs", today and the
     // days before it - the time trained from the apps that keep it, and nothing
@@ -404,5 +398,6 @@
         drawCalendar();
     }
     fitCalendar();
-    if(typeof ResizeObserver === "function"){ new ResizeObserver(fitCalendar).observe(calendar); }
+    // in the next frame: a fold opened can bring on the scrollbar, which would set it off again in this one
+    if(typeof ResizeObserver === "function"){ new ResizeObserver(() => requestAnimationFrame(fitCalendar)).observe(calendar); }
 })();

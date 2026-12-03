@@ -289,18 +289,18 @@ out-specifies `.icon-star.active`, so a saved rating looked like no rating at al
 **Activity log** — in the about panel, newest first, with a stats line above it. Deleting
 an entry asks first, in a warning toast edged in red: only DELETE deletes.
 
-**Activity log** — one table, drawn for every app by `drawSessionLog()` in
-`common/functions.js`: date, session, rating, delete, newest first, with a stats line above
-it. A log *is* tabular — every row the same fields — so the markup says so: real `<th>`s for
-a screen reader, a date column that lines up so two sessions can be compared down the page,
-and the bin in a cell of its own instead of trailing the end of a sentence.
+**Activity log** — a list of folds, drawn for every app by `drawSessionLog()` in
+`common/functions.js`, and for the Logs page by `progress/sessions.js`, both through
+`logEntry()`. Newest first, with a stats line above it. Folded, a session is two lines: the
+date, the app's icon, its title (the app's name without one) and the chevron, then the
+summary with the rating face on the right. That is enough to scan down a phone-width panel
+without anything scrolling sideways. Open, it shows the note, and the wrench and the bin,
+padded out to a thumb's target. A session with nothing to show inside doesn't fold at all.
 
-Four columns is the limit (the panel is about 300px wide on a phone), the varying detail
-goes *inside* the session cell as a second line rather than becoming more columns, and
-nothing scrolls sideways — the detail wraps and the rating column drops below 380px. The
-bin asks in a red-edged toast, `confirmToast(message, deed, onConfirm)`, before anything is
+The bin asks in a red-edged toast, `confirmToast(message, deed, onConfirm)`, before anything is
 deleted - DELETE does it, Cancel or the cross keep it. The UKC logbook's Remove and a Tabata
-routine's bin ask the same way.
+routine's bin ask the same way. The Logs page's wrench is a link to the app with
+`#edit-<id>`, which the app's log hands to its `onEdit` once drawn (`editFromLink()`).
 
 An app supplies what to call its own sessions and nothing else:
 
@@ -309,7 +309,7 @@ const logView = {
     "key" : logKey,
     "describe" : entry => ({ "title" : "4 laps", "detail" : "0:00:40 on the clock" }),
     "stats" : log => `${log.length} sessions · …`,
-    "onEdit" : "editSession"    // optional — draws a wrench, as the tick list does
+    "onEdit" : editSession      // optional — draws the wrench, and lets the Logs page link to it
 };
 
 drawSessionLog(logView);        // drawSessionLog() on its own redraws
@@ -318,10 +318,7 @@ drawSessionLog(logView);        // drawSessionLog() on its own redraws
 An entry needs an `id`, a `date` and a `rating`, and carries a `comment` when one was
 typed; the rest is whatever that app counts.
 Store the date as `yyyy-mm-dd` — it sorts, it filters by month for the stats line, and it is
-what a date input speaks. The log reads it back as `13 Sep` with `2026` on the line beneath:
-the part that changes every session on top, the part that changes once a year under it.
-Anything read rather than seen — a delete label, say — gets the whole thing on one line from
-`logDate()`.
+what a date input speaks. The log reads it back as `13 Sep 2026`, from `logDate()`.
 
 **Overlays** — two per app, both `<aside class="overlay">`, both full-screen sheets of
 `--surface` over the session, following the theme like everything else, and only one up at a time. `openOverlay(id)` and `closeOverlay(id)` in
@@ -384,7 +381,7 @@ app, so use what is there.
 Seventeen glyphs have a fixed job — `icon-play` START, `icon-ok` tick/confirm/LAP,
 `icon-ccw` reset or go round again, `icon-cancel` discard, `icon-trash` delete a log entry,
 `icon-star` rating, `icon-info` about, `icon-resize-full`/`-normal` fullscreen,
-`icon-volume-high`/`-off` sound, `icon-moon` dark mode, `icon-wrench` edit a saved session,
+`icon-volume-high`/`-off` sound, `icon-moon` dark mode, `icon-wrench` edit a saved session or a goal,
 `icon-link` internal and `icon-link-ext` external links, `icon-github` the repo. The live
 page lists them in full with what each one means, and the nine the font carries that nothing
 uses (`sun`, `cog`, `mic`, `menu`, `star-empty`, `mail`, `mail-alt`, `bug`, `share`) —

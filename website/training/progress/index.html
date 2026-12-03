@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Climbing progress from the multi-pitch.com training apps - sport climbs, boulders and trad climbs by grade, over the last year or any time." />
+    <meta name="description" content="Climbing logs from the multi-pitch.com training apps - sport climbs, boulders and trad climbs by grade, over the last year or any time." />
     <link rel="manifest" href="/training/manifest.json" />
     <meta name="theme-color" content="#121212">
     <!-- iOS has no manifest support worth the name: it wants these, and Add to
@@ -20,11 +20,11 @@
     <link href="/training/common/page.css" rel="stylesheet" />
     <link href="/training/common/charts.css" rel="stylesheet" />
     <link href="/training/progress/style.css" rel="stylesheet" />
-    <title>Climbing Progress</title>
+    <title>Climbing Logs</title>
   </head>
   <body>
     <nav data-info="Rough grade conversions">
-        <h1>Progress</h1>
+        <h1>Logs</h1>
     </nav>
 
     <!-- Filled in by sessions.js, and hidden until there is something to put in it -->
@@ -118,7 +118,7 @@
                     <svg class="card-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
                 </summary>
                 <div class="card-body">
-                    <div class="picker range-picker conversion-picker" role="radiogroup" aria-label="Rough grade conversion for">
+                    <div class="picker conversion-picker" role="radiogroup" aria-label="Rough grade conversion for">
                         <input type="radio" name="conversions" class="nice-radios" id="conversions-boulder" value="boulder" data-change="showConversions" checked />
                         <label for="conversions-boulder">Bouldering</label>
                         <input type="radio" name="conversions" class="nice-radios" id="conversions-route" value="route" data-change="showConversions" />

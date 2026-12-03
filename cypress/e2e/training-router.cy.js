@@ -1,7 +1,7 @@
 // website/training/common/router.js: the training pages swap in place, in one window
 describe('Training router', function () {
     const appUrl = Cypress.env('appUrl');
-    const routed = ['/training/progress/', '/training/goals/', '/training/rings/', '/training/timer/', '/training/gilford/',
+    const routed = ['/training/progress/', '/training/goals/', '/training/profile/', '/training/rings/', '/training/timer/', '/training/gilford/',
         '/training/boulder/', '/training/endurance/', '/training/loft/', '/training/dansloft/', '/training/nohangs/',
         '/training/tabata/', '/training/maxpull/', '/training/trad/', '/training/'];
 
@@ -38,7 +38,7 @@ describe('Training router', function () {
                 cy.location('pathname').should('equal', path);
                 cy.get('nav h1').should('have.text', h1);
                 cy.get('nav.bottom-nav').should('have.length', 1);
-                cy.get('nav .account-button').should('have.length', 1);
+                cy.get('.bottom-nav .profile-item').should('have.length', 1);
                 cy.document().its('notReloaded').should('equal', true);
             });
         });
@@ -56,13 +56,13 @@ describe('Training router', function () {
 
     it('goes back and forward', () => {
         cy.visit(appUrl + '/training/');
-        cy.get('.bottom-nav a').contains('Progress').click();
-        cy.get('nav h1').should('have.text', 'Progress');
+        cy.get('.bottom-nav a').contains('Logs').click();
+        cy.get('nav h1').should('have.text', 'Logs');
         cy.go('back');
         cy.location('pathname').should('equal', '/training/');
         cy.get('nav h1').should('have.text', 'Training Apps');
         cy.go('forward');
-        cy.get('nav h1').should('have.text', 'Progress');
+        cy.get('nav h1').should('have.text', 'Logs');
     });
 
     it('stops what the last page left running, and drops its globals', () => {
@@ -125,7 +125,7 @@ describe('Training router', function () {
         cy.wrap(null).should(() => expect(targets).to.include('GetItem'));
         cy.then(() => { moved = true; });
         follow('/training/rings/');
-        cy.get('nav h1').should('not.have.text', 'Progress');
+        cy.get('nav h1').should('not.have.text', 'Logs');
         cy.window().should((win) => expect(win.localStorage.getItem('accountLastSync')).not.to.equal(null));
         cy.wrap(null).should(() => expect(targets).to.include('PutItem'));
         cy.document().its('toastsSeen').should('deep.equal', []);
