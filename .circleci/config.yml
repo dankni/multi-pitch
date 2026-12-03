@@ -3,7 +3,7 @@ version: 2.1
 executors:
   node:
     docker:
-      - image: cypress/base:22.21.0 # Node 22, matching the lambdas' nodejs22.x runtime
+      - image: cypress/base:24.22.1 # Node 24, matching the lambdas' nodejs24.x runtime
     working_directory: /tmp/multipitch
 
 commands:
@@ -84,7 +84,7 @@ jobs:
           paths:
             - webp.tar
 
-  # Lambda suites run on the same Node 22 the lambdas use in AWS (nodejs22.x)
+  # Lambda suites run on the same Node 24 the lambdas use in AWS (nodejs24.x)
   lambdas:
     executor: node
     steps:

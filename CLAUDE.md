@@ -93,7 +93,7 @@ The generators are string templating, not a template engine. Every page is `head
 
 ## Lambdas
 
-Two independent Node 22 functions in [lambda-node/](lambda-node/), each with its own package.json, mocha tests against committed fixtures, and a `deploy.sh` that refuses to deploy if tests fail:
+Two independent Node 24 functions in [lambda-node/](lambda-node/), each with its own package.json, mocha tests against committed fixtures, and a `deploy.sh` that refuses to deploy if tests fail:
 
 - **`get-weather`** (`lambdaGetWeather`) — daily; one Open-Meteo request per published climb (no API key); writes `climbing-data-extended-weather.json`. Its [README](lambda-node/get-weather/README.md) documents the output schema and the DarkSky → OpenWeatherMap → Open-Meteo migration history — read it before touching the feed shape, which the frontend depends on.
 - **`get-tides`** (`lambdaGetTides`) — daily; tidal climbs only; writes `climbing-data-extended-tides.json`.
