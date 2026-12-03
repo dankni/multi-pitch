@@ -12,6 +12,10 @@ bucket: it is for whoever is building an app, not for climbers. (It also carries
 and is absent from `generateSiteMap.js`, from when it was going to ship.) A fresh clone
 will not have it — this file is the part that is committed.
 
+**Keep every design element consistent, always.** The same kind of thing looks and
+behaves the same wherever it appears: every goal's bar one height, every log row the same
+fold, every picker the same track. When one changes, its siblings change with it.
+
 ## What the apps are
 
 Self-contained browser apps you use on a wall, mid-session, holding a phone in one hand.

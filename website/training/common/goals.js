@@ -185,7 +185,7 @@ function goalRow(goal, month, index){
     let detail = goalDetail(goal);
     // nothing done in a month begun: a red stub
     let none = done === 0 && month <= monthOf(today());
-    return `<li class="goal${met ? " met" : ""}${met && over > 0 ? " over" : ""}${none ? " none" : ""}" style="--i:${index}"${pace ? ` data-pace="${pace}"` : ""}>
+    return `<li class="goal${met ? " met" : ""}${none ? " none" : ""}" style="--i:${index}"${pace ? ` data-pace="${pace}"` : ""}>
         <div class="goal-head">
             <span class="goal-name">${escapeHtml(goalName(goal))}${detail ? `<span class="goal-detail">${escapeHtml(detail)}</span>` : ""}</span>
             <span class="goal-done">${met ? "✓ Met" + (over > 0 ? `<span class="sr-only"> +${over}%</span>` : "") : `${done} / ${goal.amount}`}</span>

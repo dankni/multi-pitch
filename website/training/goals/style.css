@@ -86,9 +86,10 @@
 .goal.met .goal-done {
     color: var(--confirm-ink);
 }
+/* every goal's bar the same height, tall enough to hold how far past it a beaten one went */
 .goal-bar {
     position: relative;
-    height: 8px;
+    height: 16px;
     margin-top: var(--s2);
     border-radius: var(--r-pill);
     background: var(--surface-2);
@@ -125,7 +126,7 @@
     background: var(--danger-ink);
 }
 .goal.none .goal-bar span {
-    min-width: 8px;
+    min-width: 16px;
 }
 
 /* see drawGoals(): the bars grow from nothing, one after another */
@@ -134,10 +135,7 @@
 }
 @keyframes goal-grow { from { width: 0; } }
 
-/* how far past it a met goal went, in the end of its bar once grown - a bar tall enough to hold it */
-.goal.over .goal-bar {
-    height: 16px;
-}
+/* how far past it a met goal went, in the end of its bar once grown */
 .goal-over {
     position: absolute;
     right: var(--s2);
