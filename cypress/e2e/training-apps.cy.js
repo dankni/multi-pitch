@@ -3664,22 +3664,28 @@ describe('Training apps', function () {
             cy.get('.toast').should('be.visible').and('contain', 'You wish! Less clicking more climbing');
         });
 
-        it('saves whether to merge the day with UKC, and reopens with it', () => {
+        it('merges with UKC unless switched off, saves it switched off, and reopens with it', () => {
             cy.visit(tradUrl);
             cy.get('#primaryButton').click();
             cy.get('#row-E1 .grade-add').click();
+            cy.get('#alsoOnUkc').should('be.checked');   // on by default
             cy.get('#alsoOnUkc').click();
             finish();
             cy.get('#saveSession').click();
             // with no UKC logbook there is nothing to merge with yet
-            cy.get('#log').should('contain', '1 trad climb').and('contain', 'hardest E1').and('not.contain', 'merged');
+            cy.get('#log').should('contain', '1 trad climb').and('contain', 'hardest E1');
             cy.window().then((win) => {
                 let saved = JSON.parse(win.localStorage.getItem('tradLog'))[0];
                 expect(saved.climbs).to.deep.equal(['E1']);
-                expect(saved.ukc).to.equal(true);
+                expect(saved.ukcOff).to.equal(true);
             });
             logEdit().click();
-            cy.get('#alsoOnUkc').should('be.checked');
+            cy.get('#alsoOnUkc').should('not.be.checked');
+            // switched back on, nothing is saved for it
+            cy.get('#alsoOnUkc').click();
+            finish();
+            cy.get('#saveSession').click();
+            cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('tradLog'))[0]).not.to.have.property('ukcOff'));
         });
 
         it('saves how long the day out was, START to FINISH, and lists it', () => {
@@ -3713,7 +3719,7 @@ describe('Training apps', function () {
                         { date: '2026-01-26', grade: '4+', type: 'sport', name: 'Scorpion', crag: 'Echo Valley', notes: '' }
                     ] }));
                     win.localStorage.setItem('tradLog', JSON.stringify(
-                        [{ id: 1, date: '2026-08-06', climbs: ['E1'], ukc: true, rating: 0 }]));
+                        [{ id: 1, date: '2026-08-06', climbs: ['E1'], rating: 0 }]));
                 }
             });
             cy.get('.icon-info').click();
@@ -4531,7 +4537,8 @@ describe('Training apps', function () {
                 { date: '2026-08-31', grade: 'S', type: 'trad', name: 'Shuffle', crag: 'Moorhill Quarry', notes: '' },
                 { date: '2026-08-06', grade: 'E1', type: 'trad', name: 'No Alibi', crag: 'Moorhill Quarry', notes: '' }
             ] };
-            const session = (ukc) => ({ id: 1, date: '2026-08-31', climbs: ['HS', 'S', 'VS'], ukc: ukc, rating: 3 });
+            // merged with the day in UKC unless switched off
+            const session = (merged) => ({ id: 1, date: '2026-08-31', climbs: ['HS', 'S', 'VS'], ukcOff: merged ? undefined : true, rating: 3 });
 
             it('charts the trad app with no UKC logbook at all', () => {
                 visitWith({ tradLog: [session(false)] });
@@ -4557,21 +4564,23 @@ describe('Training apps', function () {
                 cy.get('#allLogs .log-entry').eq(1).should('contain', 'UKC').and('contain', '6 Aug');
             });
 
-            it("takes UKC's climbs and note when it has more, the session's time, and keeps UKC's sport that day", () => {
+            it("takes UKC's routes that day as trad, and its note, when it has more, with the session's time", () => {
                 const busier = { imported: '2026-09-13', leftOut: 0, climbs: logbook.climbs.map((climb) =>
                     climb.name === 'Goin Back' ? Object.assign({}, climb, { notes: 'Pumpy' }) : climb).concat(
                     [{ date: '2026-08-31', grade: '6a', type: 'sport', name: 'Sunny Side', crag: 'Moorhill Quarry', notes: '' }]) };
-                visitWith({ ukcLogbook: busier, tradLog: [{ id: 1, date: '2026-08-31', climbs: ['VS'], ukc: true, rating: 3, minutes: 240 }] });
-                // UKC's two from 31 Aug over the session's one, and its one from 6 Aug
-                cy.get('#tradTotal').should('have.text', '3 trad climbs, 0 before');
-                cy.get('#allLogs .log-entry').should('have.length', 3);
-                cy.get('#allLogs .log-entry').first().should('contain', 'Outside').and('contain', '2 trad climbs')
-                    .and('contain', 'hardest HS').and('contain', '4h 00m').and('not.contain', 'merged with UKC');
+                visitWith({ ukcLogbook: busier, tradLog: [{ id: 1, date: '2026-08-31', climbs: ['VS'], rating: 3, minutes: 240 }] });
+                // UKC's three routes from 31 Aug over the session's one - its sport 6a as HVS,
+                // since UKC labels them loosely - and its one from 6 Aug
+                cy.get('#tradTotal').should('have.text', '4 trad climbs, 0 before');
+                cy.get('#allLogs .log-entry').should('have.length', 2);
+                cy.get('#allLogs .log-entry').first().should('contain', 'Outside').and('contain', '3 trad climbs')
+                    .and('contain', 'hardest HVS').and('contain', '4h 00m').and('not.contain', 'merged with UKC');
                 // the session has no note of its own, so it shows UKC's
                 cy.get('#allLogs .log-entry').first().find('summary').click();
                 cy.get('#allLogs .log-entry').first().find('.log-note').should('be.visible').and('contain', 'Goin Back: Pumpy');
-                // and UKC's sport climb that day is a session of its own still
-                cy.get('#allLogs .log-entry').eq(1).should('contain', 'UKC').and('contain', '31 Aug').and('contain', '1 sport climb');
+                // and no UKC session of its own left that day
+                cy.get('#allLogs .log-entry').eq(1).should('contain', 'UKC').and('contain', '6 Aug');
+                cy.get('#sportTotal').should('not.contain', '1 climb');
             });
         });
 
@@ -4827,10 +4836,16 @@ describe('Training apps', function () {
 
             it('says a refused sign in in its own words', () => {
                 visitAccount();
-                cy.intercept({ method: 'POST', hostname: /^cognito-idp./ }, { statusCode: 400, headers: { 'access-control-allow-origin': '*' },
+                cy.intercept({ method: 'POST', hostname: /^cognito-idp./ }, { statusCode: 400, headers: { 'access-control-allow-origin': '*' }, delay: 1500,
                     body: { __type: 'NotAuthorizedException', message: 'Incorrect username or password.' } });
                 signIn();
+                // SIGN IN spins while it waits, the rest greyed
+                cy.contains('#account button', 'SIGN IN').should('have.attr', 'aria-busy', 'true').find('.spinner').should('be.visible');
+                cy.contains('#account button', 'SIGN UP').should('be.disabled');
                 cy.get('.toast.warn').should('contain', 'Wrong email or password');
+                cy.contains('#account button', 'SIGN IN').should('not.have.attr', 'aria-busy');
+                cy.get('#account .spinner').should('not.exist');
+                cy.contains('#account button', 'SIGN UP').should('not.be.disabled');
             });
 
             it('is a page of its own, last in the bottom nav of every page', () => {

@@ -38,7 +38,7 @@ const trainingPages = [
     { url: '/training/timer/', lastUpdated: '2026-11-20', priority: '0.6' },
     { url: '/training/endurance/', lastUpdated: '2026-11-20', priority: '0.6' },
     { url: '/training/boulder/', lastUpdated: '2026-11-21', priority: '0.6' },
-    { url: '/training/trad/', lastUpdated: '2026-11-21', priority: '0.6' }
+    { url: '/training/trad/', lastUpdated: '2026-12-04', priority: '0.6' }
 ];
 
 function generate() {

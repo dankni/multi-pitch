@@ -296,6 +296,22 @@ button:disabled, button:disabled:hover, button:disabled:focus {
 button:disabled:active {
     transform: none;
 }
+/* Waiting on what it set off: a spinner before its words, and no second tap */
+button[aria-busy="true"] {
+    pointer-events: none;
+}
+.spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: var(--s2);
+    vertical-align: -0.15em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spinner 0.7s linear infinite;
+}
+@keyframes spinner { to { transform: rotate(360deg); } }
 button:focus {
     outline: 1px solid var(--on-accent);
     outline-offset: -4px;

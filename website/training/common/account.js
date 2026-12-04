@@ -373,6 +373,11 @@ function drawAccountPanel(){
         // only folds while signed in
         let details = document.getElementById("backupDetails");
         details.addEventListener("toggle", () => { if(!signedIn() && !details.open){ details.open = true; } });
+        // the button that set off what accountBusy() waits on - caught first, before its action runs
+        document.getElementById("account").addEventListener("click", event => {
+            let button = event.target.closest("button");
+            if(button !== null){ accountPressed = button; }
+        }, true);
     }
     showAccount();
 }
@@ -521,9 +526,21 @@ var errorWords = {
 };
 
 // Buttons off while AWS is asked; a refusal marks its fields and says why
+/* While it waits, the button that set it off spins - in its own colour, the rest
+   greyed - and a second tap does nothing */
+var accountPressed = null;
+var accountWorking = false;
+
 async function accountBusy(work){
-    let buttons = [...document.getElementById("accountLogin").querySelectorAll("button")];
+    if(accountWorking){ return; }
+    accountWorking = true;
+    let pressed = accountPressed !== null && accountPressed.isConnected ? accountPressed : null;
+    let buttons = [...document.getElementById("accountLogin").querySelectorAll("button")].filter(button => button !== pressed);
     buttons.forEach(button => { button.disabled = true; });
+    if(pressed !== null){
+        pressed.setAttribute("aria-busy", "true");
+        pressed.insertAdjacentHTML("afterbegin", '<span class="spinner" aria-hidden="true"></span>');
+    }
     try {
         await work();
     } catch(err){
@@ -531,6 +548,11 @@ async function accountBusy(work){
         toast(errorWords[err.name] || (err.aws ? err.message : friendlyError(err, "Couldn't sign in - try again")), null, false, true);
     } finally {
         buttons.forEach(button => { button.disabled = false; });
+        if(pressed !== null){
+            pressed.removeAttribute("aria-busy");
+            pressed.querySelectorAll(".spinner").forEach(spinner => spinner.remove());
+        }
+        accountWorking = false;
         showAccount();
     }
 }

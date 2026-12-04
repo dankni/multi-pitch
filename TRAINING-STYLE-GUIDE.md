@@ -169,6 +169,8 @@ starts or repeats something. One per screen. Use `disabled` when the action exis
 **Every button** is 48px tall, `--r-md` corners, Hind 600 at 16px with a little letter-spacing, and
 spaced by the `gap` of the stack it is in — `.button-stack` puts 12px between buttons, and `.button-row` the same side by side (`.even` shares the row out between them).
 
+**Waiting on a button.** A button whose action is waiting on the network (signing in, syncing) shows `<span class="spinner">` before its label and `aria-busy="true"`, which keeps its own colour and takes no second tap; the buttons beside it go `disabled`. The account does this for every one of its actions through `accountBusy()` — use the same for anything else that waits.
+
 **Secondary button** (`.secondary`) is the destructive one: a `--danger-ink` label on a solid `--surface` fill edged in `--line`, the same as Delete account in the account panel — never a red fill, so it never looks like the thing you are meant to press, and solid so it still reads when a workout turns the screen green, red or orange. Its hover is the `--danger-soft` tint. It
 is hidden while `body[data-state="idle"]` (and a clock app's `#reset` while it counts or runs) because it only appears once there is a session worth protecting. It
 is **always** two taps — `confirmReset(buttonId, worthKeeping, onConfirm)` swaps the label

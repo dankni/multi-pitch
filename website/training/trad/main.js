@@ -53,9 +53,10 @@ var app = {
         "british" : { "main" : "brit", "also" : ["uiaa"] },
         "uiaa"    : { "main" : "uiaa", "also" : ["brit"] }
     },
-    "newSession" : () => Object.assign(ladderSession(), { "ukc" : false }),
-    "fromEntry" : entry => Object.assign(ladderFromEntry(entry), { "ukc" : entry.ukc === true }),
-    "toEntry" : from => Object.assign(ladderEntry(from), { "ukc" : from.ukc === true }),
+    // merged with the day in UKC unless switched off - ukcOff saved only then
+    "newSession" : () => Object.assign(ladderSession(), { "ukcOff" : false }),
+    "fromEntry" : entry => Object.assign(ladderFromEntry(entry), { "ukcOff" : entry.ukcOff === true }),
+    "toEntry" : from => Object.assign(ladderEntry(from), { "ukcOff" : from.ukcOff === true ? true : undefined }),
     "hasClimbs" : ladderHasClimbs,
     "draw" : drawLadder,
     "onLoad" : () => {
@@ -64,7 +65,7 @@ var app = {
         openUkcFromLink();
     },
     "onOpen" : () => {
-        document.getElementById("alsoOnUkc").checked = session.ukc === true;
+        document.getElementById("alsoOnUkc").checked = session.ukcOff !== true;
     },
     "onSaved" : drawUkcSummary,   // a day just said to be on UKC drops out of the UKC count
     "logView" : {
@@ -99,7 +100,7 @@ var app = {
 
 function setAlsoOnUkc(input){
     if(session){
-        session.ukc = input.checked;
+        session.ukcOff = !input.checked;
         keepSession();
     }
 }

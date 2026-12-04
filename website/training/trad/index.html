@@ -64,8 +64,8 @@
 				<summary>Show recent logs</summary>
 				<ol id="recentLogs"></ol>
 			</details>
-			<!-- on, this session and the same day in an imported UKC logbook are one
-			     session - see common/ukc.js. The settings panel's switch, on the page. -->
+			<!-- on unless switched off: this session and the same day in an imported UKC logbook
+			     are one session - see common/ukc.js. The settings panel's switch, on the page. -->
 			<label class="switch-label ukc-toggle">
 				<input type="checkbox" id="alsoOnUkc" data-change="setAlsoOnUkc" />
 				<span class="label-content">Merge with UKC for this date</span>
@@ -94,11 +94,13 @@
 						A counter for trad climbing.
 					</p>
 					<p>
-						If you turn on "Merge with UKC" when the day is also in your UKC logbook, the two are merged
-						into one session: the time and note from here (UKC's note if you leave yours blank), and the trad
-						climbs from whichever has more. Sport and bouldering logged on UKC that day still count.
-						If you don't use the toggle, it counts anything on the same day from UKC logs as separate
-						sessions / climbs.
+						If the same day is in your UKC logbook, the two are merged into one session: the time and note
+						from here (UKC's note if you leave yours blank), and the routes from whichever has more. UKC
+						doesn't always mark trad and sport correctly, so every route from UKC that day counts as trad,
+						at the nearest British grade. Bouldering still counts separately.
+					</p>
+					<p>
+						To keep a day separate, turn off "Merge with UKC for this date" when you edit the session.
 					</p>
 				</div>
 			</details>
