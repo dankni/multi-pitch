@@ -45,6 +45,7 @@
                         <option value="sessions">Sessions</option>
                         <option value="hours">Hours</option>
                         <option value="climbs">Climbs</option>
+                        <option value="falls">Falls</option>
                     </select>
                     <input type="number" class="field goal-amount" id="goalAmount" min="1" step="1" inputmode="decimal" aria-label="How many" data-input="clearInvalidGoal" />
                 </div>
@@ -54,13 +55,15 @@
                     <button type="button" class="link-button" data-action="selectAllGoalApps">Select all</button>
                 </fieldset>
                 <div class="goal-climbs" id="goalClimbFields">
-                    <div class="picker" role="radiogroup" aria-label="Kind of climb">
+                    <div class="picker compact" role="radiogroup" aria-label="Kind of climb">
                         <input type="radio" name="goalKind" class="nice-radios" id="goalKind-any" value="" data-change="showGoalForm" checked />
-                        <label for="goalKind-any">Any Climbs</label>
+                        <label for="goalKind-any">Any</label>
                         <input type="radio" name="goalKind" class="nice-radios" id="goalKind-sport" value="sport" data-change="showGoalForm" />
                         <label for="goalKind-sport">Sport</label>
                         <input type="radio" name="goalKind" class="nice-radios" id="goalKind-boulder" value="boulder" data-change="showGoalForm" />
                         <label for="goalKind-boulder">Bouldering</label>
+                        <input type="radio" name="goalKind" class="nice-radios" id="goalKind-trad" value="trad" data-change="showGoalForm" />
+                        <label for="goalKind-trad">Trad</label>
                     </div>
                     <select class="field" id="goalGrade" aria-label="Lowest grade that counts"></select>
                 </div>

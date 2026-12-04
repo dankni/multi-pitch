@@ -1,7 +1,7 @@
 /* Monthly goals, the goals page (/training/goals/), in the bottom nav once switched
-   on in the account panel: so many sessions, hours or climbs a month, from the 1st.
-   Sessions and hours can be of chosen apps; climbs of one kind, at a grade or
-   harder. Read off the logs afresh as the page is drawn; neither Tindeq app counts
+   on on the Profile page: so many sessions, hours, climbs or falls a month, from
+   the 1st. Sessions and hours can be of chosen apps; climbs and falls of one kind
+   (sport, boulder or trad), at a grade or harder. Read off the logs afresh as the page is drawn; neither Tindeq app counts
    (common/apps.js). Kept under trainingGoals by month, { "yyyy-mm" : [goal] }: a
    month with no list of its own is empty, or with Copy goals forwards on
    (trainingGoalsCopy), carries the last one before it. Needs apps.js,
@@ -113,11 +113,13 @@ function countingLogs(goal){
 // A grade's place on the ladder the goal's grade is from: a boulder in Font or V, whichever it was logged in
 function gradeRank(kind, grade, like){
     if(kind === "sport"){ return sportLadder.indexOf(grade); }
+    if(kind === "trad"){ return tradLadder.indexOf(grade); }
     return fontBoulderOrder.includes(like) ? fontBoulderOrder.indexOf(boulderFont(grade)) : vBoulderOrder.indexOf(boulderV(grade));
 }
 
 function goalGrades(kind){
     if(kind === "sport"){ return sportLadder; }
+    if(kind === "trad"){ return tradLadder; }
     return (boulderChartFont() ? fontBoulderOrder : vBoulderOrder).slice(1);
 }
 
@@ -128,12 +130,17 @@ function goalDone(goal, month){
     countingLogs(goal).forEach(log => countedSessions(log).filter(entry => entry.date >= from && entry.date <= to).forEach(entry => {
         if(goal.type === "sessions"){ total += 1; }
         else if(goal.type === "hours"){ total += sessionMinutes(log, entry) / 60; }
-        else if(!goal.kind){ total += sessionClimbs(log, entry); }
+        else if(goal.type === "climbs" && !goal.kind){ total += sessionClimbs(log, entry); }
         else {
-            let read = log.key === "tradLog" && typeof ukc !== "undefined" ? Object.assign({}, entry, { "climbs" : ukc.session(entry).climbs }) : entry;
-            let least = goal.grade ? gradeRank(goal.kind, goal.grade, goal.grade) : -1;
-            total += entryClimbs(log.key, read).filter(climb => climb.kind === goal.kind
-                && (least === -1 || gradeRank(goal.kind, climb.grade, goal.grade) >= least)).length;
+            let least = goal.kind && goal.grade ? gradeRank(goal.kind, goal.grade, goal.grade) : -1;
+            let counts = climb => !goal.kind || (climb.kind === goal.kind && (least === -1 || gradeRank(goal.kind, climb.grade, goal.grade) >= least));
+            if(goal.type === "falls"){
+                // as marked in the session, so not UKC's
+                total += entryFalls(log.key, entry).filter(counts).reduce((sum, fall) => sum + fall.count, 0);
+            } else {
+                let read = log.key === "tradLog" && typeof ukc !== "undefined" ? Object.assign({}, entry, { "climbs" : ukc.session(entry).climbs }) : entry;
+                total += entryClimbs(log.key, read).filter(counts).length;
+            }
         }
     }));
     return goal.type === "hours" ? Math.floor(total * 10) / 10 : total;
@@ -154,8 +161,12 @@ function goalPace(done, expected){
 function goalName(goal){
     if(goal.type === "hours"){ return goal.amount + (goal.amount === 1 ? " hour" : " hours"); }
     if(goal.type === "sessions"){ return plural(goal.amount, "session"); }
-    let noun = goal.kind === "boulder" ? "boulder" : goal.kind === "sport" ? "sport climb" : "climb";
-    return plural(goal.amount, noun) + (goal.grade ? " ≥ " + goal.grade : "");
+    let grade = goal.grade ? " ≥ " + goal.grade : "";
+    if(goal.type === "falls"){
+        return plural(goal.amount, "fall") + ({ "boulder" : " on boulders", "sport" : " on sport", "trad" : " on trad" }[goal.kind] || "") + grade;
+    }
+    let noun = { "boulder" : "boulder", "sport" : "sport climb", "trad" : "trad climb" }[goal.kind] || "climb";
+    return plural(goal.amount, noun) + grade;
 }
 
 function goalDetail(goal){
@@ -308,15 +319,16 @@ function goalKindPicked(){
     return document.querySelector("input[name=goalKind]:checked").value;
 }
 
-// apps for sessions and hours, a kind and a grade for climbs
+// apps for sessions and hours, a kind and a grade for climbs and falls
 function showGoalForm(){
     let type = document.getElementById("goalType").value;
     let kind = goalKindPicked();
     let amount = document.getElementById("goalAmount");
     amount.step = type === "hours" ? "0.5" : "1";
     amount.min = type === "hours" ? "0.5" : "1";
-    document.getElementById("goalAppsField").hidden = type === "climbs";
-    document.getElementById("goalClimbFields").hidden = type !== "climbs";
+    let climbing = type === "climbs" || type === "falls";
+    document.getElementById("goalAppsField").hidden = climbing;
+    document.getElementById("goalClimbFields").hidden = !climbing;
     let grade = document.getElementById("goalGrade");
     grade.hidden = kind === "";
     if(kind !== "" && grade.dataset.kind !== kind){
@@ -351,7 +363,7 @@ function saveGoal(){
     // never one already used, however quickly two are set
     let id = Object.values(savedGoals()).flat().reduce((last, each) => Math.max(last, Number(each && each.id) + 1 || 0), Date.now());
     let goal = { "id" : editingGoal === null ? id : editingGoal, "type" : type, "amount" : amount };
-    if(type === "climbs"){
+    if(type === "climbs" || type === "falls"){
         let kind = goalKindPicked();
         let grade = document.getElementById("goalGrade").value;
         if(kind){ goal.kind = kind; }

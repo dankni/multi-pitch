@@ -5938,6 +5938,33 @@ describe('Training apps', function () {
             cy.get('.bottom-nav .bottom-nav-item').should('have.length', 4).and('not.contain', 'Goals');
         });
 
+        it('counts trad climbs at a grade, and falls at a grade, of one kind or any', () => {
+            visitGoals((win) => {
+                win.localStorage.setItem('tradLog', JSON.stringify([{ id: 7, date: '2026-09-08', climbs: ['VS', 'E1', 'HVS'], falls: { E1: 2 } }]));
+                win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['V2', 'V4'], falls: { V4: 3, V2: 1 } }]));
+            });
+            setGoal('climbs', 2, () => {
+                cy.get('#goalKind-trad').check({ force: true });
+                cy.get('#goalGrade').select('HVS');
+            });
+            cy.get('.goal').eq(0).should('contain', '2 trad climbs ≥ HVS').and('have.class', 'met');
+            setGoal('falls', 4, () => {
+                cy.get('#goalAppsField').should('not.be.visible');
+                cy.get('#goalClimbFields').should('be.visible');
+            });
+            cy.get('.goal').eq(1).should('contain', '4 falls').find('.goal-done').should('have.text', '✓ Met +50%');   // 6 in all
+            setGoal('falls', 3, () => {
+                cy.get('#goalKind-boulder').check({ force: true });
+                cy.get('#goalGrade').select('V4');
+            });
+            cy.get('.goal').eq(2).should('contain', '3 falls on boulders ≥ V4').and('have.class', 'met');
+            setGoal('falls', 4, () => {
+                cy.get('#goalKind-trad').check({ force: true });
+                cy.get('#goalGrade').select('E1');
+            });
+            cy.get('.goal').eq(3).should('contain', '4 falls on trad ≥ E1').and('contain', '2 / 4');
+        });
+
         it('says by how much a met goal was beaten', () => {
             visitGoals();
             setGoal('sessions', 2);   // 3 done
