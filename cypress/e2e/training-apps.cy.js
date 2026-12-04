@@ -4848,6 +4848,16 @@ describe('Training apps', function () {
                 cy.contains('#account button', 'SIGN UP').should('not.be.disabled');
             });
 
+            it('signs in as a submitted form, for a password manager to save', () => {
+                visitAccount();
+                cy.get('#accountEmail').type('climber@example.com');
+                cy.get('#accountPassword').type('Password123{enter}');
+                cy.get('[data-account="in"]').should('not.have.attr', 'hidden');
+                cy.location('pathname').should('eq', '/training/profile/');
+                // emptied once the form is out of sight
+                cy.get('#accountPassword').should('have.value', '');
+            });
+
             it('is a page of its own, last in the bottom nav of every page', () => {
                 stubAws();
                 cy.visit(appUrl + '/training/boulder/');

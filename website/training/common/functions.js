@@ -6,15 +6,15 @@ var debug = false;
 
 /* ================= Actions =================
    Markup names the function a control calls rather than carrying inline script:
-   data-action on a click, data-change and data-input on a field. The function
-   is handed the element, to read its value or data-* from. */
+   data-action on a click, data-change and data-input on a field, data-submit
+   on a form. The function is handed the element, to read its value or data-* from. */
 function delegate(eventType, attribute){
     document.addEventListener(eventType, event => {
         let target = event.target.closest ? event.target.closest("[" + attribute + "]") : null;
         if(target === null){ return; }
         let handler = window[target.getAttribute(attribute)];
         if(typeof handler !== "function"){ return; }
-        if(target.tagName === "A"){ event.preventDefault(); }
+        if(target.tagName === "A" || eventType === "submit"){ event.preventDefault(); }
         handler(target, event);
         if(eventType === "change" && target.type === "checkbox"){ trackToggle(target); }
     });
@@ -30,6 +30,7 @@ function trackToggle(box){
 delegate("click", "data-action");
 delegate("change", "data-change");
 delegate("input", "data-input");
+delegate("submit", "data-submit");
 
 /* ================= Pickers =================
    CSS fills the checked chip of a radio picker whatever happens here; this only

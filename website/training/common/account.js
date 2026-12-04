@@ -280,7 +280,7 @@ var accountPanel = `<aside id="account" class="overlay open">
                 <span class="card-icon person">${personIcon}</span>
                 <h3 class="card-label" id="accountHeading">Create an account or sign in</h3>
             </div>
-            <form class="card-body account-form" data-account="out">
+            <form class="card-body account-form" data-account="out" data-submit="signInAccount">
                 <input type="email" class="field" id="accountEmail" autocomplete="username" placeholder="Email" aria-label="Email" data-input="checkEmail" />
                 <div class="field-group password-field">
                     <input type="password" class="field" id="accountPassword" autocomplete="current-password" placeholder="Password" aria-label="Password" data-input="checkPassword" />
@@ -288,7 +288,7 @@ var accountPanel = `<aside id="account" class="overlay open">
                 </div>
                 ${passwordRulesList}
                 <p class="button-row even">
-                    <button type="button" data-action="signInAccount">SIGN IN</button>
+                    <button type="submit">SIGN IN</button>
                     <button type="button" class="quiet" data-action="signUpAccount">SIGN UP</button>
                 </p>
                 <p class="card-links">
@@ -296,7 +296,9 @@ var accountPanel = `<aside id="account" class="overlay open">
                     <a class="link-button" href="/privacy/" target="_blank" rel="noopener">Privacy policy</a>
                 </p>
             </form>
-            <form class="card-body account-form" data-account="code" hidden>
+            <form class="card-body account-form" data-account="code" data-submit="confirmAccountCode" hidden>
+                <!-- the account a password manager files a new password under -->
+                <input type="email" id="accountCodeEmail" autocomplete="username" tabindex="-1" aria-hidden="true" hidden />
                 <input type="text" class="field" id="accountCodeField" inputmode="numeric" autocomplete="one-time-code" placeholder="Code" aria-label="Code" data-input="clearInvalid" />
                 <div class="field-group password-field" id="accountNewPasswordGroup" hidden>
                     <input type="password" class="field" id="accountNewPassword" autocomplete="new-password" placeholder="New password" aria-label="New password" data-input="checkPassword" />
@@ -304,7 +306,7 @@ var accountPanel = `<aside id="account" class="overlay open">
                 </div>
                 ${passwordRulesList}
                 <p class="button-row even">
-                    <button type="button" data-action="confirmAccountCode">CONFIRM</button>
+                    <button type="submit">CONFIRM</button>
                     <button type="button" class="quiet" data-action="cancelAccountCode">CANCEL</button>
                 </p>
                 <p class="card-links">
@@ -428,6 +430,11 @@ function showAccount(){
     document.getElementById("goalsOn").checked = goalsOn();
     let part = signedIn() ? "in" : accountCode !== null ? "code" : "out";
     login.querySelectorAll("[data-account]").forEach(box => { box.hidden = box.dataset.account !== part; });
+    // emptied only once hidden, or a password manager takes the sign in as failed
+    if(signedIn()){
+        ["accountCodeField", "accountPassword", "accountNewPassword"].forEach(id => { document.getElementById(id).value = ""; });
+    }
+    document.getElementById("accountCodeEmail").value = accountCode ? accountCode.email : "";
     login.classList.toggle("signed-in", signedIn());
     document.getElementById("accountDelete").hidden = !signedIn();
     if(!signedIn()){ document.getElementById("accountDeleteField").hidden = true; }
@@ -570,7 +577,7 @@ function signInAccount(){
             accountCode = { "email" : email, "password" : password, "reset" : false };
             return;
         }
-        document.getElementById("accountPassword").value = "";
+        rememberLogin(email, password);
         await syncNow();
     });
 }
@@ -609,9 +616,15 @@ function confirmAccountCode(){
             await userPool("ConfirmSignUp", { "Username" : email, "ConfirmationCode" : code });
         }
         await signIn(email, password);
-        ["accountCodeField", "accountPassword", "accountNewPassword"].forEach(id => { document.getElementById(id).value = ""; });
+        rememberLogin(email, password);
         await syncNow();
     });
+}
+
+// Chrome and Edge save it outright; elsewhere the submitted form is the cue
+function rememberLogin(email, password){
+    if(!window.PasswordCredential){ return; }
+    navigator.credentials.store(new PasswordCredential({ "id" : email, "password" : password })).catch(() => {});
 }
 
 function resendAccountCode(){
