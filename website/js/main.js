@@ -8,6 +8,7 @@ import { loadWeather, weatherUpToDateCheck, updateWeatherOnHP, generateWeatherSc
 import { climbCard, getRouteTopo } from "/components/climbCard.js";
 import { returnClimbURL } from "./modules/convertNameToURL.js";
 import { openLightBox } from "./modules/lightbox.js";
+import { drawTopo, fitScale, loadTopoImages, helpers as topoHelpers } from "./modules/topoDraw.js";
 
 /**
  GLOBAL VARIABLES
@@ -16,8 +17,6 @@ const rootProject = '/'; // adjust per enviroment
 var climbsData;
 let topoData = null;
 let topoClimbId = null; // which climb topoData belongs to, so card changes force a reload
-export function setTopoData(d) { topoData = d; }
-export function getTopoData() { return topoData; }
 
 var historyData = {"page": window.location.pathname}; // push state
 var dataSavingMode = false;
@@ -971,32 +970,19 @@ window.tryLoadTopo = function (climbId, enviroment = '') {
 /**
  ALL THE TOPO DRAWING FUNCTIONS
  **/
-// Global Variables for topo drawing
-const pd = window.devicePixelRatio;
-var scale, lineWidth, fontsize, canvas, img, flag, logo;
-var belaySize = 24;
-const lineColor = "rgba(204,25,29,0.95)";
-const belayColor = "rgb(236,142,140,0.9)";
-const decentBelay = "rgba(84, 122, 183, 0.9)";
-const decentLine = "rgb(1, 70, 181, 0.95)";
-const infoBoxColor = 'rgba(28, 35, 49, 0.95)';
-var maxWidth = 'max';
-var arrowSize = 20;
-var dashSpace = [32, 8, 5, 8];
-var dotted = [5, 10]
-var belayScale = 1; // used to scale the line and labels inline with belay size
+// The drawing itself is in modules/topoDraw.js, shared with the topo editor
+var scale, canvas, topoImages;
+window.topoHelpers = topoHelpers; // lets tests wrap the draw helpers
 
 window.initTopo = function() {
-    img = new Image(); 
-    flag = new Image();
-    logo = new Image();
     canvas = document.getElementById("canvas");
-    logo.src = '/img/logo/mp-logo-white.png';
-    img.src = topoData.image;
-    flag.src = topoData.flag;
-    img.onload = function () {
+    const data = topoData;
+    topoImages = null;
+    loadTopoImages(data).then((images) => {
+        if (data !== topoData) return; // another climb was opened while this one loaded
+        topoImages = images;
         draw();
-    }
+    });
 }
 
 window.toggleTopo = function() {
@@ -1010,7 +996,7 @@ window.openHeroZoom = function(event) {
     event?.preventDefault();
     const staticImg = document.querySelector('#staticTopo img');
     const alt = staticImg ? staticImg.alt : '';
-    if (canvas && canvas.style.display === 'block' && img && img.complete) {
+    if (canvas && canvas.style.display === 'block' && topoImages) {
         const big = document.createElement('canvas');
         draw(big, true);
         big.toBlob((blob) => {
@@ -1038,215 +1024,27 @@ window.heroPinch = function(event) {
 }
 
 window.updateScale = function(fullSize = false) {
-    if (fullSize) {
-        scale = 1;
-        setDrawSizes();
-        return;
-    }
-    let vh90 = window.innerHeight * 0.9;
-    let topoHolder = document.getElementById("topoHolder");
-    let scaleVsVh, scaleVsHolder;
-    vh90 < img.height ? scaleVsVh = vh90 / img.height : scaleVsVh = 1;
-    topoHolder.offsetWidth ? scaleVsHolder = topoHolder.offsetWidth / img.width : scaleVsHolder = 1;
-    scaleVsVh > scaleVsHolder ? scale = scaleVsHolder : scale = scaleVsVh;
-    setDrawSizes();
+    scale = fullSize ? 1 : fitScale(topoImages.img, document.getElementById("topoHolder").offsetWidth, window.innerHeight * 0.9);
 }
 
-function setDrawSizes() {
-    topoData.belaySize ? belaySize = sThis(topoData.belaySize) : belaySize = sThis(24);
-    belayScale = belaySize / sThis(24);
-    lineWidth = sThis(6) * belayScale;
-    fontsize = sThis(55) * belayScale;
-    dashSpace = [sThis(32) * belayScale, sThis(8) * belayScale, sThis(5) * belayScale, sThis(8) * belayScale];
-    dotted = [sThis(5) * belayScale, sThis(10) * belayScale];
-    arrowSize = 20 * belayScale;
-}
-
-// Draws the topo on the canvas based on the current data
 // fullSize draws onto target at the photo's native resolution (for the zoom viewer)
 window.draw = function(target = canvas, fullSize = false) {
-
+    if (!topoImages) return; // initTopo draws once the photo loads
     updateScale(fullSize);
-    const density = fullSize ? 1 : pd;
-    /** DEFINE THE DERIVED DRAWING VARIABLES */
-    let infoBox = document.getElementById('c1').checked;
-    let routeLine = document.getElementById('c2').checked;
-    let belayPoints = document.getElementById('c3').checked;
-    let abseilPoints = document.getElementById('c4').checked;
-    let pitchLabels = document.getElementById('c5').checked;
-    let alternatives = document.getElementById('c6').checked;
-    var ctx = target.getContext('2d');
-
-    const imgWidth = sThis(img.width);
-    const imgHeight = sThis(img.height);
-    const flagWidth = sThis(100);
-    const flagLeftMargin = sThis(80);
-    const flagHeight = flagWidth * (flag.height / flag.width);
-    const boxHeight = sThis(100);
-    // this deals with high pixel density devices
-    target.style.width = imgWidth + "px";
-    target.style.height = imgHeight + "px";
-    target.width = imgWidth * density;
-    target.height = imgHeight * density;
-
-    // Adds the main Crag image
-    ctx.scale(density, density);
-    ctx.drawImage(img, 0, 0, imgWidth, imgHeight);
-
-    // Ads the box at the bottom
-    if (infoBox === true) {
-        ctx.fillStyle = infoBoxColor;
-        ctx.rect(0, imgHeight - boxHeight, imgWidth, imgHeight); // ToDo: make sizes relative to image size eg 8% of height
-        ctx.fill();
-        ctx.drawImage(flag, flagLeftMargin, (imgHeight - boxHeight + ((boxHeight - flagHeight) / 2)), flagWidth, flagHeight);
-        ctx.drawImage(logo, (imgWidth - sThis(520)), (imgHeight - sThis(90)), sThis(75), sThis(75));
-        ctx.font = sThis(55) + "px sans-serif";
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(topoData.title, flagLeftMargin * 2 + flagWidth, imgHeight - sThis(35));
-        ctx.fillText('multi-pitch.com', (imgWidth - sThis(420)), imgHeight - sThis(35));
-    }
-
-    // Add the Topo Line
-    if (routeLine === true && topoData.route.length > 1) {
-        drawLine(ctx, topoData.route, true, false, lineColor);
-    }
-
-    // Alternatives have their own checkbox so they must draw independently of the main route line
-    if (topoData.alternatives && alternatives === true){
-        for(let i = 0; i < topoData.alternatives.length; i++){
-            drawLine(ctx, topoData.alternatives[i].route, true, false, "rgba(255, 239, 101, 0.85)");
-            drawBelay(ctx, topoData.alternatives[i].route[0][0], topoData.alternatives[i].route[0][1], "rgba(255, 239, 101, 0.95)", "rgba(255, 239, 101, .95)");
-            annotate(ctx, topoData.alternatives[i].reference,
-                sThis(topoData.alternatives[i].route[0][0] - 12),
-                sThis(topoData.alternatives[i].route[0][1] + 12),
-                "rgb(0,0,0)");
-        }
-    }
-
-    for (let i = 0; i < topoData.pitches.length; i++) {
-        // Add the Belay Points
-        if (belayPoints === true) {
-            drawBelay(
-                ctx,
-                topoData.pitches[i].belayPosition[0],
-                topoData.pitches[i].belayPosition[1],
-                lineColor, belayColor);
-        }
-        // add the labels
-        if (topoData.pitches[i].height !== null && pitchLabels === true) {
-            annotate(
-                ctx,
-                topoData.pitches[i].height,
-                sThis(topoData.pitches[i].labelPosition[0]),
-                sThis(topoData.pitches[i].labelPosition[1]),
-                lineColor);
-        }
-        if (topoData.pitches[i].grade !== null && pitchLabels === true) {
-            annotate(
-                ctx,
-                topoData.pitches[i].grade,
-                sThis(topoData.pitches[i].labelPosition[0]),
-                sThis(topoData.pitches[i].labelPosition[1]) + (fontsize * 1.3),
-                lineColor);
-        }
-    }
-
-    // Add the abasail Points
-    if (abseilPoints === true) {
-        for (let i = 0; i < topoData.decent.length; i++) {
-            if (topoData.decent[i].anchor !== null) {
-                drawBelay(ctx,
-                    topoData.decent[i].anchor[0],
-                    topoData.decent[i].anchor[1],
-                    decentLine, decentBelay);
-            }
-            if (topoData.decent[i].label !== null && pitchLabels === true) {
-                annotate(
-                    ctx, 
-                    topoData.decent[i].label, 
-                    sThis(topoData.decent[i].labelPosition[0]),
-                    sThis(topoData.decent[i].labelPosition[1]), decentLine);
-            }
-            if (topoData.decent[i].path !== null) {
-                drawLine(ctx, topoData.decent[i].path, true, true, decentLine);
-            }            
-        }
-    }
-    target.dataset.success = 'true'; // for automated testing
+    drawTopo(target, topoData, topoImages, {
+        scale,
+        density: fullSize ? 1 : window.devicePixelRatio,
+        layers: {
+            infoBox: document.getElementById('c1').checked,
+            route: document.getElementById('c2').checked,
+            belays: document.getElementById('c3').checked,
+            descent: document.getElementById('c4').checked,
+            labels: document.getElementById('c5').checked,
+            alternatives: document.getElementById('c6').checked,
+        },
+    });
 }
 
-// A set of helper functions 
-window.drawBelay = function(context, x, y, line, fill, size = belaySize ) {
-    if (x > 0 && y > 0) {
-        context.strokeStyle = line;
-        context.setLineDash([]);
-        context.lineWidth = lineWidth;
-        context.fillStyle = fill;
-        context.beginPath();
-        context.arc(sThis(x), sThis(y), size, 0, 2 * Math.PI, false);
-        context.fill();
-        context.stroke();
-        context.closePath();
-    }
-}
-
-window.annotate = function(context, msg, x, y, color) {
-    context.font = "bold " + (fontsize * 0.8) + "px sans-serif";
-    context.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    context.lineWidth = sThis(10);
-    context.strokeText(msg, x, y);
-    context.fillStyle = color;
-    context.fillText(msg, x, y);
-}
-
-window.drawLine = function(context, arrayOfxy, dashed, arrowEnd, color) {
-    context.beginPath();
-    context.moveTo(sThis(arrayOfxy[0][0]), sThis(arrayOfxy[0][1]));
-    for (var i = 0; i < arrayOfxy.length - 2; i++) {
-        context.quadraticCurveTo(sThis(arrayOfxy[i][0]),
-            sThis(arrayOfxy[i][1]),
-            sThis((arrayOfxy[i][0] + arrayOfxy[i + 1][0]) / 2),
-            sThis((arrayOfxy[i][1] + arrayOfxy[i + 1][1]) / 2));
-    }
-    context.quadraticCurveTo(sThis(arrayOfxy[i][0]),
-        sThis(arrayOfxy[i][1]),
-        sThis(arrayOfxy[i + 1][0]),
-        sThis(arrayOfxy[i + 1][1])); // For the last 2 points
-    context.strokeStyle = color;
-    context.lineWidth = lineWidth;
-    context.lineCap = 'round';
-    dashed === true ? context.setLineDash(dashSpace) : context.setLineDash(dotted);
-    context.stroke();
-    if (arrowEnd === true) {
-        drawArrowhead(context, arrayOfxy[arrayOfxy.length - 2], arrayOfxy[arrayOfxy.length - 1], arrowSize, color);
-    }
-}
-
-window.drawArrowhead = function(context, from, to, radius, color) {
-    context.beginPath();
-    var angle = Math.atan2(to[1] - from[1], to[0] - from[0])
-    var x = radius * Math.cos(angle) + to[0];
-    var y = radius * Math.sin(angle) + to[1];
-    context.moveTo(sThis(x), sThis(y));
-
-    angle += (1.0 / 3.0) * (2 * Math.PI)
-    x = radius * Math.cos(angle) + to[0];
-    y = radius * Math.sin(angle) + to[1];
-    context.lineTo(sThis(x), sThis(y));
-
-    angle += (1.0 / 3.0) * (2 * Math.PI)
-    x = radius * Math.cos(angle) + to[0];
-    y = radius * Math.sin(angle) + to[1];
-    context.lineTo(sThis(x), sThis(y));
-
-    context.closePath();
-    context.fillStyle = color;
-    context.fill();
-}
-
-window.sThis = function(number) {
-    return number * scale;
-}
 /**
  ADDS SCRIPTS & CSS TO THE PAGE FOOTER
  **/

@@ -22,12 +22,13 @@ describe('Topo overlay attribute toggles', function () {
         win.__lines = [];
         win.__belays = [];
         win.__labels = [];
-        const origLine = win.drawLine;
-        const origBelay = win.drawBelay;
-        const origAnnotate = win.annotate;
-        win.drawLine = function (ctx, arr, dashed, arrow, color) { win.__lines.push(String(color)); return origLine.apply(this, arguments); };
-        win.drawBelay = function (ctx, x, y, line, fill) { win.__belays.push(String(line)); return origBelay.apply(this, arguments); };
-        win.annotate = function (ctx, msg, x, y, color) { win.__labels.push(String(msg)); return origAnnotate.apply(this, arguments); };
+        const h = win.topoHelpers;
+        const origLine = h.drawLine;
+        const origBelay = h.drawBelay;
+        const origAnnotate = h.annotate;
+        h.drawLine = function (ctx, arr, dashed, arrow, color) { win.__lines.push(String(color)); return origLine.apply(this, arguments); };
+        h.drawBelay = function (ctx, x, y, line, fill) { win.__belays.push(String(line)); return origBelay.apply(this, arguments); };
+        h.annotate = function (ctx, msg, x, y, color) { win.__labels.push(String(msg)); return origAnnotate.apply(this, arguments); };
     }
 
     const ALTERNATIVE_YELLOW = '255, 239, 101';

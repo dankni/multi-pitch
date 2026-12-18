@@ -6,7 +6,7 @@
         "country": "Spain",
         "timeZone": "Europe/Madrid",
         "county": " Alicante",
-        "routeName": "Rincón de Placa", 
+        "routeName": "Rincón de Placa",
         "length": 120,
         "pitches": 4,
         "dataGrade": 5,
@@ -16,9 +16,9 @@
         "originalGrade": "V+",
         "geoLocation": "38.6275318021,-0.1563388592019",
         "approachTime": 10,
-        "approachDifficulty": 1, 
+        "approachDifficulty": 1,
         "rock": "Limestone",
-        "intro": "The Val de Guadar, often called echo valley by the British, offers a great range of climbing from easy to hard, with plenty of multi-pitch options up to just over 100m. The climbs described here on the el Castellet peak have a very short approach, typically 5 to 10mins, so the routes offer good half day options, or could be combined to make a great long day. Rincon de placa (plate corner) offers 4 pitches of solid grade V climbing or VS in British grades. The first pitch gets the highest technical grade in the new Spanish guide escaldes en Alacante, but all four pitches have engaging sections. The gear is also good, with the last pitch perhaps requiring a little more thought to keep it well protected. The route has been almost entirely de-bolted so a full rack is needed. Futher left the routes scorpion and wasp offer less balanced but still fun outings overall. As their names suggest, they have a sting in the tail with the last pitch having noticeably harder climbing. ",
+        "intro": "The Val de Guadar, often called echo valley by the British, offers a great range of climbing from easy to hard, with plenty of multi-pitch options up to just over 100m. The climbs described here on the el Castellet peak have a very short approach, typically 5 to 10mins, so the routes offer good half day options, or could be combined to make a great long day. Rincon de placa (plate corner) offers 4 pitches of solid grade V climbing or VS in British grades. The first pitch gets the highest technical grade in the new Spanish guide escaldes en Alacante, but all four pitches have engaging sections. The gear is also good, with the last pitch perhaps requiring a little more thought to keep it well protected. The route has been almost entirely de-bolted so a full rack is needed. Just to the right the line Via Esther (see alternatives) is a hard severe option that has lovely exposed climbing, similar technical difficulty to Rincon de Placa but less sustained. Further left the routes scorpion and wasp offer less balanced but still fun outings overall. As their names suggest, they have a sting in the tail with the last pitch having noticeably harder climbing. ",
         "approach": "<strong>Approach:</strong><br>It’s possible to park right next to the crag, half on the narrow road (<a href=\"https://maps.app.goo.gl/A2tHy5F79qGQxQFs8\" target=\"blank\">38.62679459,-0.15848976025</a>). A better option is to park either before the crag or past it where there is room for a few cars in the bays on the bend (<a href=\"https://maps.app.goo.gl/K3DViqyaKKVNEW5i7\" target=\"blank\">38.62771448,-0.15886262726</a>). The descent path from the routes on the left like Scorpion and Wasp lead back here. From parking, walk to the crag and follow the various paths along the base to the climb. 5 to 15 mins depending on where you park.<br><br><strong>Descent:</strong><br>Descent from Rincón de Placa is by 2 x ~50m abseils With the second being from the station passed just before the belay point at the end of pitch 2. <strong>Note:</strong> Take care not to get the knot caught in the crack at the very top. When first climbing Via Esther I had to top rope solo up the last 2 pitches of Rincon de Placa using just prussicks to free the knot (<a href='/img/other/stuck-abseil.jpg' onclick=\"openLightBox('/img/other/stuck-abseil.jpg','Abseil rope with the knot jammed in a crack at the top of the cliff.');return false\">see photo</a>); a formative early climbing experience of questionable safety.<br><br> Descent from the left side after Scorpion or Wasp is a more straightforward walk off. ",
         "pitchInfo": "Rincón de Placa weaves the obvious line of weakness up to the high point of the  El Castellet peak on the right. The pitches are all pretty good and pretty consistent in grade. <br /><br/><strong class=\"pitch-title\">Pitch 1 –<span class=\"length\">~30m</span> <span class=\"pitchGrade uiaa\">V/V+</span></strong>:<br />Climb the groove left of the arete/edge. The crux is on the lower half of this pitch in a corner section. The pitch steepens but with better handholds up to a vegetated ledge with options for a good thread belay just right of a bolted lower off, below the flat streaked 'plate' face. <br /><br/><strong class=\"pitch-title\">Pitch 2 –<span class=\"length\">~35m</span> <span class=\"pitchGrade uiaa\">V-</span></strong>:<br />Climb the slab above up to the orange stained limestone, but stay below this on good rock trending up and left to the obvious corner. Climb the steep corner onto the block. Cross this and down climb a meter or so on the other side (very vegetated in 2026). Then traverse left on good holds past the lower off, then onto a ledge with a single bolt. Make a belay here. <br /><br/><strong class=\"pitch-title\">Pitch 2 –<span class=\"length\">~25m</span> <span class=\"pitchGrade uiaa\">V</span></strong>:<br />A brilliant pitch more or less straight up to a double bolt belay on a ledge. Good holds and good gear but a slightly steeper wall.<br /><br/><strong class=\"pitch-title\">Pitch 2 –<span class=\"length\">~30m</span> <span class=\"pitchGrade uiaa\">IV+ </span></strong>:<br />Graded the lowest, this pitch isn't really any easier than the others. Climb up the block right of the stance. Then move back left to a position above the belay then climb this slab directly to the top, keeping right of the steep corner higher up. Climbing above the block & tree (rather than moving back left above the belay) can lead into the slightly harder pitch of Dierdo Edwards.",
         "incline": "Vertical",
@@ -31,7 +31,7 @@
         "loose": null,
         "seepage": null,
         "grassLegdes": null,
-        "lastUpdate": "2026-04-30T13:26:02.356Z",
+        "lastUpdate": "2026-12-18T13:26:04.356Z",
         "mapImg": {
             "url": "img/topos/echo-valley/maps/",
             "alt": "Map of Echo Valley climbing area near Alicante Spain"
@@ -108,6 +108,16 @@
                 "imgURL": "img/guidebooks/Escaladas-en-Alacant.jpg",
                 "link": "https://www.climbing-guide.eu/climbing-guidebook-escaladas-en-alacant-seleccion-de-itinerarios-20004/",
                 "rrp": 35
+            },
+            {
+                "isbn":  9781786310330,
+                "title": "Costa Blanca Mountain Adventures",
+                "type": "guidebook",
+                "pg": 196,
+                "description": "This book takes the unusual approach of highlighting a handful of locations for ridge scrambles, via ferrata, canyoning, sport climbing, trad climbing, hiking, trail running and mountain biking. Despite it not being a dedicated climbing guidebook, it does a great job on the routes it covers, highlighting 6 of the most classic multi-pitch trad climbs in Costa Blanca including Rincón de Placa & Via Esther in the Echo Valley. It has better descriptions than the Rockfax guide as well.",
+                "imgURL": "img/guidebooks/costa-blanca-mountain-adventures.jpg",
+                "link": "https://amzn.to/3Mpfgrm",
+                "rrp": 13.99
             }
         ]
     },
@@ -117,189 +127,63 @@
         "title": "El Castellet > Rincón de Placa | UIAA V+ or Very Severe 4c - 120m",
         "belaySize": 20,
         "route": [
-            [
-                2599,
-                2630
-            ],
-            [
-                2621,
-                2458
-            ],
-            [
-                2612,
-                2325
-            ],
-            [
-                2584,
-                2249
-            ],
-            [
-                2563,
-                2218
-            ],
-            [
-                2557,
-                2182
-            ],
-            [
-                2492,
-                2006
-            ],
-            [
-                2489,
-                1913
-            ],
-            [
-                2480,
-                1809
-            ],
-            [
-                2416,
-                1749
-            ],
-            [
-                2387,
-                1706
-            ],
-            [
-                2367,
-                1655
-            ],
-            [
-                2328,
-                1591
-            ],
-            [
-                2307,
-                1519
-            ],
-            [
-                2237,
-                1467
-            ],
-            [
-                2201,
-                1407
-            ],
-            [
-                2171,
-                1349
-            ],
-            [
-                2129,
-                1331
-            ],
-            [
-                2127,
-                1241
-            ],
-            [
-                2043,
-                1254
-            ],
-            [
-                2031,
-                1303
-            ],
-            [
-                1883,
-                1310
-            ],
-            [
-                1907,
-                1230
-            ],
-            [
-                1891,
-                1118
-            ],
-            [
-                1900,
-                1013
-            ],
-            [
-                1909,
-                891
-            ],
-            [
-                1991,
-                745
-            ],
-            [
-                1947,
-                741
-            ],
-            [
-                1953,
-                670
-            ],
-            [
-                1988,
-                566
-            ],
-            [
-                2040,
-                482
-            ],
-            [
-                2061,
-                409
-            ],
-            [
-                2085,
-                294
-            ],
-            [
-                2089,
-                161
-            ]
+            [2599, 2630],
+            [2621, 2458],
+            [2612, 2325],
+            [2584, 2249],
+            [2563, 2218],
+            [2557, 2182],
+            [2492, 2006],
+            [2489, 1913],
+            [2480, 1809],
+            [2416, 1749],
+            [2387, 1706],
+            [2367, 1655],
+            [2328, 1591],
+            [2307, 1519],
+            [2237, 1467],
+            [2201, 1407],
+            [2171, 1349],
+            [2129, 1331],
+            [2127, 1241],
+            [2043, 1254],
+            [2031, 1303],
+            [1883, 1310],
+            [1907, 1230],
+            [1891, 1118],
+            [1900, 1013],
+            [1909, 891],
+            [1991, 745],
+            [1947, 741],
+            [1953, 670],
+            [1988, 566],
+            [2040, 482],
+            [2061, 409],
+            [2085, 294],
+            [2089, 161]
         ],
         "pitches": [
             {
-                "belayPosition": [
-                    2363,
-                    1655
-                ],
-                "labelPosition": [
-                    2264,
-                    2171
-                ],
+                "belayPosition": [2363, 1655],
+                "labelPosition": [2310, 2160],
                 "grade": "UIAA V / V+",
                 "height": "30m"
             },
             {
-                "belayPosition": [
-                    1893,
-                    1285
-                ],
-                "labelPosition": [
-                    2036,
-                    1495
-                ],
+                "belayPosition": [1893, 1285],
+                "labelPosition": [2126, 1539],
                 "grade": "UIAA V-",
                 "height": "35m"
             },
             {
-                "belayPosition": [
-                    1933,
-                    857
-                ],
-                "labelPosition": [
-                    1645,
-                    1039
-                ],
+                "belayPosition": [1933, 857],
+                "labelPosition": [1741, 1029],
                 "grade": "UIAA V",
                 "height": "25m"
             },
             {
-                "belayPosition": [
-                    2088,
-                    162
-                ],
-                "labelPosition": [
-                    1773,
-                    438
-                ],
+                "belayPosition": [2088, 162],
+                "labelPosition": [1773, 438],
                 "grade": "UIAA IV+ / V",
                 "height": "30m"
             }
@@ -310,53 +194,70 @@
                     null,
                     null
                 ],
-                "labelPosition": [
-                    2216,
-                    234
-                ],
+                "labelPosition": [2107, 319],
                 "path": [
-                    [
-                        2095,
-                        178
-                    ],
-                    [
-                        2108,
-                        207
-                    ],
-                    [
-                        2109,
-                        251
-                    ]
+                    [2095, 178],
+                    [2108, 207],
+                    [2109, 251]
                 ],
                 "label": "50m"
             },
             {
-                "anchor": [
-                    1955,
-                    1262
-                ],
-                "labelPosition": [
-                    1800,
-                    1395
-                ],
+                "anchor": [1955, 1262],
+                "labelPosition": [1944, 1438],
                 "path": [
-                    [1959.0, 1279.0],
-                    [
-                        1964,
-                        1374
-                    ]
+                    [1959, 1279],
+                    [1964, 1374]
                 ],
                 "label": "50m"
             }
         ],
         "varients": [
             {
-                "notePosition": [
-                    2061,
-                    3166
-                ],
+                "notePosition": [2061, 3166],
                 "note": "A",
                 "route": []
+            }
+        ],
+        "alternatives": [
+            {
+                "routeName": "Via Esther",
+                "reference": "A",
+                "grade": "V",
+                "length": "105m",
+                "description": "Given the grade IV+ in old guides but V in the newer local ones, Via Esther looks like a ridge scramble from far away, but up close some sections look harder than the grade suggests. It's a deceptive route with lovely climbing, often in exposed positions. It has enough protection to justify a Hard Severe grade despite some quite hard moves on a couple of pitches. \n<br /><br />\nP1 From the ledge on the arete move up and left along the obvious crack. Move onto the very corner of the arete, then go up and trend a little right to reach easier ground. From here climbing goes straight up to ledges where a belay can be made at around 27m. UIAA grade V.\n<br /><br />\nP2 Climb up and left onto a large block / small pinnacle, from this move back onto the wall. Then up the orange grove to another belay ledge. The wall left of the orange groove can be climbed as an alternative. Around 20m UIAA grade V-.\n<br /><br />\nP3 Traverse out, up and left away from the belay for a couple of meters making exposed moves. Then move back rightwards to a thread and a good handhold, before pulling onto easier ground. From here move up to make a belay on a ledge between a block and the wall. Around 28m, UIAA grade V.\n<br /><br />\nP4 A few worthwhile moves above the belay quickly leads to easy scrambling to the summit where there is a twin bolt belay and abseil station. Around 30m UIAA grade IV.",
+                "route": [
+                    [2724, 2237],
+                    [2657, 2191],
+                    [2646, 2143],
+                    [2676, 2078],
+                    [2675, 2029],
+                    [2695, 1969],
+                    [2678, 1907],
+                    [2637, 1826],
+                    [2606, 1727],
+                    [2635, 1666],
+                    [2616, 1556],
+                    [2603, 1502],
+                    [2581, 1426],
+                    [2511, 1362],
+                    [2491, 1276],
+                    [2458, 1263],
+                    [2472, 1223],
+                    [2472, 1155],
+                    [2464, 1075],
+                    [2438, 1038],
+                    [2353, 957],
+                    [2373, 857],
+                    [2358, 766],
+                    [2335, 665],
+                    [2257, 534],
+                    [2280, 452],
+                    [2304, 355],
+                    [2271, 261],
+                    [2214, 189],
+                    [2116, 152]
+                ]
             }
         ]
     }

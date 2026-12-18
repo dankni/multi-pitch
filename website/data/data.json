@@ -1,5 +1,5 @@
 {
-    "lastUpdate": "2026-10-07T14:26:05.356Z",
+    "lastUpdate": "2026-12-18T13:26:03.356Z",
     "climbs": [
         {
             "cliff": "Great Tor",
@@ -1264,7 +1264,7 @@
             "geoLocation": "38.6275318021,-0.1563388592019",
             "approachTime": 10,
             "approachDifficulty": 1,
-            "lastUpdate": "2026-04-30T13:26:02.356Z",
+            "lastUpdate": "2026-12-18T13:26:03.356Z",
             "tileImage": {
                 "url": "img/tiles/rincon-de-placa-climb.jpg",
                 "alt": "Rincon de Placa Climb in the Echo Valley"

@@ -1,0 +1,240 @@
+[hidden] {
+    display: none !important;
+}
+nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 48px;
+}
+.editor-title {
+    font-weight: 500;
+}
+.editor {
+    display: flex;
+    height: calc(100vh - 48px);
+    margin-top: 48px;
+}
+.viewport {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    position: relative;
+    background: var(--dm-bg, #e9ebee);
+}
+.stage {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+}
+.stage canvas {
+    display: block;
+}
+#overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    touch-action: none;
+    cursor: default;
+}
+.editor[data-tool="add"] #overlay {
+    cursor: crosshair;
+}
+.editor.panning #overlay {
+    cursor: grabbing;
+}
+.status {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    margin: 0;
+    padding: .5rem 1rem;
+    background: #1C2331;
+    color: #fff;
+    border-radius: 4px;
+}
+
+.sidebar {
+    width: 380px;
+    flex-shrink: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: .75rem 1rem 2rem;
+    border-left: 1px solid var(--dm-border, #d5d9de);
+    background: var(--dm-surface, #fff);
+    font-size: .9rem;
+}
+.sidebar section {
+    margin-bottom: 1rem;
+}
+.sidebar h2 {
+    font-size: .8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin: 0 0 .4rem;
+    opacity: .7;
+}
+.json-id {
+    margin-left: .4rem;
+    text-transform: none;
+    letter-spacing: 0;
+    font-family: ui-monospace, Consolas, monospace;
+}
+.sidebar h3 {
+    font-size: .9rem;
+    font-weight: 600;
+    margin: 0;
+}
+.sidebar button {
+    font: inherit;
+    padding: .3rem .7rem;
+    border: 1px solid var(--dm-border, #b9c0c8);
+    border-radius: 4px;
+    background: var(--dm-surface-2, #f4f5f7);
+    color: inherit;
+    cursor: pointer;
+}
+.sidebar button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+.sidebar button.danger {
+    color: #c62828;
+}
+.sidebar input[type="text"],
+.sidebar input[type="number"],
+.sidebar select,
+.sidebar textarea {
+    font: inherit;
+    width: 100%;
+    padding: .25rem .4rem;
+    border: 1px solid var(--dm-border, #b9c0c8);
+    border-radius: 4px;
+    background: var(--dm-bg, #fff);
+    color: inherit;
+    box-sizing: border-box;
+    min-width: 0;
+}
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+.field {
+    display: block;
+    margin-bottom: .4rem;
+}
+.checks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+.checks input {
+    margin-right: .4rem;
+}
+
+.segmented {
+    display: inline-flex;
+    border: 1px solid var(--dm-border, #b9c0c8);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.segmented input {
+    position: absolute;
+    opacity: 0;
+}
+.segmented span {
+    display: block;
+    padding: .3rem .7rem;
+    cursor: pointer;
+}
+.segmented input:checked + span {
+    background: #275BAE;
+    color: #fff;
+}
+.segmented input:focus-visible + span {
+    outline: 2px solid #275BAE;
+}
+
+.item {
+    border: 1px solid var(--dm-border, #d5d9de);
+    border-radius: 4px;
+    padding: .5rem;
+    margin-bottom: .4rem;
+}
+.item.selected {
+    border-color: #cc191d;
+    box-shadow: 0 0 0 1px #cc191d;
+}
+.item .bar + .bar,
+.item .bar + .grid,
+.item .grid + .bar {
+    margin-top: .4rem;
+}
+.item .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .4rem;
+}
+.item label {
+    display: block;
+    font-size: .8rem;
+}
+.part.empty {
+    border-style: dashed;
+    opacity: .7;
+}
+.part.active {
+    background: #cc191d;
+    border-color: #cc191d;
+    color: #fff;
+    opacity: 1;
+}
+.spacer {
+    flex: 1;
+}
+
+#json {
+    min-height: 220px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .75rem;
+    white-space: pre;
+}
+.stamps {
+    margin: .5rem 0;
+}
+.stamps .bar {
+    margin-top: .3rem;
+}
+.stamp-name {
+    width: 5rem;
+}
+.stamps code {
+    flex: 1;
+    font-size: .75rem;
+}
+.error {
+    color: #c62828;
+    margin: .3rem 0;
+}
+
+@media (max-width: 800px) {
+    .editor {
+        flex-direction: column;
+        height: auto;
+    }
+    .viewport {
+        height: 70vh;
+        flex: none;
+    }
+    .sidebar {
+        width: auto;
+        border-left: 0;
+    }
+}
+@media (min-width: 801px) {
+    body {
+        overflow: hidden;
+    }
+}
