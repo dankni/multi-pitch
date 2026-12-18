@@ -803,6 +803,59 @@ describe('Training apps', function () {
             cy.window().should((win) => expect(lastClickerState(win)).not.to.have.property('f'));
         });
 
+        describe('a session off the clicker\'s NFC tag', () => {
+            const at = Date.UTC(2026, 11, 1, 18, 0) / 1000;
+            const saved = (key, check) => cy.window().should((win) => check(JSON.parse(win.localStorage.getItem(key)), win));
+
+            it('opens finished, with its times, climbs, flashes and falls, and only once', () => {
+                cy.visit(appUrl + '/training/boulder/#clicker=0000ff.' + at + '.90.00000.tV3-fV4-bV4-t6a-tNope');
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                cy.get('#finishSummary').should('be.visible').and('have.attr', 'data-step');
+                cy.location('hash').should('equal', '');
+                saved('boulderLog', (log) => {
+                    expect(log).to.have.length(1);
+                    expect(log[0]).to.include({ id: at * 1000 + 255, date: '2026-12-01', start: at * 1000, finish: (at + 5400) * 1000, minutes: 90, clicker: '0000ff' });
+                    expect(log[0].climbs).to.deep.equal(['V3', 'V4']);
+                    expect(log[0].sport).to.deep.equal(['6a']);
+                    expect(log[0].falls).to.deep.equal({ V4: 1 });
+                    expect(log[0].ascents).to.deep.equal({ V3: ['tick'], V4: ['fall', 'flash'], '6a': ['tick'] });
+                });
+                cy.get('[data-action="showSummaryResults"]').click();
+                cy.get('#saveSession').click();
+                cy.window().then((win) => { win.location.hash = '#clicker=0000ff.' + at + '.90.00000.tV3'; });
+                cy.get('.toast').should('contain', 'Already in your log');
+                cy.get('body').should('have.attr', 'data-state', 'idle');
+                saved('boulderLog', (log) => expect(log).to.have.length(1));
+            });
+
+            it('counts back from now where the clicker had no time', () => {
+                cy.visit(appUrl + '/training/trad/#clicker=abc123.0.60.00030.tHVS-tE1');
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                saved('tradLog', (log, win) => {
+                    expect(log[0].climbs).to.deep.equal(['HVS', 'E1']);
+                    expect(log[0].minutes).to.equal(60);
+                    expect(win.Date.now() - log[0].finish).to.be.within(30 * 60000 - 5000, 30 * 60000 + 60000);
+                    expect(log[0]).not.to.have.property('ascents');
+                });
+            });
+
+            it('waits for a session under way, and opens routes by number', () => {
+                cy.visit(gilfordUrl);
+                cy.get('#primaryButton').click();
+                cy.get('#route7').click();
+                cy.window().then((win) => { win.location.hash = '#clicker=beef.0.5.00000.t1'; });
+                cy.get('.toast').should('contain', 'Finish this session first');
+                saved('gilfordCurrent', (current) => expect(current.climbs).to.deep.equal([7]));
+                cy.get('#route7').click();   // nothing in it now
+                cy.window().then((win) => { win.location.hash = '#clicker=beef.0.5.00000.t1-b12-t99'; });
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                saved('gilfordLog', (log) => {
+                    expect(log[0].climbs).to.deep.equal([1, 12]);
+                    expect(log[0].ascents).to.deep.equal({ 1: ['tick'], 12: ['flash'] });
+                });
+            });
+        });
+
         it('ticks climbs and counts them', () => {
             cy.visit(gilfordUrl);
             cy.get('#primaryButton').click();

@@ -23,6 +23,7 @@ var app = {
     // the clicker (common/clicker.js) has no colour
     "clickerName" : (id, grade) => id === null ? grade : grade + " " + loftRoutes.find(route => route.id === id).colour,
     // On the watch (common/watch.js): the routes as one ladder, ticked there as the gym's grades are
+    "clickerRoutes" : () => loftRoutes.map(route => route.id),
     "watch" : {
         "state" : () => {
             let state = { "m" : "ladder", "s" : session === null ? "idle" : document.body.dataset.state };

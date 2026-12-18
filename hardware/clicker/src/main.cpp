@@ -19,14 +19,22 @@
     Compact: Tick = a press of the dial, Flash and Fall mark the one on show. Menu > Test,
              with no session running, shows every input; hold the dial to leave it.
 
+    Compact, with no phone: press on the idle screen to pick an app and log a session here. It is
+    kept in flash, and FINISH puts it on the NFC board as a link the app opens as a finished session:
+      /training/<app>/#clicker=<id>.<start, epoch seconds or 0>.<minutes long>.<minutes since>.<marks>
+      marks joined by -, each t (tick), b (flash) or f (fall) and its key: tV3-fV3-bV4
+    The start is 0 until a phone has given it the time ("now" in hi); till then the minutes since
+    are kept up to date on the tag, asleep too.
+
   Wiring (clicker; compact's is in its build sheet, pins below):
     OLED   GND->G   VDD->3.3   SCK->GPIO6   SDA->GPIO5
     Dial   GND->G   +->3.3     CLK->GPIO3   DT->GPIO4   SW->GPIO1
 
   Protocol (BLE Nordic UART Service, one line of JSON each way, ending \n):
     Phone -> clicker:
-      {"t":"hi","id":<session>,"ev":<n>}      after connecting: send anything not yet had, then hello
+      {"t":"hi","id":<session>,"ev":<n>,"now":<epoch seconds>}      after connecting: send anything not yet had, then hello
       {"t":"state","m":"ladder","s":"running","id":..,"ev":..,"l":"boulder",
+         "a":"boulder",      the app's page, its ladders or panels kept for a session with no phone
          "L":[{"k":"boulder","n":"Bouldering","r":[["V3","V3",2],...]}]}
       {"t":"state","m":"panel","s":"running","id":..,"ev":..,"n":5,"of":24,
          "P":[[[1,"4 Yellow",0],[2,"5+ Orange",1],...],...]}
@@ -49,6 +57,7 @@
 #include "driver/gpio.h"
 #ifdef COMPACT
 #include <Preferences.h>
+#include <sys/time.h>
 #endif
 
 // ---------- Pins ----------
@@ -106,7 +115,8 @@
 #define NUS_RX      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"
 #define NUS_TX      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
 
-Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+#define I2C_HZ 400000    // the NFC board misreads at 100 kHz, which the OLED would leave it at
+Adafruit_SSD1306 oled(128, 64, &Wire, -1, I2C_HZ, I2C_HZ);
 NimBLEServer* server = nullptr;
 NimBLECharacteristic* txChar = nullptr;
 
@@ -149,7 +159,7 @@ std::string rxPending;      // written by the BLE task, read in loop()
 bool linked = false;        // the app has said hi, not just anything connected
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, CONFIRM_FINISH, TEST };
+enum Screen { MAIN, MENU, CONFIRM_FINISH, TEST, START, CONFIRM_REPLACE };
 Screen screen = MAIN;
 
 enum Item { I_BACK, I_UNDO, I_LADDER, I_FINISH, I_TEST, I_POWER };
@@ -229,36 +239,101 @@ int readBattery() {
 }
 
 bool i2cThere(uint8_t address) {
-  Wire.beginTransmission(address);
-  return Wire.endTransmission() == 0;
+  for (int i = 0; i < 3; i++) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) return true;
+    delay(5);
+  }
+  return false;
 }
 
-// The training apps' address on the NFC board, written once so one put there by phone stays
-void writeNfc() {
-  nfcFound = i2cThere(0x53);
-  if (!nfcFound) return;
-  Preferences prefs;
-  prefs.begin("clicker");
-  if (prefs.getString("nfc", "") != NFC_URL) {
-    const uint8_t n = strlen(NFC_URL);
-    uint8_t tag[64] = { 0xE1, 0x40, 0x40, 0x00,          // capability container, 512 bytes
-                        0x03, (uint8_t)(n + 5),          // NDEF message
-                        0xD1, 0x01, (uint8_t)(n + 1), 'U', NFC_PREFIX };
-    static_assert(sizeof(NFC_URL) + 11 <= sizeof(tag), "NFC_URL is too long");
-    memcpy(tag + 11, NFC_URL, n);
-    tag[11 + n] = 0xFE;
-    bool ok = true;
-    for (int at = 0; ok && at < 12 + n; at += 4) {
-      Wire.beginTransmission(0x53);
-      Wire.write((uint8_t)0);
-      Wire.write((uint8_t)at);
-      Wire.write(tag + at, 4);
-      ok = Wire.endTransmission() == 0;
-      delay(10);                                         // its write time
+// One in fifty or so transfers to the tag fails or misreads, so each gets a few goes
+const int TAG_TRIES = 8;
+uint32_t tagRetries = 0;
+
+bool readTag(int at, uint8_t* out, int n) {
+  for (int i = 0; i < TAG_TRIES; i++) {
+    Wire.beginTransmission(0x53);
+    Wire.write((uint8_t)(at >> 8));
+    Wire.write((uint8_t)at);
+    if (Wire.endTransmission() == 0 && Wire.requestFrom(0x53, n) == n) {
+      for (int b = 0; b < n; b++) out[b] = Wire.read();
+      return true;
     }
-    if (ok) prefs.putString("nfc", NFC_URL);
+    tagRetries++;
+    delay(5);
   }
-  prefs.end();
+  return false;
+}
+
+bool writeTag(int at, const uint8_t* from, int n) {
+  for (int i = 0; i < TAG_TRIES; i++) {
+    Wire.beginTransmission(0x53);
+    Wire.write((uint8_t)(at >> 8));
+    Wire.write((uint8_t)at);
+    Wire.write(from, n);
+    bool sent = Wire.endTransmission() == 0;
+    delay(n / 4 * 5 + 2);                                // its write time
+    if (sent) return true;
+    tagRetries++;
+  }
+  return false;
+}
+
+bool tagHas(int at, const uint8_t* want) {
+  uint8_t had[16];
+  for (int i = 0; i < 5; i++) {
+    if (readTag(at, had, 16) && memcmp(had, want, 16) == 0) return true;
+  }
+  return false;
+}
+
+// A link as an NDEF message, only the blocks that changed, read back till it is right
+bool putLink(const std::string& url) {
+  size_t payload = url.size() + 1;
+  bool brief = payload < 250;                            // one byte lengths, or the long ones
+  std::string t("\xE1\x40\x7F\x00\x03", 5);             // 1016 bytes, then an NDEF message
+  size_t message = payload + (brief ? 4 : 7);
+  if (brief) t += (char)message;
+  else { t += (char)0xFF; t += (char)(message >> 8); t += (char)message; }
+  t += (char)(brief ? 0xD1 : 0xC1);
+  t += (char)1;
+  if (!brief) { t += (char)0; t += (char)0; t += (char)(payload >> 8); }
+  t += (char)payload;
+  t += 'U';
+  t += (char)NFC_PREFIX;
+  t += url;
+  t += (char)0xFE;
+  while (t.size() % 16) t += (char)0;
+  if (t.size() > 1016) return false;
+
+  const uint8_t* want = (const uint8_t*)t.data();
+  for (int pass = 0; pass < 4; pass++) {
+    std::string changed;
+    for (size_t at = 0; at < t.size(); at += 16) {
+      if (!tagHas(at, want + at)) changed += (char)(at / 16);
+    }
+    if (changed.empty()) return true;
+    // empty while much of it changes, so a tap doesn't read half of each
+    if (changed.size() > 2) {
+      const uint8_t empty[8] = { 0xE1, 0x40, 0x7F, 0x00, 0x03, 0x00, 0xFE, 0x00 };
+      if (!writeTag(0, empty, 8)) return false;
+      if (changed[0] != 0) changed.insert(0, 1, (char)0);
+    }
+    for (int i = changed.size() - 1; i >= 0; i--) {      // the first last
+      if (!writeTag(changed[i] * 16, want + changed[i] * 16, 16)) return false;
+    }
+  }
+  return false;
+}
+
+int battPercent() {
+  static const int curve[][2] = { { 3300, 0 }, { 3600, 10 }, { 3700, 25 }, { 3800, 50 }, { 3900, 67 }, { 4000, 81 }, { 4100, 93 }, { 4180, 100 } };
+  if (battMv <= curve[0][0]) return 0;
+  for (int i = 1; i < 8; i++) {
+    if (battMv < curve[i][0]) return map(battMv, curve[i - 1][0], curve[i][0], curve[i - 1][1], curve[i][1]);
+  }
+  return 100;
 }
 
 void report() {
@@ -316,8 +391,18 @@ void tell(const char* line) {
   }
 }
 
+#ifdef COMPACT
+bool local = false;          // a session kept here, with no phone
+bool keepMark(JsonDocument& msg);
+void setClock(uint32_t now);
+void keepTemplate(JsonDocument& msg);
+#endif
+
 // Numbered and kept till the phone says it has it; sent now if linked
 bool send(JsonDocument& msg) {
+#ifdef COMPACT
+  if (local) return keepMark(msg);
+#endif
   if (strcmp(sentId, stateId) != 0) {
     strncpy(sentId, stateId, sizeof(sentId) - 1);
     sentCount = 0;
@@ -355,6 +440,9 @@ bool had(JsonDocument& ask) {
 
 void onHi(JsonDocument& msg) {
   linked = true;
+#ifdef COMPACT
+  if (msg["now"].is<uint32_t>()) setClock(msg["now"]);
+#endif
   if (had(msg)) {
     for (uint8_t i = 0; i < sentCount; i++) tell(sentLine[i]);
   }
@@ -363,6 +451,10 @@ void onHi(JsonDocument& msg) {
 }
 
 void onState(JsonDocument& msg) {
+#ifdef COMPACT
+  keepTemplate(msg);
+  if (local) return;         // asked for again once it is finished
+#endif
   char id[32];
   keyText(msg["id"], id, sizeof(id));
   const char* s = msg["s"] | "idle";
@@ -498,6 +590,328 @@ JsonArray routeAt(int at, int* panelOut = nullptr, int* indexOut = nullptr) {
   return JsonArray();
 }
 
+#ifdef COMPACT
+// =====================================================================
+//  A session with no phone: kept in flash, shared over NFC
+// =====================================================================
+
+struct App { const char* page; const char* name; };
+const App APPS[] = { { "boulder", "Gym" }, { "trad", "Outside" }, { "gilford", "Gilford" }, { "dansloft", "Dans Loft" } };
+const int APP_COUNT = 4;
+const size_t MARKS_MAX = 880;       // what the tag has room for
+#ifndef SHARE_EVERY_S
+#define SHARE_EVERY_S 300           // how often it wakes to put the minutes since right
+#endif
+#define CHECK_EVERY_S (SHARE_EVERY_S * 2)   // and with nothing to share - see wokenByTimer()
+RTC_DATA_ATTR uint8_t dialAsleep = 0;       // how the dial was left
+const uint32_t SHARE_FOR_MIN = 2880;
+
+int localApp = 0;
+std::string marks;
+char localId[8] = "";
+int64_t startAt = 0, finishAt = 0;  // by this chip's clock, right or not
+bool toShare = false;               // finished, and on the tag till the next
+bool tagOk = false;
+uint32_t tagTriedAt = 0;
+int startList[APP_COUNT];
+int startCount = 0;
+
+bool clockSet(int64_t at) { return at > 1700000000; }
+
+std::string templateKey(const char* page) { return std::string("t_") + page; }
+
+// The session in flash, its times as lengths in case the clock goes with the power
+void saveLocal() {
+  Preferences prefs;
+  prefs.begin("clicker");
+  prefs.putUChar("lRun", local ? 1 : toShare ? 2 : 0);
+  if (local || toShare) {
+    prefs.putUChar("lApp", localApp);
+    prefs.putString("lId", localId);
+    prefs.putString("lMarks", marks.c_str());
+    prefs.putLong64("lStart", startAt);
+    prefs.putLong64("lFinish", finishAt);
+    prefs.putLong64("lSeen", time(nullptr));
+  }
+  prefs.end();
+}
+
+void setClock(uint32_t now) {
+  int64_t by = (int64_t)now - time(nullptr);
+  timeval tv = { (time_t)now, 0 };
+  settimeofday(&tv, nullptr);
+  if (!local && (!toShare || clockSet(startAt))) return;   // a finished one's are already right
+  startAt += by;
+  if (toShare) finishAt += by;
+  saveLocal();
+  tagOk = false;
+}
+
+// The phone's ladders or panels, counts taken out, as each session starts
+void keepTemplate(JsonDocument& msg) {
+  static std::string kept;
+  const char* page = msg["a"] | "";
+  std::string id = msg["id"].as<std::string>();
+  bool known = false;
+  for (const App& app : APPS) known = known || strcmp(app.page, page) == 0;
+  if (!known || strcmp(msg["s"] | "", "running") != 0 || id == kept) return;
+  kept = id;
+  JsonDocument t;
+  t["m"] = msg["m"];
+  if (msg["L"].is<JsonArray>()) { t["l"] = msg["l"]; t["L"] = msg["L"]; }
+  if (msg["P"].is<JsonArray>()) { t["of"] = msg["of"]; t["P"] = msg["P"]; }
+  for (JsonObject lad : t["L"].as<JsonArray>()) for (JsonArray row : lad["r"].as<JsonArray>()) row[2] = 0;
+  for (JsonArray panel : t["P"].as<JsonArray>()) for (JsonArray route : panel) route[2] = 0;
+  std::string text;
+  serializeJson(t, text);
+  if (text.size() > 3900) return;                        // as long as NVS keeps
+  Preferences prefs;
+  prefs.begin("clicker");
+  std::string key = templateKey(page);
+  if (prefs.getString(key.c_str(), "") != text.c_str()) prefs.putString(key.c_str(), text.c_str());
+  prefs.end();
+}
+
+void addLadder(const char* key, const char* name, const char* grades) {
+  JsonObject lad = doc["L"].add<JsonObject>();
+  lad["k"] = key;
+  lad["n"] = name;
+  JsonArray rows = lad["r"].to<JsonArray>();
+  std::string all = grades;
+  for (size_t at = 0; at < all.size();) {
+    size_t end = std::min(all.find(' ', at), all.size());
+    std::string grade = all.substr(at, end - at);
+    JsonArray row = rows.add<JsonArray>();
+    row.add(grade);
+    row.add(grade);
+    row.add(0);
+    at = end + 1;
+  }
+}
+
+// as the phone last had it, or the gym's and trad's own grades
+bool loadTemplate() {
+  const char* page = APPS[localApp].page;
+  Preferences prefs;
+  prefs.begin("clicker");
+  String text = prefs.getString(templateKey(page).c_str(), "");
+  prefs.end();
+  doc.clear();
+  if (text.length() == 0 || deserializeJson(doc, text.c_str())) {
+    doc.clear();
+    doc["m"] = "ladder";
+    if (localApp == 0) {
+      doc["l"] = "boulder";
+      addLadder("boulder", "Bouldering", "VB V0 V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12");
+      addLadder("sport", "Sport", "4a 4b 4c 5a 5b 5c 6a 6b 6c 7a 7b 7c 8a 8b");
+    } else if (localApp == 1) {
+      doc["l"] = "trad";
+      addLadder("trad", "Trad", "M D VD HVD S HS VS HVS E1 E2 E3 E4 E5 E6");
+    } else return false;
+  }
+  doc["s"] = "running";
+  doc["f"] = 1;
+  doc["n"] = 0;
+  strcpy(stateId, "local");
+  haveState = true;
+  return true;
+}
+
+// Back from flash: the counts from the marks
+void replayMarks() {
+  for (size_t at = 0; at < marks.size();) {
+    size_t end = std::min(marks.find('-', at), marks.size());
+    std::string key = marks.substr(at + 1, end - at - 1);
+    if (marks[at] != 'f') {
+      for (JsonObject lad : doc["L"].as<JsonArray>()) for (JsonArray row : lad["r"].as<JsonArray>())
+        if (row[0].as<std::string>() == key) row[2] = row[2].as<int>() + 1;
+      for (JsonArray panel : doc["P"].as<JsonArray>()) for (JsonArray route : panel)
+        if (route[0].as<std::string>() == key) { route[2] = 1; doc["n"] = doc["n"].as<int>() + 1; }
+    }
+    at = end + 1;
+  }
+}
+
+// the last fall, or the last send, of a climb
+void dropMark(const std::string& key, bool fall) {
+  size_t end = marks.size();
+  while (end > 0) {
+    size_t dash = marks.rfind('-', end - 1);
+    size_t at = dash == std::string::npos ? 0 : dash + 1;
+    if ((marks[at] == 'f') == fall && marks.substr(at + 1, end - at - 1) == key) {
+      if (at > 0) marks.erase(at - 1, end - at + 1);
+      else marks.erase(0, end + 1);
+      return;
+    }
+    if (at == 0) return;
+    end = at - 1;
+  }
+}
+
+bool keepMark(JsonDocument& msg) {
+  std::string t = msg["t"] | "";
+  if (t == "tab") return true;
+  if (t == "harder") { showToast("Top grade"); return false; }
+  std::string key = (msg["g"].isNull() ? msg["r"] : msg["g"]).as<std::string>();
+  std::string style = msg["s"] | "";
+  bool off = t == "tick" && !msg["on"].as<int>();
+  if (t == "undo" || off) dropMark(key, style == "fall");
+  else {
+    if (marks.size() + key.size() + 2 > MARKS_MAX) { showToast("Full"); return false; }
+    if (t == "tick") dropMark(key, false);               // a route is sent once: a new style replaces it
+    if (!marks.empty()) marks += '-';
+    marks += t == "fall" ? 'f' : style == "flash" ? 'b' : 't';
+    marks += key;
+  }
+  saveLocal();
+  return true;
+}
+
+void cleanSlate() {
+  mineCount = 0;
+  for (int i = 0; i < LADDER_MAX; i++) pick[i] = 0;
+  pickPanel = 0;
+}
+
+void startLocal(int app) {
+  localApp = app;
+  if (!loadTemplate()) return;
+  cleanSlate();
+  marks.clear();
+  snprintf(localId, sizeof(localId), "%06x", (unsigned)(esp_random() & 0xFFFFFF));
+  startAt = time(nullptr);
+  finishAt = 0;
+  local = true;
+  toShare = false;
+  tagOk = false;
+  screen = MAIN;
+  saveLocal();
+}
+
+void finishLocal() {
+  finishAt = time(nullptr);
+  local = false;
+  toShare = !marks.empty();
+  tagOk = false;
+  tagTriedAt = 0;
+  cleanSlate();
+  doc.clear();
+  haveState = false;
+  stateId[0] = 0;
+  rtcStateLen = 0;
+  saveLocal();
+  if (!toShare) showToast("Nothing logged");
+  if (linked) tell("{\"t\":\"hello\"}");               // for the phone's own state
+}
+
+uint32_t minutesSince() { return std::max<int64_t>(0, (time(nullptr) - finishAt) / 60); }
+
+std::string shareLink() {
+  char times[48];
+  bool known = clockSet(startAt);
+  // five figures, so only their own block changes
+  snprintf(times, sizeof(times), "%s.%lld.%lld.%05u.", localId, known ? (long long)startAt : 0LL,
+    (long long)std::max<int64_t>(0, (finishAt - startAt + 30) / 60), known ? 0u : (unsigned)std::min<uint32_t>(minutesSince(), 99999));
+  return std::string("multi-pitch.com/training/") + APPS[localApp].page + "/#clicker=" + times + marks;
+}
+
+// The tag as it should be: the session to share, or the apps' address, which is written
+// once so that one put there by phone stays
+void writeNfc() {
+  nfcFound = i2cThere(0x53);
+  if (!nfcFound) return;
+  Preferences prefs;
+  prefs.begin("clicker");
+  String on = prefs.getString("nfc", "");
+  if (toShare) {
+    tagOk = putLink(shareLink());
+    if (tagOk && on != "session") prefs.putString("nfc", "session");
+  } else if (on != NFC_URL) {
+    tagOk = putLink(NFC_URL);
+    if (tagOk) prefs.putString("nfc", NFC_URL);
+  } else tagOk = true;
+  prefs.end();
+}
+
+void pollTag() {
+  static uint32_t minute = 0;
+  if (toShare && !clockSet(startAt) && minutesSince() != minute) {
+    minute = minutesSince();
+    tagOk = false;
+    tagTriedAt = 0;
+    if (minute % 10 == 0) saveLocal();
+  }
+  if (tagOk || (tagTriedAt != 0 && millis() - tagTriedAt < 3000)) return;
+  tagTriedAt = millis();
+  writeNfc();
+  dirty = true;
+}
+
+void loadLocal() {
+  Preferences prefs;
+  prefs.begin("clicker");
+  uint8_t run = prefs.getUChar("lRun", 0);
+  if (run == 0) { prefs.end(); return; }
+  localApp = std::min<int>(prefs.getUChar("lApp", 0), APP_COUNT - 1);
+  marks = prefs.getString("lMarks", "").c_str();
+  strncpy(localId, prefs.getString("lId", "").c_str(), sizeof(localId) - 1);
+  startAt = prefs.getLong64("lStart", 0);
+  finishAt = prefs.getLong64("lFinish", 0);
+  int64_t seen = prefs.getLong64("lSeen", 0);
+  prefs.end();
+  // the power went and the clock with it: on from where it was last saved
+  int64_t now = time(nullptr);
+  bool dated = run == 2 && clockSet(startAt);   // finished with its times right: they stay so
+  if (now < seen && !dated) {
+    startAt += now - seen;
+    finishAt += now - seen;
+  }
+  toShare = run == 2;
+  local = run == 1 && loadTemplate();
+  if (local) replayMarks();
+  if (now < seen) saveLocal();
+}
+
+void openStart() {
+  Preferences prefs;
+  prefs.begin("clicker");
+  startCount = 0;
+  for (int i = 0; i < APP_COUNT; i++) {
+    if (i < 2 || prefs.isKey(templateKey(APPS[i].page).c_str())) startList[startCount++] = i;
+  }
+  prefs.end();
+  menuPos = 0;
+  screen = START;
+}
+
+void sleepNow();
+
+uint8_t dialRest() { return digitalRead(PIN_CLK) << 1 | digitalRead(PIN_DT); }
+
+// Awake for a moment only to put the minutes since right, the screen left off. Starts up
+// properly if the dial has moved or been pressed, or it is plugged into a computer: there
+// is no reset to reach in the case, should a turn ever fail to wake it
+void wokenByTimer() {
+  Wire.begin(PIN_SDA, PIN_SCL, I2C_HZ);
+  pinMode(PIN_SW, INPUT_PULLUP);
+#ifdef WAKE_ON_TURN
+  rtc_gpio_hold_dis((gpio_num_t)PIN_CLK);
+  rtc_gpio_deinit((gpio_num_t)PIN_CLK);
+#endif
+  pinMode(PIN_CLK, INPUT_PULLUP);
+  pinMode(PIN_DT, INPUT_PULLUP);
+  delay(2);
+  bool moved = dialRest() != dialAsleep || digitalRead(PIN_SW) == LOW;
+  loadLocal();
+  if (toShare) writeNfc();
+  for (int i = 0; i < 60 && !moved; i++) {
+    moved = Serial.isPlugged();
+    delay(10);
+  }
+  if (!moved) sleepNow();
+}
+#endif
+
 // =====================================================================
 //  Drawing
 // =====================================================================
@@ -516,7 +930,7 @@ void drawHeader(const char* left) {
     oled.fillRect(99, 0, 18, 8, SSD1306_BLACK);
     oled.drawRect(101, 0, 13, 7, SSD1306_WHITE);
     oled.fillRect(114, 2, 2, 3, SSD1306_WHITE);
-    oled.fillRect(102, 1, constrain(map(battMv, BATT_EMPTY_MV, 4150, 0, 11), 0L, 11L), 5, SSD1306_WHITE);
+    oled.fillRect(102, 1, (battPercent() * 11 + 50) / 100, 5, SSD1306_WHITE);
   }
   if (locked) {
     int x = HAS_BATTERY ? 86 : 104;   // 11 x 12, all the room above the first row
@@ -647,7 +1061,32 @@ void drawPanel() {
   }
 }
 
+#ifdef COMPACT
+void drawIdle() {
+  char head[12] = "Clicker";
+  if (HAS_BATTERY) snprintf(head, sizeof(head), "%d%%", battPercent());
+  drawHeader(head);
+  if (toShare) drawMessage(tagOk ? "Session saved" : nfcFound ? "Saving..." : "No NFC", "Tap your phone", "Press for new");
+  else drawMessage("Press to start", "or use your phone", nullptr);
+}
+
+void drawStart() {
+  drawHeader("Start");
+  oled.setTextSize(1);
+  for (int i = 0; i < startCount; i++) {
+    int y = 12 + i * 12;
+    if (i == menuPos) oled.fillRect(0, y, 128, 12, SSD1306_WHITE);
+    oled.setTextColor(i == menuPos ? SSD1306_BLACK : SSD1306_WHITE);
+    oled.setCursor(6, y + 2);
+    oled.print(APPS[startList[i]].name);
+  }
+}
+#endif
+
 void drawMain() {
+#ifdef COMPACT
+  if (!haveState || strcmp(stage(), "idle") == 0) { drawIdle(); return; }
+#endif
   if (!haveState) {
     drawHeader("Clicker");
     drawMessage(connected ? "Connected" : "Not connected", nullptr, nullptr);
@@ -682,7 +1121,13 @@ const char* itemName(Item item) {
 }
 
 void drawMenu() {
+#ifdef COMPACT
+  char head[12] = "Menu";
+  if (HAS_BATTERY) snprintf(head, sizeof(head), "Menu  %d%%", battPercent());
+  drawHeader(head);
+#else
   drawHeader("Menu");
+#endif
   int rowH = menuCount > 4 ? 10 : 12;
   for (int i = 0; i < menuCount; i++) {
     int y = 12 + i * rowH;
@@ -699,7 +1144,7 @@ void drawMenu() {
 }
 
 void drawConfirm() {
-  drawHeader("Finish the session?");
+  drawHeader(screen == CONFIRM_FINISH ? "Finish?" : "Replace last?");
   const char* opts[2] = { "No", "Yes" };
   for (int i = 0; i < 2; i++) {
     int x = 14 + i * 58;
@@ -723,7 +1168,7 @@ void drawTest() {
   oled.printf("Last  %s\n", testLast);
   oled.printf("Lock  %s\n", !lockWired ? "not wired" : locked ? "on" : "off");
   oled.printf("NFC   %s\n", nfcFound ? "ok" : "missing");
-  if (HAS_BATTERY) oled.printf("Batt  %d.%02d V\n", battMv / 1000, battMv % 1000 / 10);
+  if (HAS_BATTERY) oled.printf("Batt  %d.%02d V  %d%%\n", battMv / 1000, battMv % 1000 / 10, battPercent());
   else             oled.print("Batt  none");
 }
 #endif
@@ -734,6 +1179,7 @@ void draw() {
   else if (screen == MENU) drawMenu();
 #ifdef COMPACT
   else if (screen == TEST) drawTest();
+  else if (screen == START) drawStart();
 #endif
   else                     drawConfirm();
   oled.display();
@@ -743,6 +1189,8 @@ void draw() {
 //  Power off (deep sleep) - a dial press wakes it (a turn on the C6)
 // =====================================================================
 
+void sleepNow();
+
 void powerOff(const char* why = "Bye") {
   oled.clearDisplay();
   oled.setTextColor(SSD1306_WHITE);
@@ -750,11 +1198,23 @@ void powerOff(const char* why = "Bye") {
   oled.display();
   delay(700);
   oled.ssd1306_command(SSD1306_DISPLAYOFF);
+#ifdef COMPACT
+  if (local || toShare) saveLocal();
+  if (toShare) writeNfc();
+#endif
 
   // Wait for the dial to be released, or the same press would wake it again
   while (digitalRead(PIN_SW) == LOW) delay(10);
   delay(50);
+  sleepNow();
+}
 
+void sleepNow() {
+#ifdef COMPACT
+  bool counting = toShare && !clockSet(startAt) && minutesSince() < SHARE_FOR_MIN;
+  esp_sleep_enable_timer_wakeup((counting ? SHARE_EVERY_S : CHECK_EVERY_S) * 1000000ULL);
+  dialAsleep = dialRest();
+#endif
 #ifdef WAKE_ON_TURN
   // the dial can rest with this contact open or closed, so wake as it changes
   gpio_num_t pin = (gpio_num_t)PIN_CLK;
@@ -926,6 +1386,9 @@ void markFall() {
 #endif
 
 void finishSession() {
+#ifdef COMPACT
+  if (local) { finishLocal(); return; }
+#endif
   JsonDocument msg;
   msg["t"] = "finish";
   if (!send(msg)) return;
@@ -961,6 +1424,8 @@ void onStep(int dir) {
   } else if (screen == MENU) {
     menuPos = (menuPos + dir + menuCount) % menuCount;
 #ifdef COMPACT
+  } else if (screen == START) {
+    menuPos = (menuPos + dir + startCount) % startCount;
   } else if (screen == TEST) {
     testDial += dir;
     tested(dir > 0 ? "Dial right" : "Dial left");
@@ -974,6 +1439,9 @@ void onShortPress() {
   if (screen == MAIN) {
     if (isLadder()) tickLadderRow();
     else if (isPanel()) tickRoute();
+#ifdef COMPACT
+    else if (!onMain()) openStart();
+#endif
   } else if (screen == MENU) {
     Item item = menuItems[menuPos];
     screen = MAIN;
@@ -992,6 +1460,12 @@ void onShortPress() {
 #ifdef COMPACT
   } else if (screen == TEST) {
     tested("Dial push");
+  } else if (screen == START) {
+    if (toShare) { screen = CONFIRM_REPLACE; confirmPos = 0; }
+    else startLocal(startList[menuPos]);
+  } else if (screen == CONFIRM_REPLACE) {
+    screen = MAIN;
+    if (confirmPos == 1) startLocal(startList[menuPos]);
 #endif
   } else {
     if (confirmPos == 1) finishSession();
@@ -1069,6 +1543,45 @@ void pollLock() {
   dirty = true;
 }
 
+// In the serial monitor, the inputs by letter: left, right, press, hold, flash, x a fall,
+// z sleep, and t the time as if from a phone. Anything else reports.
+void typed(char key) {
+  lastInput = millis();
+  dirty = true;
+  switch (key) {
+    case 'l': onStep(-1); break;
+    case 'r': onStep(1); break;
+    case 'p': onShortPress(); break;
+    case 'h': onLongPress(); break;
+    case 'f': markFlash(); break;
+    case 'x': markFall(); break;
+    case 'z': powerOff(); break;
+    case 't': setClock(Serial.parseInt()); break;
+    case '\r': case '\n': break;
+    default:
+      Serial.setTxTimeoutMs(200);      // all of it, this time
+      report();
+      Serial.printf("Screen %d, %s, up %lu s, woken by %d, clock %lld, start %lld, marks %s\n", screen, local ? "local" : toShare ? "to share" : "idle",
+        millis() / 1000, esp_sleep_get_wakeup_cause(), (long long)time(nullptr), (long long)startAt, marks.c_str());
+      if (nfcFound) {
+        Serial.printf("%lu tag retries\nTag %s: ", tagRetries, tagOk ? "ok" : "not ok");
+        for (int at = 0; at < 1008; at += 16) {
+          uint8_t got[17] = {};
+          if (!readTag(at, got, 16)) break;
+          bool end = false;
+          for (int i = 0; i < 16 && !end; i++) {
+            if (got[i] >= 32 && got[i] < 127) Serial.print((char)got[i]);
+            end = at + i > 6 && got[i] == 0xFE;
+          }
+          if (end) break;
+        }
+        Serial.println();
+      }
+      Serial.println("Done");
+      Serial.setTxTimeoutMs(0);
+  }
+}
+
 void pollBattery() {
   static uint32_t last = 0;
   static uint8_t low = 0;
@@ -1088,6 +1601,7 @@ void setup() {
   Serial.begin(115200);
 #ifdef COMPACT
   Serial.setTxTimeoutMs(0);      // never waits on a computer that isn't listening
+  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) wokenByTimer();
   for (Button& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   findLock();
   locked = readLock();
@@ -1116,7 +1630,8 @@ void setup() {
 #ifdef COMPACT
   // knocked awake in a pocket
   if (locked && esp_sleep_get_wakeup_cause() == WAKE_CAUSE) powerOff("Locked");
-  writeNfc();
+  battMv = readBattery();
+  nfcFound = i2cThere(0x53);
   report();
 #endif
 
@@ -1125,6 +1640,10 @@ void setup() {
     haveState = true;
     keyText(doc["id"], stateId, sizeof(stateId));
   }
+
+#ifdef COMPACT
+  loadLocal();
+#endif
 
   NimBLEDevice::init(DEVICE_NAME);
   NimBLEDevice::setMTU(247);
@@ -1158,12 +1677,8 @@ void loop() {
 #ifdef COMPACT
   pollLock();
   pollBattery();
-  if (Serial.available()) {       // in the serial monitor: z sleeps, anything else reports
-    bool sleep = false;
-    while (Serial.available()) if (Serial.read() == 'z') sleep = true;
-    if (sleep) powerOff();
-    report();
-  }
+  pollTag();
+  while (Serial.available()) typed(Serial.read());
 #endif
 
   // Dial turns

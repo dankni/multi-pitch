@@ -42,7 +42,7 @@ function editSession(id){
     let entry = getLog(app.logKey).find(item => item.id === id);
     if(!entry){ return; }
     session = Object.assign({ "id" : entry.id, "date" : entry.date, "rating" : entry.rating, "comment" : entry.comment, "title" : entry.title, "editing" : true },
-        timing(entry), app.fromEntry(entry), { "falls" : Object.assign({}, entry.falls), "ascents" : JSON.parse(JSON.stringify(entry.ascents || {})) });
+        timing(entry), app.fromEntry(entry), { "falls" : Object.assign({}, entry.falls), "ascents" : JSON.parse(JSON.stringify(entry.ascents || {})), "clicker" : entry.clicker });
     hideAbout();
     openSession();
 }
@@ -111,7 +111,7 @@ function drawFinishButton(){
 function openSavePanel(){
     if(!sessionHasAnything(session)){ return; }
     // a reopened session keeps its times; finishing again after climbing on moves the finish
-    if(app.timed && !session.editing){
+    if(app.timed && !session.editing && !session.clicker){   // nor one from the clicker, finished there
         session.finish = Date.now();
         keepSession();
     }
@@ -131,7 +131,7 @@ function resumeSession(){
 function storeSession(){
     if(!sessionHasAnything(session)){ return; }
     saveToLog(app.logKey, Object.assign({ "id" : session.id, "date" : session.date }, timing(session), app.toEntry(session),
-        { "falls" : fallsToSave(session), "ascents" : ascentsToSave(session), "rating" : session.rating, "comment" : sessionComment, "title" : titleToSave() }));
+        { "falls" : fallsToSave(session), "ascents" : ascentsToSave(session), "rating" : session.rating, "comment" : sessionComment, "title" : titleToSave(), "clicker" : session.clicker }));
 }
 
 function saveSession(){

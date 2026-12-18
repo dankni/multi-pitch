@@ -7,6 +7,9 @@
    the first it has yet to have. No heart rate or altitude.
    With Track Falls or Ascent Style on, the state has f:1 and its Flash and Fall
    buttons send add or tick with s:"flash", fall, and undo with s:"fall".
+   The state's `a` is the app's page, for the clicker to keep its ladders or routes
+   by, and hi's `now` sets its clock. A session it logs with no phone comes back as
+   a link off its NFC tag - see sessionFromClicker().
 
    The app gives `app.clickerKey`, for the setting under the cog, and optionally
    `app.clickerName(key, shown)`, the text for a tile the watch shows in colour.
@@ -173,6 +176,7 @@ function clickerState(){
     let state = Object.assign({ "t" : "state" }, app.watch.state(), clickerHas());
     delete state.h;   // the heart rate is the watch's
     if(trackingFalls()){ state.f = 1; }
+    state.a = location.pathname.split("/")[2];
     if(state.L){
         state.L = state.L.map(ladder => ({ "k" : ladder.k, "n" : clickerText(null, ladder.n),
             "r" : ladder.r.map(row => [row[0], clickerText(row[0], row[1]), row[2]]) }));
@@ -209,7 +213,7 @@ function clickerHas(){
 }
 
 function sayHiToClicker(){
-    return clickerLink.send(Object.assign({ "t" : "hi" }, clickerHas()));
+    return clickerLink.send(Object.assign({ "t" : "hi", "now" : Math.round(Date.now() / 1000) }, clickerHas()));
 }
 
 // A fall or a flash, as the waffle's; anything else is the app's
@@ -302,6 +306,64 @@ function drawClicker(){
     document.getElementById("noBluetoothClicker").hidden = clickerLink.supported || !clickerWanted();
 }
 
+/* A session logged on the clicker with no phone, opened as if just finished:
+     #clicker=<its id>.<start in seconds, or 0>.<minutes long>.<minutes since>.<marks>
+   With no start the clicker never had the time, so the finish is so long before now.
+   The marks are joined by -, each t, b (flash) or f (fall) and the climb: tV3-fV3-bV4 */
+var clickerMarks = { "t" : "tick", "b" : "flash", "f" : "fall" };
+
+function sessionFromClicker(){
+    let match = /^#clicker=([0-9a-f]{1,8})\.(\d{1,10})\.(\d{1,5})\.(\d{1,5})\.([\w+-]*)$/.exec(location.hash.replace(/%2B/gi, "+"));
+    if(match === null){ return; }
+    history.replaceState(history.state, "", location.pathname + location.search);
+    let id = match[1];
+    // the tag keeps it till the next, so it can be tapped again
+    if(getLog(app.logKey).some(entry => entry.clicker === id) || (session !== null && session.clicker === id)){
+        toast("Already in your log");
+        return;
+    }
+    if(session !== null && (session.editing || sessionHasAnything(session))){
+        toast("Finish this session first");
+        return;
+    }
+    let length = Number(match[3]) * 60000;
+    let start = Number(match[2]) * 1000;
+    let dated = start > 0;
+    if(!dated){ start = Date.now() - Number(match[4]) * 60000 - length; }
+    let entry = { "climbs" : [] };
+    let falls = {}, ascents = {};
+    let styled = trackingFalls();
+    match[5].split("-").forEach(mark => {
+        let style = clickerMarks[mark[0]];
+        let climb = mark.slice(1);
+        let list = "climbs";
+        if(app.ladders){
+            let ladder = ladderOf(climb);
+            if(ladder === undefined){ return; }
+            list = app.ladders[ladder].list;
+        } else {
+            climb = Number(climb);
+            if(!app.clickerRoutes().includes(climb)){ return; }
+        }
+        if(style === undefined){ return; }
+        (ascents[climb] = ascents[climb] || []).push(style);
+        if(style === "fall"){ falls[climb] = (falls[climb] || 0) + 1; }
+        else { (entry[list] = entry[list] || []).push(climb); }
+        if(style !== "tick"){ styled = true; }
+    });
+    if(Object.keys(ascents).length === 0){ return; }
+    session = Object.assign({
+        // the same on any device it is opened on, where the clicker had the time
+        "id" : dated ? start + parseInt(id, 16) % 1000 : Date.now(),
+        "date" : new Date(start).toISOString().slice(0, 10), "rating" : 0, "comment" : "", "title" : "", "editing" : false,
+        "start" : start, "finish" : start + length, "clicker" : id
+    }, app.fromEntry(entry), { "falls" : falls, "ascents" : styled ? ascents : {} });
+    openSession();
+    openSavePanel();
+}
+
+window.addEventListener("hashchange", sessionFromClicker);   // tapped with the app already open
+
 // after the watch's, which common/watch.js has set by now
 var clickerKeptBefore = app.onKept;
 app.onKept = () => { if(clickerKeptBefore){ clickerKeptBefore(); } pushClicker(); };
@@ -313,4 +375,5 @@ document.addEventListener("DOMContentLoaded", () => {
     drawClickerMarkup();
     document.getElementById("useClicker").checked = clickerWanted();
     drawClicker();
+    sessionFromClicker();
 });

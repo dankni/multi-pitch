@@ -11,6 +11,7 @@ var app = {
     // the clicker (common/clicker.js) has no colour
     "clickerName" : (id, grade) => grade + " " + routes.find(route => route.id === id).colour,
     // On the watch (common/watch.js): a panel's three routes at a time, ticked there as here
+    "clickerRoutes" : () => routes.map(route => route.id),
     "watch" : {
         "state" : () => {
             let state = { "m" : "panel", "s" : session === null ? "idle" : document.body.dataset.state };
