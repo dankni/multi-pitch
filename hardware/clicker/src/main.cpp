@@ -1,7 +1,10 @@
 #include <Arduino.h>
 /*
   Bluetooth Clicker for the multi-pitch.com training apps
-  ESP32-C3 SuperMini + 0.96" SSD1306 OLED + KY-040 rotary encoder (dial)
+  Two boards, picked by the PlatformIO env:
+    clicker  ESP32-C3 SuperMini + 0.96" SSD1306 OLED + KY-040 rotary encoder (dial)
+    compact  XIAO ESP32C3 (or compact-c6, the XIAO ESP32C6), the same OLED, a bare EC11 dial, Fall/Flash/Tick buttons,
+             lock switch, piezo, NFC board, battery (hardware/climb-clicker-compact.html)
 
   Switched on under the cog in Gym Session, Outside, Tick List (Gilford) or
   Dans Loft as "Bluetooth clicker" (website/training/common/clicker.js).
@@ -12,9 +15,11 @@
     panel mode  (Gilford): turn = move through the routes, panel by panel,
                 press = tick it, or take the tick back.
     Long press  = menu: Back / Undo last / <other ladder> / Finish session / Power off
-    Press while off = wake
+    Press while off = wake (turn, on the XIAO ESP32C6)
+    Compact: Tick = a press of the dial, Flash and Fall mark the one on show. Menu > Test,
+             with no session running, shows every input; hold the dial to leave it.
 
-  Wiring:
+  Wiring (clicker; compact's is in its build sheet, pins below):
     OLED   GND->G   VDD->3.3   SCK->GPIO6   SDA->GPIO5
     Dial   GND->G   +->3.3     CLK->GPIO3   DT->GPIO4   SW->GPIO1
 
@@ -29,6 +34,10 @@
       {"t":"add","g":KEY,"q":0}  {"t":"undo","g":KEY,"q":1}  {"t":"tab","l":"sport","q":2}
       {"t":"harder","l":"boulder","q":3}  {"t":"tick","r":7,"on":1,"q":4}  {"t":"finish","q":5}
       {"t":"hello"}
+    Flash and Fall, only once a state has "f":1 (Track Falls or Ascent Style is on).
+    Without it Flash goes as a plain add or tick, and Fall sends nothing:
+      {"t":"add","g":KEY,"s":"flash"}  {"t":"tick","r":7,"on":1,"s":"flash"}
+      {"t":"fall","g":KEY}  {"t":"fall","r":7}  {"t":"undo","g":KEY,"s":"fall"}
 */
 
 #include <NimBLEDevice.h>
@@ -38,21 +47,60 @@
 #include <Adafruit_SSD1306.h>
 #include "esp_sleep.h"
 #include "driver/gpio.h"
+#ifdef COMPACT
+#include <Preferences.h>
+#endif
 
 // ---------- Pins ----------
+#ifdef COMPACT           // the XIAO's pads, so the C3 and C6 share them
+#define PIN_BUZZER D0
+#define PIN_BATT   D1     // half the battery's volts
+#define PIN_CLK    D2
+#define PIN_SW     D3
+#define PIN_SDA    D4
+#define PIN_SCL    D5
+#define PIN_FALL   D6
+#define PIN_DT     D7
+#define PIN_LOCK   D8
+#define PIN_FLASH  D9     // also BOOT on the C3
+#define PIN_TICK   D10
+#else
 #define PIN_SDA   5
 #define PIN_SCL   6
 #define PIN_CLK   3
 #define PIN_DT    4
 #define PIN_SW    1     // must be GPIO 0-5 so it can wake the chip from sleep
+#endif
+#ifdef CONFIG_IDF_TARGET_ESP32C6
+#include "driver/rtc_io.h"
+#define WAKE_ON_TURN        // only D0-D2 can wake a C6, so a turn of the dial does
+#define WAKE_CAUSE ESP_SLEEP_WAKEUP_EXT1
+#else
+#define WAKE_CAUSE ESP_SLEEP_WAKEUP_GPIO
+#endif
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
+#ifdef COMPACT
+#define DIAL_REVERSE     1
+#else
 #define DIAL_REVERSE     0            // set to 1 if turning right moves backwards
+#endif
 #define DIAL_HALF_STEP   0            // set to 1 if it takes two clicks to move one step
 #define LONG_PRESS_MS    700          // hold this long to open the menu
 #define AUTO_OFF_MIN     10           // minutes without use before sleeping (0 = never)
 #define MENU_TIMEOUT_MS  10000        // menu closes itself after this long
+#define TEST_TIMEOUT_MS  300000
+
+// Compact only
+#ifndef HAS_BATTERY
+#define HAS_BATTERY      0            // set in platformio.ini once one is soldered in
+#endif
+#define BEEPS            1            // 0 = silent
+#define LOCKED_LEVEL     LOW          // HIGH if the padlock shows at the wrong end of the switch
+#define BATT_EMPTY_MV    3300         // sleeps below this
+#define NFC_PREFIX       0x02         // NDEF's code for "https://www."
+#define NFC_URL          "multi-pitch.com/training/"
 
 #define NUS_SERVICE "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
 #define NUS_RX      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"
@@ -68,10 +116,11 @@ NimBLECharacteristic* txChar = nullptr;
 
 #define STATE_MAX  2560
 #define SENT_MAX   32
-#define SENT_LEN   48
+#define SENT_LEN   64
 #define MINE_MAX   32
 #define KEY_LEN    20
 #define LADDER_MAX 8
+#define MINE_FALL  0x80     // on mineLadder: a fall, not a tick
 
 RTC_DATA_ATTR char     rtcState[STATE_MAX];        // the phone's last state, as JSON
 RTC_DATA_ATTR uint16_t rtcStateLen = 0;
@@ -100,10 +149,10 @@ std::string rxPending;      // written by the BLE task, read in loop()
 bool linked = false;        // the app has said hi, not just anything connected
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, CONFIRM_FINISH };
+enum Screen { MAIN, MENU, CONFIRM_FINISH, TEST };
 Screen screen = MAIN;
 
-enum Item { I_BACK, I_UNDO, I_LADDER, I_FINISH, I_POWER };
+enum Item { I_BACK, I_UNDO, I_LADDER, I_FINISH, I_TEST, I_POWER };
 Item menuItems[5];
 int  menuCount = 0;
 int  menuPos   = 0;
@@ -148,6 +197,87 @@ void showToast(const char* msg) {
   toastUntil = millis() + 1200;
   dirty = true;
 }
+
+#ifdef COMPACT
+bool lockWired = false;
+bool locked    = false;
+bool nfcFound  = false;
+int  battMv    = 0;
+int  testDial  = 0;
+const char* testLast = "-";
+
+void beep(int hz, int ms) { if (BEEPS) tone(PIN_BUZZER, hz, ms); }
+
+// Follows both pulls when nothing is soldered to it, and then never locks
+void findLock() {
+  pinMode(PIN_LOCK, INPUT_PULLUP);
+  delay(2);
+  bool up = digitalRead(PIN_LOCK);
+  pinMode(PIN_LOCK, INPUT_PULLDOWN);
+  delay(2);
+  bool down = digitalRead(PIN_LOCK);
+  pinMode(PIN_LOCK, INPUT);
+  lockWired = up == down;
+}
+
+bool readLock() { return lockWired && digitalRead(PIN_LOCK) == LOCKED_LEVEL; }
+
+int readBattery() {
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BATT);
+  return sum / 16 * 2;
+}
+
+bool i2cThere(uint8_t address) {
+  Wire.beginTransmission(address);
+  return Wire.endTransmission() == 0;
+}
+
+// The training apps' address on the NFC board, written once so one put there by phone stays
+void writeNfc() {
+  nfcFound = i2cThere(0x53);
+  if (!nfcFound) return;
+  Preferences prefs;
+  prefs.begin("clicker");
+  if (prefs.getString("nfc", "") != NFC_URL) {
+    const uint8_t n = strlen(NFC_URL);
+    uint8_t tag[64] = { 0xE1, 0x40, 0x40, 0x00,          // capability container, 512 bytes
+                        0x03, (uint8_t)(n + 5),          // NDEF message
+                        0xD1, 0x01, (uint8_t)(n + 1), 'U', NFC_PREFIX };
+    static_assert(sizeof(NFC_URL) + 11 <= sizeof(tag), "NFC_URL is too long");
+    memcpy(tag + 11, NFC_URL, n);
+    tag[11 + n] = 0xFE;
+    bool ok = true;
+    for (int at = 0; ok && at < 12 + n; at += 4) {
+      Wire.beginTransmission(0x53);
+      Wire.write((uint8_t)0);
+      Wire.write((uint8_t)at);
+      Wire.write(tag + at, 4);
+      ok = Wire.endTransmission() == 0;
+      delay(10);                                         // its write time
+    }
+    if (ok) prefs.putString("nfc", NFC_URL);
+  }
+  prefs.end();
+}
+
+void report() {
+  Serial.printf("Dial %d%d%d, buttons %d%d%d (1 = up)\n", digitalRead(PIN_CLK), digitalRead(PIN_DT), digitalRead(PIN_SW),
+    digitalRead(PIN_TICK), digitalRead(PIN_FLASH), digitalRead(PIN_FALL));
+  Serial.printf("OLED %s, NFC %s, lock %s, battery %s %d mV\n",
+    i2cThere(0x3C) ? "ok" : "missing", nfcFound ? "ok" : "missing",
+    !lockWired ? "not wired" : locked ? "on" : "off", HAS_BATTERY ? "on" : "off", readBattery());
+}
+
+void tested(const char* what) {
+  testLast = what;
+  Serial.printf("%s, dial %d\n", what, testDial);
+  beep(4000, 40);
+}
+#else
+const bool locked = false;
+void beep(int, int) {}
+#endif
 
 // A JSON value as text, e.g. 7 or "V3", to compare and keep
 void keyText(JsonVariantConst v, char* out, size_t size) {
@@ -381,6 +511,22 @@ void drawHeader(const char* left) {
   if (linked && connected)  oled.fillCircle(123, 3, 3, SSD1306_WHITE);
   else if (connected)       oled.drawCircle(123, 3, 3, SSD1306_WHITE);
   else { oled.drawLine(120, 0, 126, 6, SSD1306_WHITE); oled.drawLine(126, 0, 120, 6, SSD1306_WHITE); }
+#ifdef COMPACT
+  if (HAS_BATTERY) {
+    oled.fillRect(99, 0, 18, 8, SSD1306_BLACK);
+    oled.drawRect(101, 0, 13, 7, SSD1306_WHITE);
+    oled.fillRect(114, 2, 2, 3, SSD1306_WHITE);
+    oled.fillRect(102, 1, constrain(map(battMv, BATT_EMPTY_MV, 4150, 0, 11), 0L, 11L), 5, SSD1306_WHITE);
+  }
+  if (locked) {
+    int x = HAS_BATTERY ? 86 : 104;   // 11 x 12, all the room above the first row
+    oled.fillRect(x - 2, 0, 15, 12, SSD1306_BLACK);
+    oled.drawRoundRect(x + 1, 0, 9, 9, 4, SSD1306_WHITE);
+    oled.drawRoundRect(x + 2, 1, 7, 8, 3, SSD1306_WHITE);
+    oled.fillRoundRect(x, 5, 11, 7, 1, SSD1306_WHITE);
+    oled.fillRect(x + 5, 7, 1, 3, SSD1306_BLACK);
+  }
+#endif
 }
 
 void centred(const char* text, int y, int size) {
@@ -529,6 +675,7 @@ const char* itemName(Item item) {
     case I_UNDO:   return "Undo last";
     case I_LADDER: return doc["L"][otherLadderIndex()]["n"] | "Other ladder";
     case I_FINISH: return "Finish session";
+    case I_TEST:   return "Test";
     case I_POWER:  return "Power off";
   }
   return "";
@@ -566,22 +713,40 @@ void drawConfirm() {
   }
 }
 
+#ifdef COMPACT
+void drawTest() {
+  drawHeader("Test");
+  oled.setTextSize(1);
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setCursor(0, 14);
+  oled.printf("Dial  %d\n", testDial);
+  oled.printf("Last  %s\n", testLast);
+  oled.printf("Lock  %s\n", !lockWired ? "not wired" : locked ? "on" : "off");
+  oled.printf("NFC   %s\n", nfcFound ? "ok" : "missing");
+  if (HAS_BATTERY) oled.printf("Batt  %d.%02d V\n", battMv / 1000, battMv % 1000 / 10);
+  else             oled.print("Batt  none");
+}
+#endif
+
 void draw() {
   oled.clearDisplay();
   if (screen == MAIN)      drawMain();
   else if (screen == MENU) drawMenu();
+#ifdef COMPACT
+  else if (screen == TEST) drawTest();
+#endif
   else                     drawConfirm();
   oled.display();
 }
 
 // =====================================================================
-//  Power off (deep sleep) - a dial press wakes it
+//  Power off (deep sleep) - a dial press wakes it (a turn on the C6)
 // =====================================================================
 
-void powerOff() {
+void powerOff(const char* why = "Bye") {
   oled.clearDisplay();
   oled.setTextColor(SSD1306_WHITE);
-  centred("Bye", 24, 2);
+  centred(why, 24, 2);
   oled.display();
   delay(700);
   oled.ssd1306_command(SSD1306_DISPLAYOFF);
@@ -590,9 +755,22 @@ void powerOff() {
   while (digitalRead(PIN_SW) == LOW) delay(10);
   delay(50);
 
+#ifdef WAKE_ON_TURN
+  // the dial can rest with this contact open or closed, so wake as it changes
+  gpio_num_t pin = (gpio_num_t)PIN_CLK;
+  bool high = digitalRead(PIN_CLK);
+  detachInterrupt(digitalPinToInterrupt(PIN_CLK));
+  rtc_gpio_init(pin);
+  rtc_gpio_set_direction(pin, RTC_GPIO_MODE_INPUT_ONLY);
+  rtc_gpio_pulldown_dis(pin);
+  rtc_gpio_pullup_en(pin);
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // keeps the pull-up
+  esp_sleep_enable_ext1_wakeup_io(1ULL << pin, high ? ESP_EXT1_WAKEUP_ANY_LOW : ESP_EXT1_WAKEUP_ANY_HIGH);
+#else
   gpio_pullup_en((gpio_num_t)PIN_SW);
   gpio_pulldown_dis((gpio_num_t)PIN_SW);
   esp_deep_sleep_enable_gpio_wakeup(1ULL << PIN_SW, ESP_GPIO_WAKEUP_GPIO_LOW);
+#endif
   esp_deep_sleep_start();
 }
 
@@ -600,41 +778,52 @@ void powerOff() {
 //  Actions, as the watch's
 // =====================================================================
 
-void tickLadderRow() {
-  JsonObject lad = ladder();
-  JsonArray row = lad["r"][rowAt()];
-  JsonDocument msg;
-  msg["t"] = "add";
-  msg["g"] = row[0];
-  if (!send(msg)) return;
-  row[2] = row[2].as<int>() + 1;
+// the phone is tracking falls and ascent styles
+bool tracking() { return (doc["f"] | 0) == 1; }
+
+void remember(JsonArray row, uint8_t flags = 0) {
   if (mineCount >= MINE_MAX) {   // forget the oldest
     memmove(mineLadder, mineLadder + 1, MINE_MAX - 1);
     memmove(mineKey, mineKey + 1, (MINE_MAX - 1) * KEY_LEN);
     mineCount--;
   }
-  mineLadder[mineCount] = ladderIndex();
+  mineLadder[mineCount] = ladderIndex() | flags;
   keyText(row[0], mineKey[mineCount], KEY_LEN);
   mineCount++;
+}
+
+void tickLadderRow(bool flash = false) {
+  JsonObject lad = ladder();
+  JsonArray row = lad["r"][rowAt()];
+  JsonDocument msg;
+  msg["t"] = "add";
+  msg["g"] = row[0];
+  if (flash) msg["s"] = "flash";
+  if (!send(msg)) return;
+  row[2] = row[2].as<int>() + 1;
+  remember(row);
   keepState();
   char t[22];
-  snprintf(t, sizeof(t), "+1 %.18s", row[1] | "");
+  snprintf(t, sizeof(t), "%s %.18s", flash ? "Flash" : "+1", row[1] | "");
   showToast(t);
+  beep(4000, flash ? 120 : 40);
 }
 
 void undoLast() {
   if (mineCount == 0) { showToast("Nothing to undo"); return; }
   mineCount--;
-  JsonArray rows = doc["L"][mineLadder[mineCount]]["r"];
+  bool fall = mineLadder[mineCount] & MINE_FALL;
+  JsonArray rows = doc["L"][mineLadder[mineCount] & ~MINE_FALL]["r"];
   for (JsonArray row : rows) {
     char k[KEY_LEN];
     keyText(row[0], k, sizeof(k));
-    if (strcmp(k, mineKey[mineCount]) == 0 && row[2].as<int>() > 0) {
+    if (strcmp(k, mineKey[mineCount]) == 0 && (fall || row[2].as<int>() > 0)) {
       JsonDocument msg;
       msg["t"] = "undo";
       msg["g"] = row[0];
+      if (fall) msg["s"] = "fall";
       if (send(msg)) {
-        row[2] = row[2].as<int>() - 1;
+        if (!fall) row[2] = row[2].as<int>() - 1;
         keepState();
         showToast("Undone");
       }
@@ -687,7 +876,54 @@ void tickRoute() {
   char t[22];
   snprintf(t, sizeof(t), "%s %.15s", on ? "Ticked" : "Untick", route[1] | "");
   showToast(t);
+  beep(on ? 4000 : 2000, 40);
 }
+
+#ifdef COMPACT
+void markFlash() {
+  if (isLadder()) { tickLadderRow(tracking()); return; }
+  if (!isPanel()) return;
+  JsonArray route = routeAt(pickPanel);
+  if (route.isNull()) return;
+  bool was = route[2].as<int>();
+  if (!tracking()) {
+    if (was) showToast("Already ticked");
+    else tickRoute();
+    return;
+  }
+  JsonDocument msg;
+  msg["t"] = "tick";
+  msg["r"] = route[0];
+  msg["on"] = 1;
+  msg["s"] = "flash";
+  if (!send(msg)) return;
+  route[2] = 1;
+  if (!was) doc["n"] = (doc["n"] | 0) + 1;
+  keepState();
+  showToast("Flash");
+  beep(4000, 120);
+}
+
+void markFall() {
+  if (!isLadder() && !isPanel()) return;
+  if (!tracking()) { showToast("Falls not tracked"); beep(1000, 150); return; }
+  JsonDocument msg;
+  msg["t"] = "fall";
+  if (isLadder()) {
+    JsonArray row = ladder()["r"][rowAt()];
+    msg["g"] = row[0];
+    if (!send(msg)) return;
+    remember(row, MINE_FALL);
+  } else {
+    JsonArray route = routeAt(pickPanel);
+    if (route.isNull()) return;
+    msg["r"] = route[0];
+    if (!send(msg)) return;
+  }
+  showToast("Fall");
+  beep(2000, 80);
+}
+#endif
 
 void finishSession() {
   JsonDocument msg;
@@ -706,6 +942,9 @@ void openMenu() {
     if (doc["L"].size() > 1) menuItems[menuCount++] = I_LADDER;
   }
   if (onMain() && strcmp(stage(), "running") == 0) menuItems[menuCount++] = I_FINISH;
+#ifdef COMPACT
+  if (!onMain()) menuItems[menuCount++] = I_TEST;
+#endif
   menuItems[menuCount++] = I_POWER;
   menuPos = 0;
   screen = MENU;
@@ -721,6 +960,11 @@ void onStep(int dir) {
     else if (isPanel()) pickPanel = max(0, min((int)pickPanel + dir, routeCount() - 1));
   } else if (screen == MENU) {
     menuPos = (menuPos + dir + menuCount) % menuCount;
+#ifdef COMPACT
+  } else if (screen == TEST) {
+    testDial += dir;
+    tested(dir > 0 ? "Dial right" : "Dial left");
+#endif
   } else {
     confirmPos = 1 - confirmPos;
   }
@@ -739,7 +983,16 @@ void onShortPress() {
       case I_LADDER: switchLadder(); break;
       case I_FINISH: screen = CONFIRM_FINISH; confirmPos = 0; break;
       case I_POWER:  powerOff(); break;
+      case I_TEST:
+#ifdef COMPACT
+        screen = TEST; testDial = 0; testLast = "-"; report();
+#endif
+        break;
     }
+#ifdef COMPACT
+  } else if (screen == TEST) {
+    tested("Dial push");
+#endif
   } else {
     if (confirmPos == 1) finishSession();
     screen = MAIN;
@@ -781,14 +1034,70 @@ void pollButton() {
   }
 }
 
+#ifdef COMPACT
+struct Button { uint8_t pin; const char* name; void (*act)(); bool down; uint32_t changeAt; };
+Button buttons[] = {
+  { PIN_TICK,  "Tick",  onShortPress, false, 0 },
+  { PIN_FLASH, "Flash", markFlash,    false, 0 },
+  { PIN_FALL,  "Fall",  markFall,     false, 0 },
+};
+
+void pollButtons() {
+  for (Button& b : buttons) {
+    bool raw = digitalRead(b.pin) == LOW;
+    if (raw == b.down || millis() - b.changeAt <= 25) continue;
+    b.down = raw;
+    b.changeAt = millis();
+    if (!raw) continue;
+    dirty = true;
+    if (locked) { showToast("Locked"); continue; }
+    lastInput = millis();
+    if (screen == TEST) tested(b.name);
+    else if (screen == MAIN || b.act == onShortPress) b.act();
+    else screen = MAIN;
+  }
+}
+
+void pollLock() {
+  static uint32_t since = 0;
+  bool now = readLock();
+  if (now == locked) { since = millis(); return; }
+  if (millis() - since < 50) return;
+  locked = now;
+  if (screen != TEST) screen = MAIN;
+  lastInput = millis();
+  dirty = true;
+}
+
+void pollBattery() {
+  static uint32_t last = 0;
+  static uint8_t low = 0;
+  if (!HAS_BATTERY || (last != 0 && millis() - last < 10000)) return;
+  last = millis();
+  battMv = readBattery();
+  low = battMv < BATT_EMPTY_MV && !Serial.isPlugged() ? low + 1 : 0;
+  if (low >= 3) powerOff("Low batt");
+}
+#endif
+
 // =====================================================================
 //  Setup / loop
 // =====================================================================
 
 void setup() {
   Serial.begin(115200);
+#ifdef COMPACT
+  Serial.setTxTimeoutMs(0);      // never waits on a computer that isn't listening
+  for (Button& b : buttons) pinMode(b.pin, INPUT_PULLUP);
+  findLock();
+  locked = readLock();
+#endif
   rxLock = xSemaphoreCreateMutex();
 
+#ifdef WAKE_ON_TURN
+  rtc_gpio_hold_dis((gpio_num_t)PIN_CLK);
+  rtc_gpio_deinit((gpio_num_t)PIN_CLK);
+#endif
   pinMode(PIN_CLK, INPUT_PULLUP);
   pinMode(PIN_DT,  INPUT_PULLUP);
   pinMode(PIN_SW,  INPUT_PULLUP);
@@ -804,6 +1113,12 @@ void setup() {
   if (!oled.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
     Serial.println("OLED not found (check wiring / address 0x3C)");
   }
+#ifdef COMPACT
+  // knocked awake in a pocket
+  if (locked && esp_sleep_get_wakeup_cause() == WAKE_CAUSE) powerOff("Locked");
+  writeNfc();
+  report();
+#endif
 
   // the state from before sleeping, so it can tick before the phone is back
   if (rtcStateLen > 0 && !deserializeJson(doc, rtcState, rtcStateLen)) {
@@ -840,6 +1155,17 @@ void loop() {
 
   pollRx();
 
+#ifdef COMPACT
+  pollLock();
+  pollBattery();
+  if (Serial.available()) {       // in the serial monitor: z sleeps, anything else reports
+    bool sleep = false;
+    while (Serial.available()) if (Serial.read() == 'z') sleep = true;
+    if (sleep) powerOff();
+    report();
+  }
+#endif
+
   // Dial turns
   int32_t steps;
   portENTER_CRITICAL(&encMux);
@@ -849,7 +1175,7 @@ void loop() {
   if (DIAL_REVERSE) steps = -steps;
 
   // Ignore turns while pressing (and just after), so a press can't nudge the choice
-  bool ignoreTurns = btnDown || (millis() - btnChangeAt < 150);
+  bool ignoreTurns = locked || btnDown || (millis() - btnChangeAt < 150);
   if (steps != 0 && !ignoreTurns) {
     int dir = steps > 0 ? 1 : -1;
     for (int i = 0; i < abs(steps); i++) onStep(dir);
@@ -857,15 +1183,24 @@ void loop() {
     dirty = true;
   }
 
-  pollButton();
+  if (!locked) pollButton();
+#ifdef COMPACT
+  pollButtons();
+  if (locked) { pressActive = false; btnArmed = false; btnDown = digitalRead(PIN_SW) == LOW; }
+  else if (!btnDown) btnArmed = true;
+#endif
 
   // Menu closes itself if left alone
-  if (screen != MAIN && millis() - lastInput > MENU_TIMEOUT_MS) {
+  if (screen != MAIN && millis() - lastInput > (screen == TEST ? TEST_TIMEOUT_MS : MENU_TIMEOUT_MS)) {
     screen = MAIN;
     dirty = true;
   }
 
   // Auto power-off
+#ifdef COMPACT
+  if (Serial.isPlugged()) {}     // asleep, its USB port goes and it can't be flashed
+  else
+#endif
   if (AUTO_OFF_MIN > 0 && millis() - lastInput > (uint32_t)AUTO_OFF_MIN * 60000UL) {
     powerOff();
   }

@@ -784,6 +784,25 @@ describe('Training apps', function () {
             cy.get('body').should('have.attr', 'data-state', 'saving');
         });
 
+        it('marks flashes and falls from a Bluetooth clicker, once told they are tracked', () => {
+            cy.visit(gilfordUrl, { onBeforeLoad: (win) => fakeClicker(win) });
+            cy.get('#primaryButton').click();
+            connectClicker();
+            cy.window().should((win) => expect(lastClickerState(win)).to.include({ s: 'running' }).and.not.to.have.property('f'));
+            cy.get('#trackFalls').check({ force: true });
+            cy.window().should((win) => expect(lastClickerState(win)).to.include({ f: 1 }));
+            cy.window().then((win) => [{ t: 'fall', r: 7 }, { t: 'tick', r: 7, on: 1, s: 'flash' }, { t: 'tick', r: 8, on: 1 }, { t: 'tick', r: 8, on: 1, s: 'flash' }]
+                .forEach((message, q) => win.clickerSays({ ...message, q })));
+            cy.get('#tickCount').should('have.text', '2');
+            cy.window().should((win) => {
+                let current = JSON.parse(win.localStorage.getItem('gilfordCurrent'));
+                expect(current.falls).to.deep.equal({ 7: 1 });
+                expect(current.ascents).to.deep.equal({ 7: ['fall', 'flash'], 8: ['flash'] });
+            });
+            cy.get('#trackFalls').uncheck({ force: true });
+            cy.window().should((win) => expect(lastClickerState(win)).not.to.have.property('f'));
+        });
+
         it('ticks climbs and counts them', () => {
             cy.visit(gilfordUrl);
             cy.get('#primaryButton').click();
@@ -3829,6 +3848,23 @@ describe('Training apps', function () {
             cy.window().should((win) => expect(lastClickerState(win).L[0].r.find((row) => row[0] === 6)[2]).to.equal(1));
             cy.get('#useClicker').uncheck({ force: true });
             cy.get('#clickerBar').should('not.be.visible');
+        });
+
+        it('marks flashes and falls from a Bluetooth clicker, and takes them back', () => {
+            cy.visit(loftUrl, { onBeforeLoad: (win) => fakeClicker(win) });
+            cy.get('#primaryButton').click();
+            cy.get('#trackFalls').check({ force: true });
+            connectClicker();
+            cy.window().should((win) => expect(lastClickerState(win)).to.include({ f: 1 }));
+            cy.window().then((win) => [{ t: 'fall' }, { t: 'fall' }, { t: 'add', s: 'flash' }, { t: 'undo', s: 'fall' }, { t: 'add' }, { t: 'undo' }]
+                .forEach((message, q) => win.clickerSays({ ...message, g: 6, q })));
+            cy.get('#row-6 .grade-count').should('contain', '1');
+            cy.window().should((win) => {
+                let current = JSON.parse(win.localStorage.getItem('dansLoftCurrent'));
+                expect(current.climbs).to.deep.equal([6]);
+                expect(current.falls).to.deep.equal({ 6: 1 });
+                expect(current.ascents).to.deep.equal({ 6: ['fall', 'flash'] });
+            });
         });
 
         it('says when a route is harder than any boulder saved, a plus as its grade', () => {

@@ -155,7 +155,8 @@ function discardSession(){
    - a grade, or a route's id; dog, tick and flash send it. What was marked on each
    climb is kept in order as { climb : ["fall", "dog", ...] } (`ascents`), a plain
    tap on the climb a tick. The session's `undo` lists each mark as it was made,
-   for the undo button by the last one. Not on the watch. */
+   for the undo button by the last one. Not on the watch; the clicker's Flash and
+   Fall buttons come here too (common/clicker.js). */
 var fallsIcon = '<svg class="toggle-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M4 1.5l6 3-5 3 5 3"/><path d="M10 10.5v4M7.5 12.5 10 15l2.5-2.5"/></g></svg>';
 var waffleIcon = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor">'
@@ -200,6 +201,7 @@ function toggleTrackFalls(input){
     if(session !== null){
         app.draw();
         drawUndo();
+        keepSession();   // for the clicker, which is told whether it is on
     }
 }
 
@@ -388,13 +390,27 @@ function markAscent(button){
     if(session === null){ return; }
     let climb = button.dataset.climb;
     let style = button.dataset.style;
-    let name = button.closest(".ascent").dataset.name;
     closeAscentMenus();
-    if(style === "fall"){
-        noteRecent(name + " fall");
-        changeFalls(climb, 1);
-        return;
-    }
+    style === "fall" ? addFall(climb) : sendInStyle(climb, style);
+}
+
+function ascentName(climb){
+    let control = document.getElementById("ascent-" + climb);
+    return control === null ? climb : control.dataset.name;
+}
+
+function addFall(climb){
+    noteRecent(ascentName(climb) + " fall");
+    changeFalls(climb, 1);
+}
+
+function takeBackFall(climb){
+    if(fallsOn(climb) === 0){ return; }
+    noteRecent(ascentName(climb) + " fall taken back");
+    changeFalls(climb, -1);
+}
+
+function sendInStyle(climb, style){
     ascentStyle = style;
     try { app.sendClimb ? app.sendClimb(climb, style) : addGrade(climb); }
     finally { ascentStyle = null; }
@@ -420,9 +436,7 @@ function undoAscent(){
         return;
     }
     if(marks[marks.length - 1] === "fall"){
-        let control = document.getElementById("ascent-" + climb);
-        noteRecent((control === null ? climb : control.dataset.name) + " fall taken back");
-        changeFalls(climb, -1);
+        takeBackFall(climb);
         return;
     }
     app.unsendClimb ? app.unsendClimb(climb) : removeGrade(climb);

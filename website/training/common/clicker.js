@@ -5,6 +5,8 @@
    the same way - add, undo, tab, harder, tick and finish, numbered q from 0 each
    session and kept on the clicker till the page says, as ev in hi and each state,
    the first it has yet to have. No heart rate or altitude.
+   With Track Falls or Ascent Style on, the state has f:1 and its Flash and Fall
+   buttons send add or tick with s:"flash", fall, and undo with s:"fall".
 
    The app gives `app.clickerKey`, for the setting under the cog, and optionally
    `app.clickerName(key, shown)`, the text for a tile the watch shows in colour.
@@ -170,6 +172,7 @@ function clickerText(key, shown){
 function clickerState(){
     let state = Object.assign({ "t" : "state" }, app.watch.state(), clickerHas());
     delete state.h;   // the heart rate is the watch's
+    if(trackingFalls()){ state.f = 1; }
     if(state.L){
         state.L = state.L.map(ladder => ({ "k" : ladder.k, "n" : clickerText(null, ladder.n),
             "r" : ladder.r.map(row => [row[0], clickerText(row[0], row[1]), row[2]]) }));
@@ -209,6 +212,16 @@ function sayHiToClicker(){
     return clickerLink.send(Object.assign({ "t" : "hi" }, clickerHas()));
 }
 
+// A fall or a flash, as the waffle's; anything else is the app's
+function clickerMark(message){
+    let climb = message.g === undefined ? message.r : message.g;
+    if(message.t === "fall"){ addFall(climb); }
+    else if(message.t === "undo" && message.s === "fall"){ takeBackFall(climb); }
+    else if(sendStyles.includes(message.s) && (message.t === "add" || message.on)){ sendInStyle(climb, message.s); }
+    else { return false; }
+    return true;
+}
+
 function fromClicker(message){
     if(message.t === "hello"){
         clickerReady = true;
@@ -222,7 +235,7 @@ function fromClicker(message){
         if(message.q > next){ return sayHiToClicker(); }
         setClickerNext(next + 1);
     }
-    app.watch.receive(message);
+    if(session === null || !clickerMark(message)){ app.watch.receive(message); }
     pushClicker();
 }
 
