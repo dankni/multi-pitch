@@ -181,6 +181,7 @@ int  localApp = GYM;
 std::vector<Mark> marks;            // of the session on show, here or on the phone
 char localId[8] = "";
 int64_t startAt = 0, finishAt = 0;  // by this chip's clock, right or not
+int64_t lastAt = 0;                 // the last climb or finish of any session, 0 for none
 bool toShare = false;               // finished, and on the tag till the next
 bool shared  = false;               // a phone has it
 std::string sharePage, shareMarks;
@@ -188,7 +189,7 @@ bool tagOk = false;
 uint32_t tagTriedAt = 0;
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST };
+enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME };
 Screen screen = MAIN;
 
 enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_POWER, I_CLOSE };
@@ -803,6 +804,21 @@ std::string ago(int32_t at) {
   return t;
 }
 
+// "1w 1d 3h", to the nearest hour, or minutes under one. Empty if not known
+std::string sinceLast() {
+  int64_t s = time(nullptr) - lastAt;
+  if (lastAt == 0 || s < 0) return "";
+  int m = std::max<int64_t>(1, (s + 30) / 60);
+  if (m < 60) return std::to_string(m) + "m";
+  int h = (s + 1800) / 3600;
+  std::string text;
+  if (h >= 168) text += std::to_string(h / 168) + "w ";
+  if (h / 24 % 7) text += std::to_string(h / 24 % 7) + "d ";
+  if (h % 24) text += std::to_string(h % 24) + "h ";
+  text.pop_back();
+  return text;
+}
+
 void didLast(const std::string& what) {
   lastDone = what;
   lastDoneAt = nowS();
@@ -832,8 +848,9 @@ void saveLocal() {
     prefs.putString("lId", localId);
     prefs.putLong64("lStart", startAt);
     prefs.putLong64("lFinish", finishAt);
-    prefs.putLong64("lSeen", time(nullptr));
   }
+  prefs.putLong64("lSeen", time(nullptr));
+  prefs.putLong64("lLast", lastAt);
   if (local) {
     prefs.putUChar("lApp", localApp);
     prefs.putUChar("lKind", kind);
@@ -879,6 +896,7 @@ void setClock(uint32_t now) {
   for (Mark& m : marks) m.at += by;
   lastDoneAt += by;
   runStartAt += by;
+  if (lastAt != 0 && !clockSet(lastAt)) lastAt += by;
   if (!local && (!toShare || clockSet(startAt))) return;   // a finished one's are already right
   startAt += by;
   if (toShare) finishAt += by;
@@ -903,8 +921,8 @@ std::string marksText() {
   return text;
 }
 
-void finished(const char* page, const std::string& text) {
-  finishAt = time(nullptr);
+void finished(const char* page, const std::string& text, int64_t at) {
+  finishAt = lastAt = at;
   local = false;
   toShare = true;
   shared = false;
@@ -937,7 +955,7 @@ void startLocal(int app) {
   saveLocal();
 }
 
-void endLocal(bool keep) {
+void endLocal(bool keep, int64_t at = time(nullptr)) {
   std::string text = keep ? marksText() : "";
   local = false;
   if (text.empty()) {
@@ -945,7 +963,7 @@ void endLocal(bool keep) {
     tagTriedAt = 0;
     saveLocal();
     if (keep) showToast("Nothing logged");
-  } else finished(APPS[localApp].page, text);
+  } else finished(APPS[localApp].page, text, at);
   cleanSlate();
   if (linked) tell("{\"t\":\"hello\"}");               // for the phone's own state
 }
@@ -999,7 +1017,11 @@ void pollTag() {
 void loadLocal() {
   Preferences prefs;
   prefs.begin("clicker");
+  marks.clear();                                         // a timer's wake may have had them already
   uint8_t kept = prefs.getUChar("lRun", 0);
+  int64_t seen = prefs.getLong64("lSeen", 0), now = time(nullptr);
+  lastAt = prefs.getLong64("lLast", 0);
+  if (now < seen && lastAt != 0 && !clockSet(lastAt)) lastAt += now - seen;
   if (kept == 0) { prefs.end(); return; }
   localApp = std::min<int>(prefs.getUChar("lApp", 0), OUTSIDE);
   kind = std::min<int>(prefs.getUChar("lKind", BOULDER), TRAD);
@@ -1009,14 +1031,12 @@ void loadLocal() {
   shareMarks = prefs.getString("lMarks", "").c_str();
   sharePage = prefs.getString("lPage", APPS[localApp].page).c_str();
   shared = prefs.getBool("lShared", false);
-  int64_t seen = prefs.getLong64("lSeen", 0);
   // the older firmware's has no kind, and its marks as text: that one is over
   if (kept == 1 && !prefs.isKey("lKind")) {
     kept = shareMarks.empty() ? 0 : 2;
     finishAt = seen;
   }
   // the power went and the clock with it: on from where it was last saved
-  int64_t now = time(nullptr);
   bool dated = kept == 2 && clockSet(startAt);   // finished with its times right: they stay so
   int64_t by = now < seen && !dated ? now - seen : 0;
   startAt += by;
@@ -1034,6 +1054,7 @@ void loadLocal() {
       marks.push_back(m);
     }
     loadGrades();
+    if (lastAt == 0 && !marks.empty()) lastAt = marks.back().at;
     for (const Mark& m : marks) if (!(m.style & UNDONE)) { lastDone = markName(m); lastDoneAt = m.at; }
   }
   prefs.end();
@@ -1318,6 +1339,14 @@ Line menuLine(int i) {
   return {};
 }
 
+Line resumeLine(int i) { return { i == 0 ? std::string("Resume ") + APPS[localApp].name : "New session", "", false }; }
+
+// across the foot of the first screens
+void drawSince() {
+  std::string since = sinceLast();
+  if (!since.empty()) drawFoot("Last: " + since + " ago");
+}
+
 int kindCount() { return local ? kindsHere().size() : doc["L"].size(); }
 Line kindLine(int i) {
   bool on = local ? kindsHere()[i] == kind : i == liveLadder();
@@ -1367,7 +1396,7 @@ void drawMain() {
     case V_LADDER: drawLadder(); break;
     case V_PANEL:  drawPanel(); break;
     case V_SHARE:  drawShare(); break;
-    case V_HOME:   drawList("Menu", APP_COUNT, homePos, homeLine); break;
+    case V_HOME:   drawList("Menu", APP_COUNT, homePos, homeLine); drawSince(); break;
     case V_PHONE: {
       drawHeader(appName());
       oled.setTextColor(SSD1306_WHITE);
@@ -1402,6 +1431,7 @@ void draw() {
   }
   else if (locked)            drawLocked();
   else if (screen == MAIN)    drawMain();
+  else if (screen == RESUME)  { drawList("Last session", 2, menuPos, resumeLine); drawSince(); }
   else if (screen == MENU)    drawList("Menu", menuItems.size(), menuPos, menuLine, changing);
   else if (screen == KINDS)   drawList("Climbing type", kindCount(), menuPos, kindLine);
   else if (screen == SYSTEMS) drawList("Grade type", KINDS_OF[kind].count, menuPos, systemLine);
@@ -1416,16 +1446,25 @@ void draw() {
 
 void finishTimer();
 
-void powerOff(const char* why = "Bye \x03") {            // \x03 is the font's heart
+void drawBye() {
+  centred("Bye", 2, 2);
+  oled.fillCircle(53, 35, 11, SSD1306_WHITE);
+  oled.fillCircle(75, 35, 11, SSD1306_WHITE);
+  oled.fillTriangle(44, 42, 84, 42, 64, 63, SSD1306_WHITE);
+  oled.fillRect(53, 35, 23, 8, SSD1306_WHITE);
+}
+
+void powerOff(const char* why = "Bye") {
   if (running()) finishTimer();
   oled.clearDisplay();
   oled.setTextColor(SSD1306_WHITE);
-  if (why) centred(why, 24, 2);
-  else drawLocked();
+  if (!why) drawLocked();
+  else if (strcmp(why, "Bye") == 0) drawBye();
+  else centred(why, 24, 2);
   oled.display();
-  delay(why ? 700 : 1500);
+  delay(why ? 1000 : 1500);
   oled.ssd1306_command(SSD1306_DISPLAYOFF);
-  if (local || toShare) saveLocal();
+  saveLocal();
   if (toShare) writeNfc();
 
   // Wait for the dial to be released, or the same press would wake it again
@@ -1484,6 +1523,7 @@ void remember(int ladder, int row, const std::string& key, int style) {
   if (!local && marks.size() >= LIVE_MAX) marks.erase(marks.begin());
   Mark m = {};
   m.at = nowS();
+  lastAt = time(nullptr);
   m.ladder = ladder;
   m.style = style;
   m.system = local ? systemOf[ladder] : 0;
@@ -1681,7 +1721,7 @@ void finishTimer() {
   startAt = runStartAt;
   char t[48];
   snprintf(t, sizeof(t), "w%d-r%d-n%d-l%d", work, rest, done, ran);
-  finished("tabata", t + (grade.empty() ? "" : "-g" + grade));
+  finished("tabata", t + (grade.empty() ? "" : "-g" + grade), time(nullptr));
 }
 
 // A tick a second into each change, a long one to go, low ones to stop
@@ -1815,6 +1855,7 @@ int listCount() {
     case KINDS:   return kindCount();
     case SYSTEMS: return KINDS_OF[kind].count;
     case HISTORY: return marks.size() + 1;
+    case RESUME:  return 2;
     default:      return 0;
   }
 }
@@ -1861,6 +1902,10 @@ void onShortPress() {
       else toggleMark(marks[marks.size() - 1 - menuPos]);
       break;
     case ASK:     answered(confirmPos == 1); break;
+    case RESUME:
+      screen = MAIN;
+      if (menuPos == 1) { endLocal(true, lastAt); homeOpen = true; }   // the old one finished where it was left, to share
+      break;
     case TEST:
 #ifdef COMPACT
       tested("Dial push");
@@ -1877,12 +1922,12 @@ void closeMenus() {
 
 void onLongPress() {
   if (screen == MAIN) openMenu();
-  else closeMenus();
+  else if (screen != RESUME) closeMenus();
 }
 
 #ifdef COMPACT
-void pressFlash() { if (screen == MAIN) mark(FLASH); else closeMenus(); }
-void pressFall()  { if (screen == MAIN) mark(FALL);  else closeMenus(); }
+void pressFlash() { if (screen == RESUME) return; if (screen == MAIN) mark(FLASH); else closeMenus(); }
+void pressFall()  { if (screen == RESUME) return; if (screen == MAIN) mark(FALL);  else closeMenus(); }
 #endif
 
 // Dial button: short press vs long press, with debounce
@@ -1944,7 +1989,7 @@ void pollLock() {
   if (now == locked) { since = millis(); return; }
   if (millis() - since < 50) return;
   locked = now;
-  if (screen != TEST) closeMenus();
+  if (screen != TEST && screen != RESUME) closeMenus();
   lastInput = millis();
   dirty = true;
 }
@@ -2064,6 +2109,8 @@ void setup() {
   oled.setTextWrap(false);
   loadSettings();
   loadLocal();
+  if (local && marksText().empty()) endLocal(false);     // nothing in it to go back to
+  else if (local) { screen = RESUME; menuPos = 0; }
   // the phone's from before sleeping, so it can tick before it is back
   if (!local && rtcStateLen > 0 && !deserializeJson(doc, rtcState, rtcStateLen)) {
     haveState = true;
@@ -2136,7 +2183,7 @@ void loop() {
 #endif
 
   // Menus close themselves if left alone, but for a timer being set
-  if (screen != MAIN && timerApp == NO_APP && millis() - lastInput > (screen == TEST ? TEST_TIMEOUT_MS : MENU_TIMEOUT_MS)) {
+  if (screen != MAIN && screen != RESUME && timerApp == NO_APP && millis() - lastInput > (screen == TEST ? TEST_TIMEOUT_MS : MENU_TIMEOUT_MS)) {
     closeMenus();
     dirty = true;
   }
