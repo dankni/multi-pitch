@@ -160,14 +160,16 @@ var ukc = (function(){
        are UKC's routes that day if UKC has more. UKC labels trad and sport
        loosely, so every route that day folds in as trad, at the nearest British
        grade - only its boulders are counted as ever. Unmerged, the two are
-       separate sessions. Two sessions on one day: the first saved takes the merge. */
+       separate sessions. Two sessions on one day: the first saved takes the merge.
+       A session with sport of its own takes only UKC's trad, and one with boulders
+       stands in for UKC's that day, so nothing counts twice. */
     function mergedDays(){
         let log = null;
         try { log = JSON.parse(localStorage.getItem(tradLogKey)); } catch(err){ log = null; }
         let days = new Map();
         (Array.isArray(log) ? log : []).forEach(entry => {
             if(!entry || entry.ukcOff === true || typeof entry.date !== "string"){ return; }
-            if(!days.has(entry.date) || entry.id < days.get(entry.date)){ days.set(entry.date, entry.id); }
+            if(!days.has(entry.date) || entry.id < days.get(entry.date).id){ days.set(entry.date, entry); }
         });
         return days;
     }
@@ -177,12 +179,13 @@ var ukc = (function(){
         return logbook === null ? [] : logbook.climbs.filter(climb => climb && typeof climb.date === "string");
     }
 
+    const has = list => Array.isArray(list) && list.length > 0;
     const isRoute = climb => climb.type === "trad" || climb.type === "sport";
 
     // Every imported climb, less the routes of a day merged into a trad app session
     function climbs(){
         let merged = mergedDays();
-        return allClimbs().filter(climb => !(isRoute(climb) && merged.has(climb.date)));
+        return allClimbs().filter(climb => !merged.has(climb.date) || !(isRoute(climb) || has(merged.get(climb.date).boulders)));
     }
 
     // French to British the way UIAA goes both ways above, and the sport ladder's 4 to 5+ below 6a
@@ -206,8 +209,8 @@ var ukc = (function(){
     function session(entry){
         let own = Array.isArray(entry.climbs) ? entry.climbs : [];
         let comment = typeof entry.comment === "string" ? entry.comment : "";
-        let day = entry.ukcOff === true || load() === null || mergedDays().get(entry.date) !== entry.id ? []
-            : allClimbs().filter(climb => isRoute(climb) && climb.date === entry.date);
+        let day = entry.ukcOff === true || load() === null || (mergedDays().get(entry.date) || {}).id !== entry.id ? []
+            : allClimbs().filter(climb => (has(entry.sport) ? climb.type === "trad" : isRoute(climb)) && climb.date === entry.date);
         if(day.length === 0){
             return { "climbs" : own, "comment" : comment, "merged" : false };
         }

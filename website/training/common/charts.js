@@ -312,6 +312,8 @@ function entryClimbs(logKey, entry){
         }
     } else if(logKey === "tradLog"){
         list(entry.climbs).forEach(grade => { if(tradLadder.includes(grade)){ add("trad", grade, grade); } });
+        list(entry.sport).forEach(tapped => { if(typeof tapped === "string" && typeof ukc !== "undefined"){ add("sport", ukc.sportGrade(tapped), tapped); } });
+        list(entry.boulders).forEach(grade => { if(boulderV(grade) !== ""){ add("boulder", grade, grade); } });
     }
     return climbs;
 }
@@ -323,9 +325,12 @@ function entryFalls(logKey, entry){
     Object.keys(falling).forEach(key => {
         let count = Math.floor(Number(falling[key]) || 0);
         if(count <= 0){ return; }
-        let one = Object.assign({}, entry, { "climbs" : [], "sport" : [], "ascents" : {} });
+        let one = Object.assign({}, entry, { "climbs" : [], "sport" : [], "boulders" : [], "ascents" : {} });
         if(logKey === "boulderLog"){
             if(boulderV(key) !== ""){ one.climbs = [key]; }
+            else { one.sport = [key]; }
+        } else if(logKey === "tradLog" && !tradLadder.includes(key)){
+            if(boulderV(key) !== ""){ one.boulders = [key]; }
             else { one.sport = [key]; }
         } else {
             one.climbs = [isNaN(Number(key)) ? key : Number(key)];

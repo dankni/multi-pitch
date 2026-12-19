@@ -19,11 +19,13 @@ var recordKinds = {
     "boulder" : {
         "rank" : grade => Math.max(-1, boulderNumber(grade)),
         "logs" : [["boulderLog", entry => withoutDogs(entry.climbs, entry.ascents)],
+                  ["tradLog", entry => withoutDogs(entry.boulders, entry.ascents)],
                   ["dansLoftLog", entry => withoutDogs(entry.climbs, entry.ascents).map(loftBoulderGrade)]]
     },
     "sport" : {
         "rank" : grade => gymSportOrder.indexOf(grade),
         "logs" : [["boulderLog", entry => withoutDogs(entry.sport, entry.ascents)],
+                  ["tradLog", entry => withoutDogs(entry.sport, entry.ascents)],
                   ["gilfordLog", entry => withoutDogs(entry.climbs, entry.ascents).map(id => (getRoute(id) || {}).grade)],
                   ["enduranceLog", entry => entry.grades]]
     },

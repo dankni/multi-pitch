@@ -9,7 +9,8 @@
    buttons send add or tick with s:"flash", fall, and undo with s:"fall".
    The state's `a` is the app's page, for the clicker to keep its ladders or routes
    by, and hi's `now` sets its clock. A session it logs with no phone comes back as
-   a link off its NFC tag - see sessionFromClicker().
+   a link off its NFC tag, or as a `session` message as it connects, to whichever
+   of these apps is open - see sessionFromClicker().
 
    The app gives `app.clickerKey`, for the setting under the cog, and optionally
    `app.clickerName(key, shown)`, the text for a tile the watch shows in colour.
@@ -221,6 +222,7 @@ function clickerMark(message){
     let climb = message.g === undefined ? message.r : message.g;
     if(message.t === "fall"){ addFall(climb); }
     else if(message.t === "undo" && message.s === "fall"){ takeBackFall(climb); }
+    else if(message.t === "undo" && sendStyles.includes(message.s)){ unsendInStyle(climb, message.s); }
     else if(sendStyles.includes(message.s) && (message.t === "add" || message.on)){ sendInStyle(climb, message.s); }
     else { return false; }
     return true;
@@ -232,6 +234,7 @@ function fromClicker(message){
         drawClicker();
         return pushClicker();
     }
+    if(message.t === "session"){ return sessionOverBluetooth(message); }
     // each acted on once and in order, a gap asked for again
     if(typeof message.q === "number"){
         let next = clickerNext();
@@ -309,23 +312,16 @@ function drawClicker(){
 /* A session logged on the clicker with no phone, opened as if just finished:
      #clicker=<its id>.<start in seconds, or 0>.<minutes long>.<minutes since>.<marks>
    With no start the clicker never had the time, so the finish is so long before now.
-   The marks are joined by -, each t, b (flash) or f (fall) and the climb: tV3-fV3-bV4 */
+   The marks are joined by -, each t, b (flash) or f (fall) and the climb: tV3-fV3-bV4
+   Tabata's are its own: see tabata/main.js. */
 var clickerMarks = { "t" : "tick", "b" : "flash", "f" : "fall" };
+var clickerReplaceKey = "clickerReplace";   // already asked, on the page before
+var clickerReplaceText = "Replace the session in progress?";
 
-function sessionFromClicker(){
-    let match = /^#clicker=([0-9a-f]{1,8})\.(\d{1,10})\.(\d{1,5})\.(\d{1,5})\.([\w+-]*)$/.exec(location.hash.replace(/%2B/gi, "+"));
-    if(match === null){ return; }
-    history.replaceState(history.state, "", location.pathname + location.search);
+function readClickerSession(code){
+    let match = /^([0-9a-f]{1,8})\.(\d{1,10})\.(\d{1,5})\.(\d{1,5})\.([\w+-]*)$/.exec(code);
+    if(match === null){ return null; }
     let id = match[1];
-    // the tag keeps it till the next, so it can be tapped again
-    if(getLog(app.logKey).some(entry => entry.clicker === id) || (session !== null && session.clicker === id)){
-        toast("Already in your log");
-        return;
-    }
-    if(session !== null && (session.editing || sessionHasAnything(session))){
-        toast("Finish this session first");
-        return;
-    }
     let length = Number(match[3]) * 60000;
     let start = Number(match[2]) * 1000;
     let dated = start > 0;
@@ -333,9 +329,13 @@ function sessionFromClicker(){
     let entry = { "climbs" : [] };
     let falls = {}, ascents = {};
     let styled = trackingFalls();
-    match[5].split("-").forEach(mark => {
-        let style = clickerMarks[mark[0]];
-        let climb = mark.slice(1);
+    let marks = match[5].split("-").map(mark => ({ "style" : clickerMarks[mark[0]], "climb" : mark.slice(1) }));
+    // a session's boulders are all V or all Font, so a mix of them is V
+    let boulders = app.ladders ? marks.filter(mark => boulderV(mark.climb) !== "") : [];
+    if(boulders.some(mark => fontBoulderOrder.includes(mark.climb)) && boulders.some(mark => vBoulderOrder.includes(mark.climb))){
+        boulders.forEach(mark => { mark.climb = boulderV(mark.climb); });
+    }
+    marks.forEach(({ style, climb }) => {
         let list = "climbs";
         if(app.ladders){
             let ladder = ladderOf(climb);
@@ -351,15 +351,81 @@ function sessionFromClicker(){
         else { (entry[list] = entry[list] || []).push(climb); }
         if(style !== "tick"){ styled = true; }
     });
-    if(Object.keys(ascents).length === 0){ return; }
-    session = Object.assign({
+    if(Object.keys(ascents).length === 0){ return null; }
+    return Object.assign({
         // the same on any device it is opened on, where the clicker had the time
         "id" : dated ? start + parseInt(id, 16) % 1000 : Date.now(),
         "date" : new Date(start).toISOString().slice(0, 10), "rating" : 0, "comment" : "", "title" : "", "editing" : false,
         "start" : start, "finish" : start + length, "clicker" : id
     }, app.fromEntry(entry), { "falls" : falls, "ascents" : styled ? ascents : {} });
-    openSession();
-    openSavePanel();
+}
+
+// a session with something in it, unless it is finished and so in the log
+function sessionInTheWay(){
+    if(session === null || !(session.editing || sessionHasAnything(session))){ return false; }
+    return session.editing || document.body.dataset.state !== "saving";
+}
+
+// `answer` is told whether it was taken, and again if that changes
+function takeClickerSession(code, answer, already){
+    let found = readClickerSession(code);
+    if(found === null){ return answer(false); }
+    // the clicker keeps it till the next, so it can come again
+    if(getLog(app.logKey).some(entry => entry.clicker === found.clicker) || (session !== null && session.clicker === found.clicker)){
+        already();
+        return answer(true);
+    }
+    let open = () => {
+        session = found;
+        openSession();
+        openSavePanel();
+        answer(true);
+    };
+    let asked = sessionStorage.getItem(clickerReplaceKey) === found.clicker;
+    sessionStorage.removeItem(clickerReplaceKey);
+    if(!sessionInTheWay() || asked){ return open(); }
+    answer(false);
+    confirmToast(clickerReplaceText, "REPLACE", open);
+}
+
+function sessionFromClicker(){
+    let match = /^#clicker=(.+)$/.exec(location.hash.replace(/%2B/gi, "+"));
+    if(match === null){ return; }
+    history.replaceState(history.state, "", location.pathname + location.search);
+    takeClickerSession(match[1], () => {}, () => toast("Already in your log"));
+}
+
+// The apps the clicker has sessions for, and where each keeps its own
+var clickerApps = {
+    "boulder" : { "log" : "boulderLog", "current" : "boulderCurrent" },
+    "trad" :    { "log" : "tradLog",    "current" : "tradCurrent" },
+    "tabata" :  { "log" : "tabataLog" }
+};
+
+// one left running in another app, with a climb or a fall in it
+function leftRunning(key){
+    let left = null;
+    try { left = JSON.parse(localStorage.getItem(key)); } catch(err){}
+    return left !== null && typeof left === "object"
+        && [left.climbs, left.sport, left.boulders, Object.keys(left.falls || {})].some(list => Array.isArray(list) && list.length > 0);
+}
+
+// As it connects, whichever app is open: on to the one the session is for
+function sessionOverBluetooth(message){
+    let code = String(message.c);
+    let id = code.split(".")[0];
+    let answer = ok => clickerLink.send({ "t" : "got", "id" : id, "ok" : ok ? 1 : 0 });
+    if(message.a === location.pathname.split("/")[2]){ return takeClickerSession(code, answer, () => {}); }
+    let there = clickerApps[message.a];
+    if(there === undefined){ return answer(false); }
+    if(getLog(there.log).some(entry => entry.clicker === id)){ return answer(true); }
+    let go = () => answer(true).then(() => trainingGo("/training/" + message.a + "/#clicker=" + code));
+    if(!there.current || !leftRunning(there.current)){ return go(); }
+    answer(false);
+    confirmToast(clickerReplaceText, "REPLACE", () => {
+        sessionStorage.setItem(clickerReplaceKey, id);
+        go();
+    });
 }
 
 window.addEventListener("hashchange", sessionFromClicker);   // tapped with the app already open

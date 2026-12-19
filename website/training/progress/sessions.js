@@ -24,9 +24,14 @@
     function tradSession(entry){
         let merge = ukc.session(entry);
         let climbs = list(merge.climbs);
+        let sport = list(entry.sport), boulders = list(entry.boulders);
         let hardest = climbs.reduce((max, grade) => Math.max(max, ukc.tradLadder.indexOf(grade)), -1);
-        return { "title" : plural(climbs.length, "trad climb"),
-                 "detail" : joinDetail([hardest === -1 ? "" : "hardest " + ukc.tradLadder[hardest], sessionLength(entry)]),
+        let hardestSport = sport.reduce((max, grade) => Math.max(max, sportOrder.indexOf(grade)), -1);
+        let grades = [hardest === -1 ? "" : ukc.tradLadder[hardest], hardestSport === -1 ? "" : sportOrder[hardestSport], hardestV(boulders)].filter(grade => grade !== "");
+        return { "title" : [climbs.length > 0 || sport.length + boulders.length === 0 ? plural(climbs.length, "trad climb") : "",
+                            sport.length > 0 ? plural(sport.length, "sport climb") : "",
+                            boulders.length > 0 ? plural(boulders.length, "boulder") : ""].filter(part => part !== "").join(", "),
+                 "detail" : joinDetail([grades.length > 0 ? "hardest " + grades.join(" · ") : "", sessionLength(entry)]),
                  "comment" : merge.comment };
     }
 
@@ -62,7 +67,7 @@
         return typeof entry.setRest === "number"
             ? { "title" : typeof entry.routine === "string" && entry.routine ? entry.routine : "Repeaters",
                 "detail" : plural(count(entry.sets), "set") + " of " + reps + " · " + onOff }
-            : { "title" : plural(reps, "rep"), "detail" : onOff };
+            : { "title" : plural(reps, "rep") + (typeof entry.grade === "string" && entry.grade ? " of " + entry.grade : ""), "detail" : onOff };
     }
     // how each app's session reads here; which count and their minutes and climbs are common/apps.js's
     const lines = {

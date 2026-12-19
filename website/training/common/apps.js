@@ -42,7 +42,8 @@ var trainingLogs = [
     { "key" : "loftLog", "name" : "Twister", "href" : "/training/loft/", "minutes" : entry => logCount(entry.seconds) / 60 },
     { "key" : "rockRingsLog", "name" : "Rock Rings", "href" : "/training/rings/", "minutes" : entry => ranFor(entry, 10 * 60) },
     { "key" : "tradLog", "name" : "Outside", "href" : "/training/trad/",
-      "climbs" : entry => logList(typeof ukc === "undefined" ? entry.climbs : ukc.session(entry).climbs).length },
+      "climbs" : entry => logList(typeof ukc === "undefined" ? entry.climbs : ukc.session(entry).climbs).length
+          + logList(entry.sport).length + logList(entry.boulders).length },
     // 20 reps of a 10 s hang and 20 s rest, none after the last
     { "key" : "noHangsLog", "name" : "No Hangs", "href" : "/training/nohangs/", "minutes" : entry => ranFor(entry, 20 * 30 - 20) },
     { "key" : "tabataLog", "name" : "Tabata", "href" : "/training/tabata/", "minutes" : entry => ranFor(entry, tabataSeconds(entry)) },

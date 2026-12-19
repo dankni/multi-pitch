@@ -94,7 +94,7 @@ app.logView = {
     "key" : app.logKey,
     "describe" : entry => typeof entry.setRest === "number"
         ? { "title" : escapeHtml(entry.routine || "Repeaters"), "detail" : `${plural(entry.sets, "set")} of ${entry.reps} · ${entry.work}s on, ${entry.rest}s off` }
-        : { "title" : plural(repsOf(entry), "rep"), "detail" : `${entry.work}s on, ${entry.rest}s off` },
+        : { "title" : plural(repsOf(entry), "rep") + (entry.grade ? " of " + escapeHtml(entry.grade) : ""), "detail" : `${entry.work}s on, ${entry.rest}s off` },
     "onEdit" : editSession   // its note, title, rating and kind - see common/workout.js
 };
 
@@ -214,6 +214,32 @@ function chosenKind(){
 app.onEditOpen = entry => drawKindPicker(sessionKinds.includes(entry.kind) ? entry.kind
     : typeof entry.setRest === "number" ? "Fingerboard" : "Other");
 app.editEntry = () => ({ "kind" : chosenKind() });
+
+/* One done on the Bluetooth clicker, off its NFC tag or sent on by an app it has
+   connected to (common/clicker.js): saved, then its save panel opened.
+     #clicker=<its id>.<start in seconds, or 0>.<minutes long>.<minutes since>.w60-r60-n20-l2340-g6a
+   n is the reps done, l the seconds it ran, and g the grade, if it had one */
+function tabataFromClicker(){
+    let match = /^#clicker=([0-9a-f]{1,8})\.(\d{1,10})\.(\d{1,5})\.(\d{1,5})\.w(\d{1,3})-r(\d{1,3})-n(\d{1,2})-l(\d{1,5})(?:-g(\w{1,4}\+?))?$/
+        .exec(location.hash.replace(/%2B/gi, "+"));
+    if(match === null){ return; }
+    history.replaceState(history.state, "", location.pathname + location.search);
+    let id = match[1], grade = match[9];
+    if(getLog(app.logKey).some(entry => entry.clicker === id)){
+        toast("Already in your log");
+        return;
+    }
+    let [seconds, minutes, since, work, rest, reps, ran] = match.slice(2, 9).map(Number);
+    let start = seconds > 0 ? seconds * 1000 : Date.now() - (since + minutes) * 60000;
+    let entry = { "id" : seconds > 0 ? start + parseInt(id, 16) % 1000 : Date.now(), "date" : new Date(start).toISOString().slice(0, 10),
+        "work" : work, "rest" : rest, "reps" : reps, "kind" : grade ? "Climbing" : "Other", "grade" : grade, "seconds" : ran,
+        "rating" : 0, "comment" : "", "title" : "", "clicker" : id };
+    saveToLog(app.logKey, entry);
+    drawSessionLog(app.logView);
+    editSession(entry.id);
+}
+
+window.addEventListener("hashchange", tabataFromClicker);   // tapped with the app already open
 
 /* ================= Settings ================= */
 
@@ -461,4 +487,5 @@ document.addEventListener("DOMContentLoaded", () => {
     drawSettings();
     drawRoutines();
     drawSessionLog(app.logView);
+    tabataFromClicker();
 });

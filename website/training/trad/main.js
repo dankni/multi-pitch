@@ -1,6 +1,7 @@
-/* A day of trad climbing: tap a grade each time you top a route out. The gym
-   session's ladder with British grades on it - the session flow is common/log.js
-   and the ladder common/ladder.js.
+/* A day climbing outside: tap a grade each time you top something out, on the trad
+   ladder, the sport one or the bouldering one - the session flow is common/log.js
+   and the ladders common/ladder.js. Trad is in `climbs`, as it was before the
+   other two were added.
 
    A session can be merged with the same day in an imported UKC logbook, and the
    two count as one: its time, its note or UKC's, and the trad climbs of whichever
@@ -30,7 +31,17 @@ var grades = [
     { "brit" : "E9",  "uiaa" : "X" },
     { "brit" : "E10", "uiaa" : "X+" },
     { "brit" : "E11", "uiaa" : "XI-" }
-];
+].map(row => Object.assign({ "key" : row.brit }, row)).concat(
+    [{ "v" : "VB", "font" : "f3" }].concat(boulderGradeTable).map(row => ({ "key" : row.v, "v" : row.v, "font" : row.font, "system" : "hueco" })),
+    fontBoulderTable.map(row => ({ "key" : row.font, "v" : row.v, "font" : row.font, "system" : "font" })));
+
+/* Boulders are tapped in V. A session off the clicker can have them in Font, plus
+   grades and all, and its ladder is then Font's. */
+var openingEntry = null;   // before it is the session
+function fontBoulders(){
+    let from = openingEntry || session || {};
+    return Array.isArray(from.boulders) && from.boulders.some(grade => fontBoulderOrder.includes(grade));
+}
 
 var app = {
     "logKey" : "tradLog",
@@ -38,25 +49,41 @@ var app = {
     "systemKey" : "tradGradeSystem",
     "timed" : true,   // START to FINISH - the day out, walk in and all
     "fallsKey" : "tradTrackFalls",
+    "bouldering" : climb => ladderOf(climb) === "boulder",
     "watchKey" : "tradWatch",
     "clickerKey" : "tradClicker",
     "watch" : ladderWatch,
     "defaultSystem" : "british",
     // M to E3 to start with, as far as E11 - the hardest trad route there is
     "ladders" : {
-        "trad" : { "list" : "climbs", "shown" : "shown", "names" : grades.map(grade => grade.brit),
-                   "starts" : 11, "noun" : "trad climb", "title" : "Trad", "band" : gradeBands.trad }
+        "trad" : { "list" : "climbs", "shown" : "shown", "names" : grades.filter(grade => grade.brit).map(grade => grade.brit),
+                   "starts" : 11, "noun" : "trad climb", "title" : "Trad", "band" : gradeBands.trad },
+        "sport" : { "list" : "sport", "shown" : "sportShown", "names" : gymSportLowSplit.concat(gymSportHigherPlus), "order" : gymSportOrder,
+                    "starts" : gymSportLowSplit.concat(gymSportHigherPlus).indexOf("7c") + 1, "noun" : "sport climb", "title" : "Sport", "band" : gradeBands.sport },
+        "boulder" : { "list" : "boulders", "shown" : "bouldersShown", get names(){ return fontBoulders() ? fontBoulderOrder : vBoulderOrder; },
+                      "order" : vBoulderOrder.flatMap(v => [v, ...fontBoulderTable.filter(row => row.v === v).map(row => row.font)]),
+                      get starts(){ return this.names.indexOf(fontBoulders() ? "f7C+" : "V10") + 1; },
+                      "noun" : "boulder", "title" : "Bouldering", "band" : gradeBands.boulder }
     },
     "grades" : grades,
-    "gradeKey" : "brit",
+    "gradeKey" : "key",
     "systems" : {
         "british" : { "main" : "brit", "also" : ["uiaa"] },
-        "uiaa"    : { "main" : "uiaa", "also" : ["brit"] }
+        "uiaa"    : { "main" : "uiaa", "also" : ["brit"] },
+        // the boulders' own, whichever is picked
+        "hueco"   : { "main" : "v",    "also" : ["font"] },
+        "font"    : { "main" : "font", "also" : ["v"] }
     },
     // merged with the day in UKC unless switched off - ukcOff saved only then
     "newSession" : () => Object.assign(ladderSession(), { "ukcOff" : false }),
-    "fromEntry" : entry => Object.assign(ladderFromEntry(entry), { "ukcOff" : entry.ukcOff === true }),
-    "toEntry" : from => Object.assign(ladderEntry(from), { "ukcOff" : from.ukcOff === true ? true : undefined }),
+    "fromEntry" : entry => {
+        openingEntry = entry;
+        try { return Object.assign(ladderFromEntry(entry), { "ukcOff" : entry.ukcOff === true }); }
+        finally { openingEntry = null; }
+    },
+    // sport and boulders only where there are some
+    "toEntry" : from => Object.assign(ladderEntry(from), Object.fromEntries(["sport", "boulder"].filter(name => climbsOn(name, from).length === 0)
+        .map(name => [app.ladders[name].list, undefined])), { "ukcOff" : from.ukcOff === true ? true : undefined }),
     "hasClimbs" : ladderHasClimbs,
     "draw" : drawLadder,
     "onLoad" : () => {
@@ -83,16 +110,20 @@ var app = {
             }
             // merged with the day in UKC, as it counts - see common/ukc.js
             let merge = ukc.session(entry);
-            let hardest = hardestGrade("trad", merge.climbs);
+            let sport = climbsOn("sport", entry), boulders = climbsOn("boulder", entry);
+            let hardest = [hardestGrade("trad", merge.climbs), hardestGrade("sport", sport), hardestGrade("boulder", boulders)].filter(grade => grade !== "");
             return {
-                "title" : plural(merge.climbs.length, "trad climb"),
-                "detail" : joinDetail([hardest ? "hardest " + hardest : "", flashDetail(entry), sessionLength(entry)])
+                "title" : [merge.climbs.length > 0 || sport.length + boulders.length === 0 ? plural(merge.climbs.length, "trad climb") : "",
+                           sport.length > 0 ? plural(sport.length, "sport climb") : "",
+                           boulders.length > 0 ? plural(boulders.length, "boulder") : ""].filter(part => part !== "").join(", "),
+                "detail" : joinDetail([hardest.length > 0 ? "hardest " + hardest.join(" · ") : "", flashDetail(entry), sessionLength(entry)])
             };
         },
         // a merged session with no note of its own shows UKC's
         "comment" : entry => entry.readOnly ? entry.comment : ukc.session(entry).comment,
         "stats" : log => {
-            let total = log.reduce((count, entry) => count + (entry.readOnly ? entry.climbs : ukc.session(entry).climbs).length, 0);
+            let total = log.reduce((count, entry) => count + (entry.readOnly ? entry.climbs.length
+                : ukc.session(entry).climbs.length + climbsOn("sport", entry).length + climbsOn("boulder", entry).length), 0);
             return `${sessionCount(log)} · ${plural(total, "climb")} logged`;
         }
     }

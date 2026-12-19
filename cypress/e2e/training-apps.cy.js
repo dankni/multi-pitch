@@ -839,12 +839,14 @@ describe('Training apps', function () {
                 });
             });
 
-            it('waits for a session under way, and opens routes by number', () => {
+            it('asks before replacing a session under way, and opens routes by number', () => {
                 cy.visit(gilfordUrl);
                 cy.get('#primaryButton').click();
                 cy.get('#route7').click();
                 cy.window().then((win) => { win.location.hash = '#clicker=beef.0.5.00000.t1'; });
-                cy.get('.toast').should('contain', 'Finish this session first');
+                cy.get('.toast').should('contain', 'Replace the session in progress?');
+                cy.tick(100);   // faded in, so it can be tapped
+                cy.get('.toast-reject').click();
                 saved('gilfordCurrent', (current) => expect(current.climbs).to.deep.equal([7]));
                 cy.get('#route7').click();   // nothing in it now
                 cy.window().then((win) => { win.location.hash = '#clicker=beef.0.5.00000.t1-b12-t99'; });
@@ -852,6 +854,113 @@ describe('Training apps', function () {
                 saved('gilfordLog', (log) => {
                     expect(log[0].climbs).to.deep.equal([1, 12]);
                     expect(log[0].ascents).to.deep.equal({ 1: ['tick'], 12: ['flash'] });
+                });
+            });
+
+            it('takes sport and boulders outside, a mix of V and Font as V', () => {
+                cy.visit(appUrl + '/training/trad/#clicker=abc124.' + at + '.60.00000.tE1-t6a+-bV3-tf6A+-fV5');
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                saved('tradLog', (log) => {
+                    expect(log[0]).to.deep.include({ climbs: ['E1'], sport: ['6a+'], boulders: ['V3', 'V3'], falls: { V5: 1 } });
+                });
+                cy.visit(appUrl + '/training/progress/');
+                cy.get('body').should('contain', '1 trad climb, 1 sport climb, 2 boulders');
+            });
+
+            it('keeps a whole session in Font as Font outside', () => {
+                cy.visit(appUrl + '/training/trad/#clicker=abc125.' + at + '.60.00000.tf6A+-tf7B');
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                saved('tradLog', (log) => expect(log[0].boulders).to.deep.equal(['f6A+', 'f7B']));
+                saved('tradCurrent', (current) => expect(current.tab).to.equal('boulder'));
+                cy.get('#row-f6A\\+ .grade-count').should('contain', '1');
+            });
+
+            it('saves a tabata, with its grade, and only once', () => {
+                const link = '#clicker=00abcd.' + at + '.40.00000.w60-r30-n12-l1050-g6a+';
+                cy.visit(appUrl + '/training/tabata/' + link);
+                cy.get('#saveSession').should('have.text', 'UPDATE SESSION');
+                saved('tabataLog', (log) => {
+                    expect(log).to.have.length(1);
+                    expect(log[0]).to.include({ date: '2026-12-01', work: 60, rest: 30, reps: 12, seconds: 1050, grade: '6a+', kind: 'Climbing', clicker: '00abcd' });
+                });
+                cy.window().then((win) => { win.location.hash = link; });
+                cy.get('.toast').should('contain', 'Already in your log');
+                cy.get('#log').should('contain', '12 reps of 6a+');
+                saved('tabataLog', (log) => expect(log).to.have.length(1));
+            });
+
+            const connected = (path, code, before = () => {}) => {
+                cy.visit(appUrl + '/training/' + path + '/', { onBeforeLoad: (win) => {
+                    before(win);
+                    fakeClicker(win, () => [{ t: 'hello' }, code]);
+                } });
+            };
+            const got = (win) => win.toClicker.filter((message) => message.t === 'got').pop();
+
+            it('comes over Bluetooth into an empty session, and is not asked for twice', () => {
+                connected('boulder', { t: 'session', a: 'boulder', c: '0000fe.' + at + '.90.00000.tV3-bV4' });
+                cy.get('#primaryButton').click();
+                connectClicker();
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                saved('boulderLog', (log, win) => {
+                    expect(log[0]).to.deep.include({ climbs: ['V3', 'V4'], clicker: '0000fe' });
+                    expect(got(win)).to.deep.equal({ t: 'got', id: '0000fe', ok: 1 });
+                    expect(lastClickerState(win)).to.include({ s: 'saving' });
+                });
+                cy.window().then((win) => win.clickerSays({ t: 'session', a: 'boulder', c: '0000fe.' + at + '.90.00000.tV3-bV4' }));
+                saved('boulderLog', (log) => expect(log).to.have.length(1));
+                cy.get('.toast.danger').should('not.exist');
+            });
+
+            it('warns over Bluetooth before replacing a session under way', () => {
+                connected('boulder', { t: 'session', a: 'boulder', c: '0000fd.' + at + '.90.00000.tV3' });
+                cy.get('#primaryButton').click();
+                cy.get('#row-V1 .grade-add').click();
+                connectClicker();
+                cy.get('.toast').should('contain', 'Replace the session in progress?');
+                cy.tick(100);   // faded in, so it can be tapped
+                saved('boulderCurrent', (current, win) => {
+                    expect(current.climbs).to.deep.equal(['V1']);
+                    expect(got(win)).to.include({ ok: 0 });
+                });
+                cy.get('.toast-confirm').click();
+                saved('boulderLog', (log, win) => {
+                    expect(log[0].climbs).to.deep.equal(['V3']);
+                    expect(got(win)).to.include({ ok: 1 });
+                });
+            });
+
+            it('goes on to the app the session is for, asking if that one has one under way', () => {
+                connected('gilford', { t: 'session', a: 'trad', c: '0000fc.' + at + '.90.00000.tVS' });
+                cy.get('#primaryButton').click();
+                connectClicker();
+                cy.location('pathname').should('equal', '/training/trad/');
+                saved('tradLog', (log) => expect(log[0].climbs).to.deep.equal(['VS']));
+
+                cy.clearLocalStorage();
+                connected('gilford', { t: 'session', a: 'trad', c: '0000fb.' + at + '.90.00000.tHS' },
+                    (win) => win.localStorage.setItem('tradCurrent', JSON.stringify({ id: 9, date: '2026-12-01', climbs: ['E2'], sport: [], boulders: [], editing: false })));
+                cy.get('#primaryButton').click();
+                connectClicker();
+                cy.get('.toast').should('contain', 'Replace the session in progress?');
+                cy.tick(100);   // faded in, so it can be tapped
+                cy.location('pathname').should('equal', '/training/gilford/');
+                cy.get('.toast-confirm').click();
+                cy.location('pathname').should('equal', '/training/trad/');
+                cy.get('body').should('have.attr', 'data-state', 'saving');
+                saved('tradLog', (log) => expect(log[0].climbs).to.deep.equal(['HS']));
+            });
+
+            it('takes back the send picked on the clicker, not just the last', () => {
+                connected('boulder', { t: 'nothing' });
+                cy.get('#trackFalls').check({ force: true });
+                cy.get('#primaryButton').click();
+                connectClicker();
+                cy.window().then((win) => [{ t: 'add', g: 'V3', s: 'flash' }, { t: 'add', g: 'V3' }, { t: 'undo', g: 'V3', s: 'flash' }]
+                    .forEach((message, q) => win.clickerSays({ ...message, q })));
+                saved('boulderCurrent', (current) => {
+                    expect(current.climbs).to.deep.equal(['V3']);
+                    expect(current.ascents).to.deep.equal({ V3: ['tick'] });
                 });
             });
         });

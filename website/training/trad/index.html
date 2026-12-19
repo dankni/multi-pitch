@@ -72,6 +72,16 @@
 			</label>
 		</div>
 
+		<!-- which ladder the tiles below are: a session can have any of them -->
+		<div class="picker" id="ladderPicker" role="radiogroup" aria-label="Climbing">
+			<input type="radio" name="ladder" class="nice-radios" id="tab-trad" value="trad" data-change="setLadder" checked />
+			<label for="tab-trad">Trad</label>
+			<input type="radio" name="ladder" class="nice-radios" id="tab-sport" value="sport" data-change="setLadder" />
+			<label for="tab-sport">Sport</label>
+			<input type="radio" name="ladder" class="nice-radios" id="tab-boulder" value="boulder" data-change="setLadder" />
+			<label for="tab-boulder">Bouldering</label>
+		</div>
+
 		<div id="grades">
 			<!-- JavaScript will populate this -->
 		</div>

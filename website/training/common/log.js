@@ -175,6 +175,7 @@ var ascentStyles = [
 var sendStyles = ["dog", "tick", "flash"];
 var fanRadius = 130;   // px from the waffle's centre to each button's, on a quarter circle centred to its left
 var ascentStyle = null;   // the style a climb sent from the waffle goes in with
+var unsendStyle = null;   // and the one the clicker is taking back
 
 function trackingFalls(){
     return Boolean(app.fallsKey) && localStorage.getItem(app.fallsKey) === "true";
@@ -282,7 +283,8 @@ function noteSend(climb){
 function noteUnsend(climb){
     if(session === null){ return; }
     let marks = ascentsOf(climb).slice();
-    let at = lastSend(marks);
+    let at = unsendStyle === null ? -1 : marks.lastIndexOf(unsendStyle);
+    if(at === -1){ at = lastSend(marks); }
     if(at === -1){ return; }
     marks.splice(at, 1);
     setAscents(climb, marks);
@@ -414,6 +416,13 @@ function sendInStyle(climb, style){
     ascentStyle = style;
     try { app.sendClimb ? app.sendClimb(climb, style) : addGrade(climb); }
     finally { ascentStyle = null; }
+}
+
+// The last send of a climb in a style, or its last if there is none
+function unsendInStyle(climb, style){
+    unsendStyle = style;
+    try { app.unsendClimb ? app.unsendClimb(climb) : removeGrade(climb); }
+    finally { unsendStyle = null; }
 }
 
 // The last fall, send or change of style, whichever climb it was on
