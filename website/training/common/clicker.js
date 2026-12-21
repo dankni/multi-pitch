@@ -10,10 +10,11 @@
    The state's `a` is the app's page, for the clicker to keep its ladders or routes
    by, and hi's `now` sets its clock. A session it logs with no phone comes back as
    a link off its NFC tag, or as a `session` message as it connects, to whichever
-   of these apps is open - see sessionFromClicker().
+   of these apps is open - see sessionFromClicker(). One still under way comes
+   with live:1 as it changes, and is kept in the log as it stands (live: true)
+   till its finish opens it - see clickerLive().
 
-   The app gives `app.clickerKey`, for the setting under the cog, and optionally
-   `app.clickerName(key, shown)`, the text for a tile the watch shows in colour.
+   The app gives `app.clickerKey`, for the setting under the cog. Gym and Outside only.
    The page gives an empty #clickerBar and #clickerSetting, filled here.
    Chrome and Edge, not iOS. */
 
@@ -167,9 +168,8 @@ function disconnectClicker(){
 }
 
 // the OLED's font is ASCII
-function clickerText(key, shown){
-    let text = app.clickerName ? app.clickerName(key, shown) : shown;
-    return String(text).replace(/[^\x20-\x7e]/g, "");
+function clickerText(shown){
+    return String(shown).replace(/[^\x20-\x7e]/g, "");
 }
 
 // The watch's state, each tile as [key, text, count or ticked] in place of its colours
@@ -179,11 +179,8 @@ function clickerState(){
     if(trackingFalls()){ state.f = 1; }
     state.a = location.pathname.split("/")[2];
     if(state.L){
-        state.L = state.L.map(ladder => ({ "k" : ladder.k, "n" : clickerText(null, ladder.n),
-            "r" : ladder.r.map(row => [row[0], clickerText(row[0], row[1]), row[2]]) }));
-    }
-    if(state.P){
-        state.P = state.P.map(panel => panel.map(route => [route[0], clickerText(route[0], route[1]), route[2]]));
+        state.L = state.L.map(ladder => ({ "k" : ladder.k, "n" : clickerText(ladder.n),
+            "r" : ladder.r.map(row => [row[0], clickerText(row[1]), row[2]]) }));
     }
     return state;
 }
@@ -331,20 +328,14 @@ function readClickerSession(code){
     let styled = trackingFalls();
     let marks = match[5].split("-").map(mark => ({ "style" : clickerMarks[mark[0]], "climb" : mark.slice(1) }));
     // a session's boulders are all V or all Font, so a mix of them is V
-    let boulders = app.ladders ? marks.filter(mark => boulderV(mark.climb) !== "") : [];
+    let boulders = marks.filter(mark => boulderV(mark.climb) !== "");
     if(boulders.some(mark => fontBoulderOrder.includes(mark.climb)) && boulders.some(mark => vBoulderOrder.includes(mark.climb))){
         boulders.forEach(mark => { mark.climb = boulderV(mark.climb); });
     }
     marks.forEach(({ style, climb }) => {
-        let list = "climbs";
-        if(app.ladders){
-            let ladder = ladderOf(climb);
-            if(ladder === undefined){ return; }
-            list = app.ladders[ladder].list;
-        } else {
-            climb = Number(climb);
-            if(!app.clickerRoutes().includes(climb)){ return; }
-        }
+        let ladder = ladderOf(climb);
+        if(ladder === undefined){ return; }
+        let list = app.ladders[ladder].list;
         if(style === undefined){ return; }
         (ascents[climb] = ascents[climb] || []).push(style);
         if(style === "fall"){ falls[climb] = (falls[climb] || 0) + 1; }
@@ -370,11 +361,15 @@ function sessionInTheWay(){
 function takeClickerSession(code, answer, already){
     let found = readClickerSession(code);
     if(found === null){ return answer(false); }
+    let kept = getLog(app.logKey).find(entry => entry.clicker === found.clicker);
+    let live = kept !== undefined && kept.live === true;
+    let openHere = session !== null && session.clicker === found.clicker;
     // the clicker keeps it till the next, so it can come again
-    if(getLog(app.logKey).some(entry => entry.clicker === found.clicker) || (session !== null && session.clicker === found.clicker)){
+    if(!live && (kept || openHere)){
         already();
         return answer(true);
     }
+    if(live){ Object.assign(found, { "id" : kept.id, "rating" : kept.rating || 0, "comment" : kept.comment || "", "title" : kept.title || "" }); }
     let open = () => {
         session = found;
         openSession();
@@ -383,16 +378,37 @@ function takeClickerSession(code, answer, already){
     };
     let asked = sessionStorage.getItem(clickerReplaceKey) === found.clicker;
     sessionStorage.removeItem(clickerReplaceKey);
-    if(!sessionInTheWay() || asked){ return open(); }
+    if(!sessionInTheWay() || asked || (live && openHere)){ return open(); }
     answer(false);
     confirmToast(clickerReplaceText, "REPLACE", open);
 }
 
+// A session under way on the clicker, into the log as it stands, or out of it once it has nothing left
+function clickerLive(code){
+    let found = readClickerSession(code);
+    let id = code.split(".")[0];
+    let kept = getLog(app.logKey).find(entry => entry.clicker === id);
+    if(kept !== undefined && kept.live !== true){ return true; }   // finished already
+    if(found === null){
+        if(kept !== undefined){
+            setLog(app.logKey, getLog(app.logKey).filter(entry => entry.id !== kept.id));
+            noteDeleted(app.logKey, kept.id);
+        }
+    } else {
+        saveToLog(app.logKey, Object.assign({ "id" : kept ? kept.id : found.id, "date" : found.date }, timing(found), app.toEntry(found),
+            { "falls" : fallsToSave(found), "ascents" : ascentsToSave(found), "rating" : kept ? kept.rating : 0,
+              "comment" : kept ? kept.comment : "", "title" : kept ? kept.title : "", "clicker" : id, "live" : true }));
+    }
+    drawSessionLog();
+    return true;
+}
+
 function sessionFromClicker(){
-    let match = /^#clicker=(.+)$/.exec(location.hash.replace(/%2B/gi, "+"));
+    let match = /^#clicker(live)?=(.+)$/.exec(location.hash.replace(/%2B/gi, "+"));
     if(match === null){ return; }
     history.replaceState(history.state, "", location.pathname + location.search);
-    takeClickerSession(match[1], () => {}, () => toast("Already in your log"));
+    if(match[1]){ return clickerLive(match[2]); }
+    takeClickerSession(match[2], () => {}, () => toast("Already in your log"));
 }
 
 // The apps the clicker has sessions for, and where each keeps its own
@@ -414,12 +430,16 @@ function leftRunning(key){
 function sessionOverBluetooth(message){
     let code = String(message.c);
     let id = code.split(".")[0];
-    let answer = ok => clickerLink.send({ "t" : "got", "id" : id, "ok" : ok ? 1 : 0 });
-    if(message.a === location.pathname.split("/")[2]){ return takeClickerSession(code, answer, () => {}); }
+    let live = message.live === 1;
+    let answer = ok => clickerLink.send(Object.assign({ "t" : "got", "id" : id, "ok" : ok ? 1 : 0 }, live ? { "v" : message.v } : {}));
+    if(message.a === location.pathname.split("/")[2]){ return live ? answer(clickerLive(code)) : takeClickerSession(code, answer, () => {}); }
     let there = clickerApps[message.a];
     if(there === undefined){ return answer(false); }
-    if(getLog(there.log).some(entry => entry.clicker === id)){ return answer(true); }
-    let go = () => answer(true).then(() => trainingGo("/training/" + message.a + "/#clicker=" + code));
+    let kept = getLog(there.log).find(entry => entry.clicker === id);
+    if(kept !== undefined && kept.live !== true){ return answer(true); }   // finished already
+    let go = () => answer(true).then(() => trainingGo("/training/" + message.a + "/#clicker" + (live ? "live" : "") + "=" + code));
+    // one under way is never worth a question
+    if(live){ return !there.current || !leftRunning(there.current) ? go() : answer(false); }
     if(!there.current || !leftRunning(there.current)){ return go(); }
     answer(false);
     confirmToast(clickerReplaceText, "REPLACE", () => {

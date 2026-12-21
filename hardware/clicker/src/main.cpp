@@ -19,11 +19,12 @@
     The start is 0 until a phone has given it the time ("now" in hi); till then the minutes since
     are kept up to date on the tag, asleep too.
     Over Bluetooth it goes to whichever app connects, as {"t":"session"}, until that says it has it.
+    One under way goes too, as it stands, each time it changes: {"t":"session","live":1,"v":<n>,...},
+    answered {"t":"got","id":..,"v":<n>,"ok":1}; with no marks left it takes the phone's copy away.
 
-  Switched on under the cog in Gym Session, Outside, Tick List (Gilford) or Dans Loft as
-  "Bluetooth clicker" (website/training/common/clicker.js), a session on the phone shows here too:
-    ladder mode (gym, outside, Dans Loft): as above, past the top asking the phone for a harder grade
-    panel mode  (Gilford): turn = move through the routes, press = tick it, or take the tick back
+  Switched on under the cog in Gym Session or Outside as "Bluetooth clicker"
+  (website/training/common/clicker.js), a session on the phone shows here too, as above,
+  past the top asking the phone for a harder grade.
 
   Wiring (clicker; compact's is in its build sheet, pins below):
     OLED   GND->G   VDD->3.3   SCK->GPIO6   SDA->GPIO5
@@ -35,17 +36,14 @@
       {"t":"state","m":"ladder","s":"running","id":..,"ev":..,"l":"boulder",
          "a":"boulder",      the app's page
          "L":[{"k":"boulder","n":"Bouldering","r":[["V3","V3",2],...]}]}
-      {"t":"state","m":"panel","s":"running","id":..,"ev":..,"n":5,"of":24,
-         "P":[[[1,"4 Yellow",0],[2,"5+ Orange",1],...],...]}
       {"t":"got","id":<the clicker's session>,"ok":1}               0 if it didn't take it
     Clicker -> phone (each numbered q from 0 per session, kept till the phone's ev passes it):
       {"t":"add","g":KEY,"q":0}  {"t":"undo","g":KEY,"q":1}  {"t":"tab","l":"sport","q":2}
-      {"t":"harder","l":"boulder","q":3}  {"t":"tick","r":7,"on":1,"q":4}  {"t":"finish","q":5}
+      {"t":"harder","l":"boulder","q":3}  {"t":"finish","q":4}
       {"t":"hello"}  {"t":"session","a":"boulder","c":"<id>.<start>...<marks>"}        not numbered
     Flash and Fall, only once a state has "f":1 (Track Falls or Ascent Style is on).
     Without it Flash goes as a plain add or tick, and Fall sends nothing:
-      {"t":"add","g":KEY,"s":"flash"}  {"t":"tick","r":7,"on":1,"s":"flash"}
-      {"t":"fall","g":KEY}  {"t":"fall","r":7}  {"t":"undo","g":KEY,"s":"fall"}
+      {"t":"add","g":KEY,"s":"flash"}  {"t":"fall","g":KEY}  {"t":"undo","g":KEY,"s":"fall"}
 */
 
 #include <NimBLEDevice.h>
@@ -154,7 +152,6 @@ RTC_DATA_ATTR char     sentLine[SENT_MAX][SENT_LEN];
 RTC_DATA_ATTR uint8_t  liveCount = 0;
 RTC_DATA_ATTR Mark     liveMarks[LIVE_MAX];
 RTC_DATA_ATTR int16_t  pick[LADDER_MAX];           // the row on show, by ladder
-RTC_DATA_ATTR int16_t  pickPanel = 0;              // the route on show, counted across all panels
 RTC_DATA_ATTR uint8_t  dialAsleep = 0;             // how the dial was left
 
 // ---------- The phone's state ----------
@@ -189,7 +186,7 @@ bool tagOk = false;
 uint32_t tagTriedAt = 0;
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME };
+enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS };
 Screen screen = MAIN;
 
 enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_POWER, I_CLOSE };
@@ -199,7 +196,7 @@ bool changing = false;       // the dial is on the menu item's value
 int  homePos  = 0;
 bool homeOpen = false;       // over the last session's screen
 
-enum Question { Q_FINISH, Q_DISCARD, Q_REPLACE };
+enum Question { Q_FINISH, Q_DISCARD, Q_REPLACE, Q_CLEAR };
 Question question = Q_FINISH;
 int  confirmPos = 0;         // 0 = No, 1 = Yes
 int  pendingApp = GYM;
@@ -210,6 +207,9 @@ uint32_t lastInput  = 0;
 std::string lastDone;        // "V2 Flash", across the foot of the grades
 int32_t  lastDoneAt = 0;
 uint32_t lastDoneLit = 0;
+#define MARK_ANIM_MS 500
+int markAnim = 0;            // the Style marked
+uint32_t markAnimAt = 0;     // 0 for none
 
 // =====================================================================
 //  Dial (rotary encoder) - read with interrupts so no clicks are missed
@@ -587,6 +587,7 @@ bool had(JsonDocument& ask) {
 
 void setClock(uint32_t now);
 std::string shareCode();
+std::string codeOf(int64_t finish, uint32_t since, const std::string& text);
 void saveLocal();
 
 // The finished session to the phone, and again till it says it has it
@@ -600,8 +601,42 @@ void pollShare() {
   tell(("{\"t\":\"session\",\"a\":\"" + sharePage + "\",\"c\":\"" + shareCode() + "\"}").c_str());
 }
 
+// The session under way here, to the phone as it changes
+std::string liveText;        // its marks as last sent
+uint32_t liveV = 0, liveHadV = 0;
+int liveTries = 0;
+uint32_t liveTriedAt = 0;
+uint32_t localSaves = 0;     // counted by saveLocal(), so the marks are only read again after a change
+std::string marksText();
+
+void tellLive(const std::string& text) {
+  tell(("{\"t\":\"session\",\"live\":1,\"v\":" + std::to_string(liveV) + ",\"a\":\"" + APPS[localApp].page
+    + "\",\"c\":\"" + codeOf(time(nullptr), 0, text) + "\"}").c_str());
+}
+
+void pollLive() {
+  static uint32_t seen = UINT32_MAX;
+  if (!linked || !local) return;
+  if (seen != localSaves) {
+    seen = localSaves;
+    std::string text = marksText();
+    if (text != liveText) { liveText = text; liveV++; liveTries = 0; }
+  }
+  if (liveV == liveHadV || liveTries >= 5 || (liveTries > 0 && millis() - liveTriedAt < 4000)) return;
+  liveTries++;
+  liveTriedAt = millis();
+  tellLive(liveText);
+}
+
 void onGot(JsonDocument& msg) {
-  if (strcmp(msg["id"] | "", localId) != 0 || !toShare) return;
+  if (strcmp(msg["id"] | "", localId) != 0) return;
+  if (msg["v"].is<uint32_t>()) {
+    if (!local || msg["v"].as<uint32_t>() != liveV) return;
+    if (msg["ok"].as<int>()) liveHadV = liveV;
+    else liveTries = 5;                                  // not taken: again once it changes
+    return;
+  }
+  if (!toShare) return;
   shareTries = 99;
   if (msg["ok"].as<int>()) { shared = true; saveLocal(); }
 }
@@ -609,6 +644,8 @@ void onGot(JsonDocument& msg) {
 void onHi(JsonDocument& msg) {
   linked = true;
   shareTries = 0;
+  liveHadV = 0;
+  liveTries = 0;
   if (msg["now"].is<uint32_t>()) setClock(msg["now"]);
   if (had(msg)) {
     for (uint8_t i = 0; i < sentCount; i++) tell(sentLine[i]);
@@ -620,7 +657,6 @@ void cleanSlate() {
   marks.clear();
   lastDone.clear();
   for (int i = 0; i < LADDER_MAX; i++) pick[i] = 0;
-  pickPanel = 0;
 }
 
 void onState(JsonDocument& msg) {
@@ -695,7 +731,7 @@ class RxCB : public NimBLECharacteristicCallbacks {
 };
 
 // =====================================================================
-//  The session on show: its ladder, or the phone's panels
+//  The session on show: its ladder
 // =====================================================================
 
 const char* mode()  { return doc["m"] | "ladder"; }
@@ -705,11 +741,10 @@ const char* stage() { return doc["s"] | "idle"; }
 bool isLive() {
   if (local || timerApp != NO_APP || !haveState) return false;
   const char* s = stage();
-  return strcmp(s, "running") == 0 || (strcmp(s, "paused") == 0 && strcmp(mode(), "ladder") != 0);
+  return strcmp(s, "running") == 0;
 }
 
 bool isLadder() { return local || (isLive() && strcmp(mode(), "ladder") == 0 && doc["L"].size() > 0); }
-bool isPanel()  { return isLive() && strcmp(mode(), "panel") == 0 && doc["P"].size() > 0; }
 
 int liveLadder() {
   JsonArray L = doc["L"];
@@ -753,36 +788,10 @@ void countUp() {
 
 int sendsOn(int i) { return local ? tally[i] : liveRow(i)[2].as<int>(); }
 
-int routeCount() {
-  int n = 0;
-  for (JsonArray panel : doc["P"].as<JsonArray>()) n += panel.size();
-  return n;
-}
-
-// the route at a place counted across all the panels
-JsonArray routeAt(int at, int* panelOut = nullptr, int* indexOut = nullptr) {
-  int p = 0;
-  for (JsonArray panel : doc["P"].as<JsonArray>()) {
-    if (at < (int)panel.size()) {
-      if (panelOut) *panelOut = p;
-      if (indexOut) *indexOut = at;
-      return panel[at];
-    }
-    at -= panel.size();
-    p++;
-  }
-  return JsonArray();
-}
-
 // a mark's row on the phone, wherever it is
 JsonArray liveClimb(const Mark& m) {
-  if (strcmp(mode(), "panel") == 0) {
-    for (JsonArray panel : doc["P"].as<JsonArray>()) for (JsonArray route : panel)
-      if (route[0].as<std::string>() == m.key) return route;
-  } else {
-    for (JsonArray row : doc["L"][m.ladder]["r"].as<JsonArray>())
-      if (row[0].as<std::string>() == m.key) return row;
-  }
+  for (JsonArray row : doc["L"][m.ladder]["r"].as<JsonArray>())
+    if (row[0].as<std::string>() == m.key) return row;
   return JsonArray();
 }
 
@@ -841,6 +850,7 @@ void newId() { snprintf(localId, sizeof(localId), "%06x", (unsigned)(esp_random(
 
 // The session, its times as lengths in case the clock goes with the power
 void saveLocal() {
+  localSaves++;
   Preferences prefs;
   prefs.begin("clicker");
   prefs.putUChar("lRun", local ? 1 : toShare ? 2 : 0);
@@ -947,6 +957,8 @@ void startLocal(int app) {
   newId();
   startAt = time(nullptr);
   finishAt = 0;
+  liveText.clear();
+  liveV = liveHadV = 0;
   local = true;
   toShare = false;
   tagOk = false;
@@ -970,14 +982,16 @@ void endLocal(bool keep, int64_t at = time(nullptr)) {
 
 uint32_t minutesSince() { return std::max<int64_t>(0, (time(nullptr) - finishAt) / 60); }
 
-std::string shareCode() {
+std::string codeOf(int64_t finish, uint32_t since, const std::string& text) {
   char times[48];
   bool known = clockSet(startAt);
   // five figures, so only their own block changes
   snprintf(times, sizeof(times), "%s.%lld.%lld.%05u.", localId, known ? (long long)startAt : 0LL,
-    (long long)std::max<int64_t>(0, (finishAt - startAt + 30) / 60), known ? 0u : (unsigned)std::min<uint32_t>(minutesSince(), 99999));
-  return times + shareMarks;
+    (long long)std::max<int64_t>(0, (finish - startAt + 30) / 60), known ? 0u : (unsigned)std::min<uint32_t>(since, 99999));
+  return times + text;
 }
+
+std::string shareCode() { return codeOf(finishAt, minutesSince(), shareMarks); }
 
 // The tag as it should be: the session to share, or the apps' address, which is written
 // once so that one put there by phone stays
@@ -1145,7 +1159,7 @@ const char* appName() {
   if (local) return APPS[localApp].name;
   const char* page = doc["a"] | "";
   for (const App& app : APPS) if (strcmp(app.page, page) == 0) return app.name;
-  return strcmp(page, "gilford") == 0 ? "Gilford" : strcmp(page, "dansloft") == 0 ? "Dans Loft" : "Clicker";
+  return "Clicker";
 }
 
 // The grade on show large in the middle, those either side of it smaller
@@ -1185,13 +1199,11 @@ void drawLadder() {
     oled.print(beside[i].c_str());
   }
 
-  // under each, how many; or with a name to it - Dans Loft's - that, and only its own
-  size_t space = label.find(' ');
+  // under each, how many
   for (int i = -1; i <= 1; i++) {
-    if (at + i < 0 || at + i >= rows || (i != 0 && space != std::string::npos)) continue;
+    if (at + i < 0 || at + i >= rows) continue;
     int n = sendsOn(at + i);
     std::string under = n > 0 ? "x" + std::to_string(n) : "";
-    if (space != std::string::npos) under = label.substr(space + 1, n > 0 ? 17 : 21) + (n > 0 ? " " + under : "");
     int middle = i == 0 ? 64 : i < 0 ? left / 2 : 128 - left / 2;
     oled.setTextSize(1);
     oled.setCursor(std::max(0, middle - (int)under.size() * 3), 43);
@@ -1200,50 +1212,6 @@ void drawLadder() {
 
   if (millis() < toastUntil) drawFoot(toast, true);
   else if (!lastDone.empty()) drawFoot(lastDone + " " + ago(lastDoneAt), millis() < lastDoneLit);
-}
-
-void drawTick(int x, int y, uint16_t colour) {
-  oled.drawLine(x, y + 4, x + 3, y + 7, colour);
-  oled.drawLine(x + 3, y + 7, x + 9, y + 1, colour);
-  oled.drawLine(x, y + 5, x + 3, y + 8, colour);
-  oled.drawLine(x + 3, y + 8, x + 9, y + 2, colour);
-}
-
-void drawPanel() {
-  int total = routeCount();
-  pickPanel = max(0, min((int)pickPanel, total - 1));
-  int panel = 0, index = 0;
-  routeAt(pickPanel, &panel, &index);
-  char head[22];
-  snprintf(head, sizeof(head), "Panel %d  %d/%d", panel + 1, doc["n"] | 0, doc["of"] | total);
-  drawHeader(head);
-  JsonArray routes = doc["P"][panel];
-  for (size_t n = 0; n < routes.size() && n < 3; n++) {
-    JsonArray route = routes[n];
-    int y = 12 + n * 17;
-    bool sel = (int)n == index;
-    uint16_t fg = sel ? SSD1306_BLACK : SSD1306_WHITE;
-    if (sel) oled.fillRect(0, y, 128, 16, SSD1306_WHITE);
-    if (route[2].as<int>()) drawTick(3, y + 3, fg);
-    const char* label = route[1] | "";
-    const char* space = strchr(label, ' ');
-    char grade[6];
-    size_t glen = space ? min((size_t)(space - label), sizeof(grade) - 1) : min(strlen(label), sizeof(grade) - 1);
-    memcpy(grade, label, glen);
-    grade[glen] = 0;
-    oled.setTextColor(fg);
-    oled.setTextSize(2);
-    oled.setCursor(18, y + 1);
-    oled.print(grade);
-    if (space) {
-      oled.setTextSize(1);
-      oled.setCursor(18 + glen * 12 + 4, y + 5);
-      char rest[14];
-      strncpy(rest, space + 1, sizeof(rest) - 1);
-      rest[sizeof(rest) - 1] = 0;
-      oled.print(rest);
-    }
-  }
 }
 
 // work is white on black's opposite, to be told from rest across a room
@@ -1270,11 +1238,73 @@ void drawTimer() {
   if (tabata && p.kind != 'o') drawFoot("Rep " + std::to_string(std::min(p.rep + (p.kind == 'r' ? 2 : 1), reps)) + " of " + std::to_string(reps) + (grade.empty() ? "" : "  " + grade));
 }
 
+void drawButton(const char* text, int x, int y, bool sel) {
+  if (sel) oled.fillRect(x, y, 42, 18, SSD1306_WHITE);
+  else     oled.drawRect(x, y, 42, 18, SSD1306_WHITE);
+  oled.setTextSize(1);
+  oled.setTextColor(sel ? SSD1306_BLACK : SSD1306_WHITE);
+  oled.setCursor(x + 21 - strlen(text) * 3, y + 5);
+  oled.print(text);
+}
+
 void drawShare() {
   drawHeader(shared ? "On your phone" : !nfcFound || tagOk ? "Saved" : "Saving...");
   const char* help[] = { "Tap your phone to", "connect via NFC or", "use Bluetooth from", "the training app" };
   oled.setTextColor(SSD1306_WHITE);
-  for (int i = 0; i < 4; i++) centred(help[i], 15 + i * 12, 1);
+  for (int i = 0; i < 4; i++) centred(help[i], 11 + i * 9, 1);
+  drawButton("Next", 43, 46, true);
+}
+
+const char* sharedName() {
+  for (const App& app : APPS) if (sharePage == app.page) return app.name;
+  return "Clicker";
+}
+
+// the shared marks, as w60-r60-n5 or tV3-fV3-bV4, a piece at a time
+std::vector<std::string> sharedPieces() {
+  std::vector<std::string> pieces;
+  size_t from = 0, dash;
+  while ((dash = shareMarks.find('-', from)) != std::string::npos) { pieces.push_back(shareMarks.substr(from, dash - from)); from = dash + 1; }
+  if (from < shareMarks.size()) pieces.push_back(shareMarks.substr(from));
+  return pieces;
+}
+
+int sharedCount(char style) {
+  int n = 0;
+  for (const std::string& p : sharedPieces()) if (p[0] == style) n++;
+  return n;
+}
+
+int sharedValue(char key) {
+  for (const std::string& p : sharedPieces()) if (p[0] == key) return atoi(p.c_str() + 1);
+  return 0;
+}
+
+std::string minutesText(int m) { return m < 60 ? std::to_string(m) + "m" : std::to_string(m / 60) + "h " + std::to_string(m % 60) + "m"; }
+
+void drawStats() {
+  drawHeader(sharedName());
+  std::string rows[4][2];
+  if (sharePage == "tabata") {
+    rows[0][0] = "Time";  rows[0][1] = clockText(sharedValue('l'));
+    rows[1][0] = "Reps";  rows[1][1] = std::to_string(sharedValue('n'));
+    rows[2][0] = "Work";  rows[2][1] = std::to_string(sharedValue('w')) + "s";
+    rows[3][0] = "Rest";  rows[3][1] = std::to_string(sharedValue('r')) + "s";
+  } else {
+    rows[0][0] = "Time";    rows[0][1] = minutesText(std::max<int64_t>(0, (finishAt - startAt + 30) / 60));
+    rows[1][0] = "Climbs";  rows[1][1] = std::to_string(sharedCount('t') + sharedCount('b'));
+    rows[2][0] = "Flashes"; rows[2][1] = std::to_string(sharedCount('b'));
+    rows[3][0] = "Falls";   rows[3][1] = std::to_string(sharedCount('f'));
+  }
+  oled.setTextSize(1);
+  oled.setTextColor(SSD1306_WHITE);
+  for (int i = 0; i < 4; i++) {
+    oled.setCursor(2, 11 + i * 9);
+    oled.print(rows[i][0].c_str());
+    oled.setCursor(126 - rows[i][1].size() * 6, 11 + i * 9);
+    oled.print(rows[i][1].c_str());
+  }
+  drawButton("Next", 43, 46, true);
 }
 
 void drawLocked() {
@@ -1362,29 +1392,29 @@ Line historyLine(int i) {
   return { markName(m), ago(m.at), (m.style & UNDONE) != 0 };
 }
 
-void drawAsk() {
-  drawHeader(question == Q_FINISH ? "Finish" : question == Q_DISCARD ? "Discard" : "Replace last");
-  oled.setTextColor(SSD1306_WHITE);
-  centred("Are you sure?", 17, 1);
-  const char* opts[2] = { "No", "Yes" };
-  for (int i = 0; i < 2; i++) {
-    int x = 14 + i * 58;
-    bool sel = (i == confirmPos);
-    if (sel) oled.fillRect(x, 34, 42, 18, SSD1306_WHITE);
-    else     oled.drawRect(x, 34, 42, 18, SSD1306_WHITE);
-    oled.setTextSize(1);
-    oled.setTextColor(sel ? SSD1306_BLACK : SSD1306_WHITE);
-    oled.setCursor(x + 21 - strlen(opts[i]) * 3, 39);
-    oled.print(opts[i]);
+const char* askText() {
+  switch (question) {
+    case Q_FINISH:  return timerApp == TABATA ? "Finish Tabata?" : timerApp == TIMER ? "Finish timer?" : "Finish session?";
+    case Q_DISCARD: return "Discard session?";
+    case Q_REPLACE: return "Replace last session?";
+    case Q_CLEAR:   return "Clear last session?";
   }
+  return "";
 }
 
-enum View { V_TIMER, V_LADDER, V_PANEL, V_PHONE, V_SHARE, V_HOME };
+void drawAsk() {
+  drawHeader(question == Q_CLEAR || question == Q_REPLACE ? sharedName() : appName());
+  oled.setTextColor(SSD1306_WHITE);
+  centred(askText(), 17, 1);
+  const char* opts[2] = { "No", "Yes" };
+  for (int i = 0; i < 2; i++) drawButton(opts[i], 14 + i * 58, 34, i == confirmPos);
+}
+
+enum View { V_TIMER, V_LADDER, V_PHONE, V_SHARE, V_HOME };
 
 View view() {
   if (timerApp != NO_APP) return V_TIMER;
   if (isLadder()) return V_LADDER;
-  if (isPanel()) return V_PANEL;
   if (homeOpen) return V_HOME;
   if (linked && haveState && strcmp(stage(), "idle") != 0 && !(toShare && !shared)) return V_PHONE;
   return toShare ? V_SHARE : V_HOME;
@@ -1394,7 +1424,6 @@ void drawMain() {
   switch (view()) {
     case V_TIMER:  drawTimer(); break;
     case V_LADDER: drawLadder(); break;
-    case V_PANEL:  drawPanel(); break;
     case V_SHARE:  drawShare(); break;
     case V_HOME:   drawList("Menu", APP_COUNT, homePos, homeLine); drawSince(); break;
     case V_PHONE: {
@@ -1404,6 +1433,39 @@ void drawMain() {
       if (strcmp(s, "saving") == 0 || strcmp(s, "finished") == 0) { centred("Finished.", 18, 1); centred("Save it on", 30, 1); centred("your phone", 42, 1); }
       else centred("On your phone", 28, 1);
     }
+  }
+}
+
+// Over the climb just marked: a tick drawn in, a flash blinking, a fall dropping
+bool markAnimating() { return markAnimAt != 0 && millis() - markAnimAt < MARK_ANIM_MS; }
+
+void thickLine(int x0, int y0, int x1, int y1, uint16_t c) {
+  for (int d = 0; d < 3; d++) oled.drawLine(x0, y0 + d, x1, y1 + d, c);
+}
+
+void drawMarkAnim() {
+  uint32_t ms = millis() - markAnimAt;
+  float t = std::min(1.0f, ms / (MARK_ANIM_MS * 0.6f));
+  oled.fillRoundRect(45, 13, 38, 36, 4, SSD1306_BLACK);
+  oled.drawRoundRect(45, 13, 38, 36, 4, SSD1306_WHITE);
+  uint16_t w = SSD1306_WHITE;
+  if (markAnim == TICK) {
+    // 10 then 20 long, so a third of the way on is the corner
+    float first = std::min(1.0f, t * 3);
+    thickLine(54, 29, 54 + 7 * first, 29 + 7 * first, w);
+    if (t > 1.0f / 3) {
+      float second = (t - 1.0f / 3) * 1.5f;
+      thickLine(61, 36, 61 + 14 * second, 36 - 15 * second, w);
+    }
+  } else if (markAnim == FLASH) {
+    if (ms / 100 % 2 == 0) {
+      oled.fillTriangle(69, 17, 56, 33, 66, 31, w);
+      oled.fillTriangle(62, 30, 72, 28, 59, 45, w);
+    }
+  } else {
+    int y = 16 + (int)(15 * t);
+    oled.fillRect(62, y, 5, 10, w);
+    oled.fillTriangle(57, y + 10, 71, y + 10, 64, y + 17, w);
   }
 }
 
@@ -1430,12 +1492,13 @@ void draw() {
 #endif
   }
   else if (locked)            drawLocked();
-  else if (screen == MAIN)    drawMain();
+  else if (screen == MAIN)    { drawMain(); if (markAnimating()) drawMarkAnim(); }
   else if (screen == RESUME)  { drawList("Last session", 2, menuPos, resumeLine); drawSince(); }
   else if (screen == MENU)    drawList("Menu", menuItems.size(), menuPos, menuLine, changing);
   else if (screen == KINDS)   drawList("Climbing type", kindCount(), menuPos, kindLine);
   else if (screen == SYSTEMS) drawList("Grade type", KINDS_OF[kind].count, menuPos, systemLine);
   else if (screen == HISTORY) drawList("Undo", marks.size() + 1, menuPos, historyLine);
+  else if (screen == STATS)   drawStats();
   else                        drawAsk();
   oled.display();
 }
@@ -1506,6 +1569,8 @@ void sleepNow() {
 bool tracking() { return (doc["f"] | 0) == 1; }
 
 void markBeep(int style) {
+  markAnim = style;
+  markAnimAt = millis() | 1;
   if (style == FALL) beep(2000, 80);
   else beep(4000, style == FLASH ? 120 : 40);
 }
@@ -1556,45 +1621,9 @@ void markLadder(int style) {
   markBeep(style);
 }
 
-void routeTicked(JsonArray route, bool on) {
-  bool was = route[2].as<int>();
-  route[2] = on ? 1 : 0;
-  if (was != on) doc["n"] = (doc["n"] | 0) + (on ? 1 : -1);
-}
-
-void markRoute(int style) {
-  JsonArray route = routeAt(pickPanel);
-  if (route.isNull()) return;
-  bool was = route[2].as<int>();
-  if (style == FLASH && !tracking()) {
-    if (was) { showToast("Already ticked"); return; }
-    style = TICK;
-  }
-  bool off = style == TICK && was;                       // a press on a ticked route takes it back
-  JsonDocument msg;
-  msg["t"] = style == FALL ? "fall" : "tick";
-  msg["r"] = route[0];
-  if (style != FALL) msg["on"] = off ? 0 : 1;
-  if (style == FLASH) msg["s"] = "flash";
-  if (!send(msg)) return;
-  std::string key = route[0].as<std::string>();
-  if (style != FALL) {
-    routeTicked(route, !off);
-    for (Mark& m : marks) if (m.style < FALL && key == m.key) m.style |= UNDONE;   // sent once, so this replaces it
-  }
-  if (off) keepState();
-  else remember(0, 0, key, style);
-  char t[22];
-  snprintf(t, sizeof(t), "%s %.14s", off ? "Untick" : STYLE_NAMES[style], route[1] | "");
-  showToast(t);
-  if (off) beep(2000, 40);
-  else markBeep(style);
-}
-
 void mark(int style) {
   if (style == FALL && isLive() && !tracking()) { showToast("Falls not tracked"); beep(1000, 150); return; }
   if (isLadder()) markLadder(style);
-  else if (isPanel()) markRoute(style);
 }
 
 // From the undo list: takes one back, or puts it back
@@ -1607,17 +1636,13 @@ void toggleMark(Mark& m) {
   } else {
     JsonArray row = liveClimb(m);
     if (row.isNull()) return;
-    bool panel = strcmp(mode(), "panel") == 0;
     JsonDocument msg;
-    if (panel && style != FALL) { msg["t"] = "tick"; msg["r"] = row[0]; msg["on"] = undo ? 0 : 1; }
-    else { msg["t"] = undo ? "undo" : style == FALL ? "fall" : "add"; msg[panel ? "r" : "g"] = row[0]; }
+    msg["t"] = undo ? "undo" : style == FALL ? "fall" : "add";
+    msg["g"] = row[0];
     if (style == FLASH) msg["s"] = "flash";
-    else if (undo && (style == FALL || (tracking() && !panel))) msg["s"] = style == FALL ? "fall" : "tick";
+    else if (undo && (style == FALL || tracking())) msg["s"] = style == FALL ? "fall" : "tick";
     if (!send(msg)) return;
-    if (style != FALL) {
-      if (panel) routeTicked(row, !undo);
-      else row[2] = std::max(0, row[2].as<int>() + (undo ? -1 : 1));
-    }
+    if (style != FALL) row[2] = std::max(0, row[2].as<int>() + (undo ? -1 : 1));
   }
   m.style ^= UNDONE;
   didLast(climb + (undo ? " Undo" : " Redo"));
@@ -1808,8 +1833,22 @@ void openApp(int app) {
   else startLocal(app);
 }
 
+// the finished one off the tag, kept or not by a phone
+void clearShared() {
+  toShare = shared = false;
+  shareMarks.clear();
+  tagOk = false;
+  tagTriedAt = 0;
+  saveLocal();
+}
+
 void answered(bool yes) {
   screen = MAIN;
+  if (question == Q_CLEAR) {
+    if (yes) clearShared();
+    homeOpen = true;
+    return;
+  }
   if (!yes) return;
   if (question == Q_REPLACE) openApp(pendingApp);
   else if (question == Q_DISCARD) { endLocal(false); homeOpen = true; }
@@ -1864,11 +1903,11 @@ void onStep(int dir) {
   if (screen == MAIN) {
     switch (view()) {
       case V_LADDER: moveLadder(dir); break;
-      case V_PANEL:  pickPanel = std::max(0, std::min((int)pickPanel + dir, routeCount() - 1)); break;
       case V_HOME:   homePos = (homePos + dir + APP_COUNT) % APP_COUNT; break;
       default: break;
     }
-  } else if (screen == MENU && changing) changeValue(dir);
+  } else if (screen == STATS) {}
+  else if (screen == MENU && changing) changeValue(dir);
   else if (listCount() > 0) menuPos = (menuPos + dir + listCount()) % listCount();
 #ifdef COMPACT
   else if (screen == TEST) {
@@ -1883,7 +1922,7 @@ void onShortPress() {
   switch (screen) {
     case MAIN:
       switch (view()) {
-        case V_LADDER: case V_PANEL: mark(TICK); break;
+        case V_LADDER: mark(TICK); break;
         case V_TIMER: pressTimer(); break;
         case V_HOME:
           pendingApp = homePos;
@@ -1891,9 +1930,11 @@ void onShortPress() {
           if (toShare && !shared && homePos != TIMER) ask(Q_REPLACE);
           else openApp(homePos);
           break;
+        case V_SHARE: screen = STATS; break;
         default: homeOpen = true;
       }
       break;
+    case STATS:   ask(Q_CLEAR); break;
     case MENU:    pickItem(); break;
     case KINDS:   pickKind(menuPos); screen = MAIN; break;
     case SYSTEMS: pickSystem(menuPos); screen = MAIN; break;
@@ -2151,6 +2192,7 @@ void loop() {
   pollTimer();
   pollTag();
   pollShare();
+  pollLive();
 
 #ifdef COMPACT
   pollLock();
@@ -2201,6 +2243,7 @@ void loop() {
   static uint32_t lastTick = 0;
   if (millis() - lastTick >= 500) { lastTick = millis(); dirty = true; }
 
+  if (markAnimating()) dirty = true;
   if (dirty) { dirty = false; draw(); }
   delay(2);
 }
