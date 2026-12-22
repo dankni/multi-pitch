@@ -55,6 +55,7 @@
 #include <sys/time.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include "esp_sleep.h"
 #include "driver/gpio.h"
 // ---------- Pins ----------
@@ -107,6 +108,7 @@
 #define LOCKED_LEVEL     LOW          // HIGH if it locks at the wrong end of the switch
 #define BATT_EMPTY_MV    3300         // sleeps below this
 #define CHARGE_STEP_MV   20           // a rise this big is a charger, a fall its going
+#define BATT_CAL         1.000        // set once: a meter's volts / the Test screen's
 #define NFC_PREFIX       0x02         // NDEF's code for "https://www."
 #define NFC_URL          "multi-pitch.com/training/"
 
@@ -252,7 +254,8 @@ void showToast(const char* msg) {
 bool lockWired = false;
 bool locked    = false;
 bool nfcFound  = false;
-int  battMv    = 0;
+RTC_DATA_ATTR int battMv    = 0;   // smoothed, kept through sleep
+RTC_DATA_ATTR int battShown = -1;  // the percent on show, which only falls on battery
 bool charging  = false;
 int  testDial  = 0;
 const char* testLast = "-";
@@ -275,9 +278,10 @@ void findLock() {
 bool readLock() { return lockWired && digitalRead(PIN_LOCK) == LOCKED_LEVEL; }
 
 int readBattery() {
+  analogReadMilliVolts(PIN_BATT);                    // the first after idle reads wrong
   uint32_t sum = 0;
   for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BATT);
-  return sum / 16 * 2;
+  return sum / 16.0f * 2 * BATT_CAL;                 // x2 for the divider
 }
 
 bool i2cThere(uint8_t address) {
@@ -369,13 +373,29 @@ bool putLink(const std::string& url) {
   return false;
 }
 
-int battPercent() {
-  static const int curve[][2] = { { 3300, 0 }, { 3600, 10 }, { 3700, 25 }, { 3800, 50 }, { 3900, 67 }, { 4000, 81 }, { 4100, 93 }, { 4180, 100 } };
-  if (battMv <= curve[0][0]) return 0;
-  for (int i = 1; i < 8; i++) {
-    if (battMv < curve[i][0]) return map(battMv, curve[i - 1][0], curve[i][0], curve[i - 1][1], curve[i][1]);
+// a LiPo at rest
+int percentAt(int mv) {
+  static const int curve[][2] = { { 3500, 0 }, { 3600, 5 }, { 3700, 15 }, { 3750, 25 }, { 3800, 45 }, { 3870, 60 }, { 3950, 80 }, { 4050, 92 }, { 4200, 100 } };
+  if (mv <= curve[0][0]) return 0;
+  for (int i = 1; i < 9; i++) {
+    if (mv < curve[i][0]) return map(mv, curve[i - 1][0], curve[i][0], curve[i - 1][1], curve[i][1]);
   }
   return 100;
+}
+
+int battPercent() { return battShown < 0 ? percentAt(battMv) : battShown; }
+
+void showBattery() {
+  int p = percentAt(battMv);
+  if (battShown < 0 || charging || p < battShown) battShown = p;
+}
+
+// At rest, before the radio and screen draw on it. A rise while asleep was a charger.
+void wakeBattery() {
+  int read = readBattery();
+  if (battMv == 0 || read > battMv + CHARGE_STEP_MV) { battMv = read; battShown = -1; }
+  else battMv = (battMv * 7 + read * 3) / 10;
+  showBattery();
 }
 
 void report() {
@@ -1249,9 +1269,9 @@ void drawButton(const char* text, int x, int y, bool sel) {
 
 void drawShare() {
   drawHeader(shared ? "On your phone" : !nfcFound || tagOk ? "Saved" : "Saving...");
-  const char* help[] = { "Tap your phone to", "connect via NFC or", "use Bluetooth from", "the training app" };
+  const char* help[] = { "Tap phone to back", "for NFC upload, or", "use Bluetooth" };
   oled.setTextColor(SSD1306_WHITE);
-  for (int i = 0; i < 4; i++) centred(help[i], 11 + i * 9, 1);
+  for (int i = 0; i < 3; i++) centred(help[i], 13 + i * 9, 1);
   drawButton("Next", 43, 46, true);
 }
 
@@ -1282,29 +1302,97 @@ int sharedValue(char key) {
 
 std::string minutesText(int m) { return m < 60 ? std::to_string(m) + "m" : std::to_string(m / 60) + "h " + std::to_string(m % 60) + "m"; }
 
+// Where a grade's key comes on the ladders the keys are from, -1 for none
+int keyRank(const std::string& key) {
+  static const std::pair<int, int> keyed[] = { { BOULDER, 0 }, { BOULDER, 2 }, { SPORT, 0 }, { TRAD, 0 } };
+  int base = 0;
+  for (const auto& ks : keyed) {
+    std::vector<Grade> all = gradesOf(ks.first, ks.second);
+    for (size_t i = 0; i < all.size(); i++) if (all[i].key == key) return base + i;
+    base += 100;
+  }
+  return -1;
+}
+
+struct Column { int rank; std::string key; int sends, flashes; };
+int statsFrom = 0;           // the first column on show, moved by the dial
+
+// Sends by grade, every grade from the easiest to the hardest climbed
+std::vector<Column> gradeColumns() {
+  std::vector<Column> cols;
+  for (const std::string& p : sharedPieces()) {
+    std::string key = p.substr(1);
+    int rank = keyRank(key);
+    if (rank < 0) continue;
+    auto at = std::find_if(cols.begin(), cols.end(), [&](const Column& c) { return c.rank == rank; });
+    if (at == cols.end()) { cols.push_back({ rank, key, 0, 0 }); at = cols.end() - 1; }
+    if (p[0] != 'f') at->sends++;
+    if (p[0] == 'b') at->flashes++;
+  }
+  std::sort(cols.begin(), cols.end(), [](const Column& a, const Column& b) { return a.rank < b.rank; });
+  std::vector<Column> out;
+  for (size_t i = 0; i < cols.size(); i++) {
+    if (i > 0 && cols[i].rank / 100 == cols[i - 1].rank / 100) {
+      int k = cols[i].rank / 100;
+      std::vector<Grade> all = gradesOf(k == 3 ? TRAD : k == 2 ? SPORT : BOULDER, k == 1 ? 2 : 0);
+      for (int r = cols[i - 1].rank + 1; r < cols[i].rank; r++) out.push_back({ r, all[r % 100].key, 0, 0 });
+    }
+    out.push_back(cols[i]);
+  }
+  return out;
+}
+
+const int STATS_COL_MIN = 18;   // wide enough for "V10"
+
 void drawStats() {
-  drawHeader(sharedName());
-  std::string rows[4][2];
+  oled.setTextSize(1);
+  oled.setTextColor(SSD1306_WHITE);
   if (sharePage == "tabata") {
+    drawHeader(sharedName());
+    std::string rows[4][2];
     rows[0][0] = "Time";  rows[0][1] = clockText(sharedValue('l'));
     rows[1][0] = "Reps";  rows[1][1] = std::to_string(sharedValue('n'));
     rows[2][0] = "Work";  rows[2][1] = std::to_string(sharedValue('w')) + "s";
     rows[3][0] = "Rest";  rows[3][1] = std::to_string(sharedValue('r')) + "s";
-  } else {
-    rows[0][0] = "Time";    rows[0][1] = minutesText(std::max<int64_t>(0, (finishAt - startAt + 30) / 60));
-    rows[1][0] = "Climbs";  rows[1][1] = std::to_string(sharedCount('t') + sharedCount('b'));
-    rows[2][0] = "Flashes"; rows[2][1] = std::to_string(sharedCount('b'));
-    rows[3][0] = "Falls";   rows[3][1] = std::to_string(sharedCount('f'));
+    for (int i = 0; i < 4; i++) {
+      oled.setCursor(2, 11 + i * 9);
+      oled.print(rows[i][0].c_str());
+      oled.setCursor(126 - rows[i][1].size() * 6, 11 + i * 9);
+      oled.print(rows[i][1].c_str());
+    }
+    drawButton("Next", 43, 46, true);
+    return;
   }
-  oled.setTextSize(1);
-  oled.setTextColor(SSD1306_WHITE);
-  for (int i = 0; i < 4; i++) {
-    oled.setCursor(2, 11 + i * 9);
-    oled.print(rows[i][0].c_str());
-    oled.setCursor(126 - rows[i][1].size() * 6, 11 + i * 9);
-    oled.print(rows[i][1].c_str());
+  std::string head = std::string(sharedName()) + " " + minutesText(std::max<int64_t>(0, (finishAt - startAt + 30) / 60));
+  drawHeader(head.c_str());
+  std::vector<Column> cols = gradeColumns();
+  if (cols.empty()) return;
+  int fit = std::min<int>(cols.size(), 128 / STATS_COL_MIN);
+  statsFrom = std::max(0, std::min<int>(statsFrom, cols.size() - fit));
+  int w = std::min(24, 128 / fit), left = (128 - w * fit) / 2;
+  int most = 1;
+  for (const Column& c : cols) most = std::max(most, c.sends);
+  const int top = 20, base = 54;            // a count above each bar, the grade below
+  oled.drawFastHLine(0, base, 128, SSD1306_WHITE);
+  for (int i = 0; i < fit; i++) {
+    const Column& c = cols[statsFrom + i];
+    int x = left + i * w, bw = w - 4;
+    int h = c.sends * (base - top) / most, fh = c.flashes * (base - top) / most;
+    // flashes hollow at the foot, ticks filled above
+    if (fh > 0) oled.drawRect(x + 2, base - fh, bw, fh, SSD1306_WHITE);
+    if (h > fh) oled.fillRect(x + 2, base - h, bw, h - fh, SSD1306_WHITE);
+    if (c.sends > 0) {
+      std::string n = std::to_string(c.sends);
+      oled.setCursor(x + w / 2 - n.size() * 3, base - h - 9);
+      oled.print(n.c_str());
+    }
+    std::string label = c.key.size() * 6 > (size_t)w && c.key[0] == 'f' ? c.key.substr(1) : c.key;
+    oled.setCursor(x + w / 2 - label.size() * 3, 57);
+    oled.print(label.c_str());
   }
-  drawButton("Next", 43, 46, true);
+  // more off either side
+  if (statsFrom > 0) oled.fillTriangle(0, 36, 3, 33, 3, 39, SSD1306_WHITE);
+  if (statsFrom + fit < (int)cols.size()) oled.fillTriangle(127, 36, 124, 33, 124, 39, SSD1306_WHITE);
 }
 
 void drawLocked() {
@@ -1397,7 +1485,7 @@ const char* askText() {
     case Q_FINISH:  return timerApp == TABATA ? "Finish Tabata?" : timerApp == TIMER ? "Finish timer?" : "Finish session?";
     case Q_DISCARD: return "Discard session?";
     case Q_REPLACE: return "Replace last session?";
-    case Q_CLEAR:   return "Clear last session?";
+    case Q_CLEAR:   return "Finish?";
   }
   return "";
 }
@@ -1406,6 +1494,20 @@ void drawAsk() {
   drawHeader(question == Q_CLEAR || question == Q_REPLACE ? sharedName() : appName());
   oled.setTextColor(SSD1306_WHITE);
   centred(askText(), 17, 1);
+  if (question == Q_CLEAR) {
+    // too long for buttons: one under the other, Clear session first
+    const char* opts[2] = { "Clear session", "Re-open session" };
+    for (int i = 0; i < 2; i++) {
+      bool sel = i == confirmPos;
+      int y = 30 + i * 17;
+      if (sel) oled.fillRect(14, y, 100, 15, SSD1306_WHITE);
+      else     oled.drawRect(14, y, 100, 15, SSD1306_WHITE);
+      oled.setTextColor(sel ? SSD1306_BLACK : SSD1306_WHITE);
+      oled.setCursor(64 - strlen(opts[i]) * 3, y + 4);
+      oled.print(opts[i]);
+    }
+    return;
+  }
   const char* opts[2] = { "No", "Yes" };
   for (int i = 0; i < 2; i++) drawButton(opts[i], 14 + i * 58, 34, i == confirmPos);
 }
@@ -1436,37 +1538,39 @@ void drawMain() {
   }
 }
 
-// Over the climb just marked: a tick drawn in, a flash blinking, a fall dropping
+// The whole screen as a climb is marked: a tick drawn in, a flash blinking, a fall dropping
 bool markAnimating() { return markAnimAt != 0 && millis() - markAnimAt < MARK_ANIM_MS; }
 
 void thickLine(int x0, int y0, int x1, int y1, uint16_t c) {
-  for (int d = 0; d < 3; d++) oled.drawLine(x0, y0 + d, x1, y1 + d, c);
+  for (int d = -2; d <= 2; d++) oled.drawLine(x0, y0 + d, x1, y1 + d, c);
 }
 
+// lastDone, as markBeep() follows remember(), is the grade and style: "V5 Flash"
 void drawMarkAnim() {
   uint32_t ms = millis() - markAnimAt;
   float t = std::min(1.0f, ms / (MARK_ANIM_MS * 0.6f));
-  oled.fillRoundRect(45, 13, 38, 36, 4, SSD1306_BLACK);
-  oled.drawRoundRect(45, 13, 38, 36, 4, SSD1306_WHITE);
   uint16_t w = SSD1306_WHITE;
+  oled.fillRect(0, 0, 128, 64, SSD1306_BLACK);
   if (markAnim == TICK) {
-    // 10 then 20 long, so a third of the way on is the corner
+    // 20 then 40 long, so a third of the way on is the corner
     float first = std::min(1.0f, t * 3);
-    thickLine(54, 29, 54 + 7 * first, 29 + 7 * first, w);
+    thickLine(44, 20, 44 + 14 * first, 20 + 14 * first, w);
     if (t > 1.0f / 3) {
       float second = (t - 1.0f / 3) * 1.5f;
-      thickLine(61, 36, 61 + 14 * second, 36 - 15 * second, w);
+      thickLine(58, 34, 58 + 28 * second, 34 - 30 * second, w);
     }
   } else if (markAnim == FLASH) {
     if (ms / 100 % 2 == 0) {
-      oled.fillTriangle(69, 17, 56, 33, 66, 31, w);
-      oled.fillTriangle(62, 30, 72, 28, 59, 45, w);
+      oled.fillTriangle(70, 1, 50, 24, 66, 21, w);
+      oled.fillTriangle(60, 19, 76, 16, 54, 41, w);
     }
   } else {
-    int y = 16 + (int)(15 * t);
-    oled.fillRect(62, y, 5, 10, w);
-    oled.fillTriangle(57, y + 10, 71, y + 10, 64, y + 17, w);
+    int y = (int)(18 * t);
+    oled.fillRect(60, y, 9, 12, w);
+    oled.fillTriangle(53, y + 12, 75, y + 12, 64, y + 22, w);
   }
+  oled.setTextColor(w);
+  centred(lastDone.c_str(), lastDone.size() * 12 <= 128 ? 47 : 51, lastDone.size() * 12 <= 128 ? 2 : 1);
 }
 
 #ifdef COMPACT
@@ -1842,11 +1946,56 @@ void clearShared() {
   saveLocal();
 }
 
+// The finished one running again from its marks, on the grade last climbed
+void reopenShared() {
+  static const uint8_t keyed[][2] = { { BOULDER, 0 }, { BOULDER, 2 }, { SPORT, 0 }, { TRAD, 0 } };
+  int app = sharePage == "trad" ? OUTSIDE : GYM;
+  std::vector<Mark> back;
+  for (const std::string& p : sharedPieces()) {
+    const char* style = strchr("tbf", p[0]);
+    if (!style) continue;
+    std::string key = p.substr(1);
+    for (const auto& ks : keyed) {
+      std::vector<Grade> all = gradesOf(ks[0], ks[1]);
+      auto at = std::find_if(all.begin(), all.end(), [&](const Grade& g) { return g.key == key; });
+      if (at == all.end()) continue;
+      Mark m = {};
+      m.at = finishAt;
+      m.ladder = ks[0]; m.system = ks[1]; m.row = at - all.begin();
+      m.style = style - "tbf";
+      back.push_back(m);
+      break;
+    }
+  }
+  localApp = app;
+  kind = back.empty() ? (app == OUTSIDE ? TRAD : BOULDER) : back.back().ladder;
+  cleanSlate();
+  marks = back;
+  doc.clear();
+  haveState = false;
+  stateId[0] = 0;
+  rtcStateLen = 0;
+  liveCount = 0;
+  finishAt = 0;
+  liveText.clear();
+  liveV = liveHadV = 0;
+  local = true;
+  toShare = shared = false;
+  shareMarks.clear();
+  tagOk = false;
+  tagTriedAt = 0;
+  homeOpen = false;
+  screen = MAIN;
+  loadGrades();
+  if (!marks.empty()) pick[kind] = std::max(0, rowOf(marks.back(), gradeOf(marks.back()).key));
+  saveLocal();
+}
+
 void answered(bool yes) {
   screen = MAIN;
   if (question == Q_CLEAR) {
-    if (yes) clearShared();
-    homeOpen = true;
+    if (yes) reopenShared();
+    else { clearShared(); homeOpen = true; }
     return;
   }
   if (!yes) return;
@@ -1906,7 +2055,7 @@ void onStep(int dir) {
       case V_HOME:   homePos = (homePos + dir + APP_COUNT) % APP_COUNT; break;
       default: break;
     }
-  } else if (screen == STATS) {}
+  } else if (screen == STATS) statsFrom += dir;
   else if (screen == MENU && changing) changeValue(dir);
   else if (listCount() > 0) menuPos = (menuPos + dir + listCount()) % listCount();
 #ifdef COMPACT
@@ -1930,7 +2079,7 @@ void onShortPress() {
           if (toShare && !shared && homePos != TIMER) ask(Q_REPLACE);
           else openApp(homePos);
           break;
-        case V_SHARE: screen = STATS; break;
+        case V_SHARE: screen = STATS; statsFrom = 0; break;
         default: homeOpen = true;
       }
       break;
@@ -2097,9 +2246,9 @@ void pollBattery() {
   static uint8_t low = 0;
   if (!HAS_BATTERY || (last != 0 && millis() - last < 2000)) return;
   last = millis();
-  int read = readBattery();
-  battMv = battMv == 0 ? read : (battMv * 3 + read) / 4;
+  battMv = (battMv * 7 + readBattery() * 3) / 10;
   pollCharging();
+  showBattery();
   low = battMv < BATT_EMPTY_MV && !charging ? low + 1 : 0;
   if (low >= 15) powerOff("Low batt");
 }
@@ -2114,6 +2263,7 @@ void setup() {
 #ifdef COMPACT
   Serial.setTxTimeoutMs(0);      // never waits on a computer that isn't listening
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) wokenByTimer();
+  if (HAS_BATTERY) wakeBattery();
   for (Button& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   findLock();
   locked = readLock();
@@ -2142,7 +2292,6 @@ void setup() {
 #ifdef COMPACT
   // knocked awake in a pocket
   if (locked && esp_sleep_get_wakeup_cause() == WAKE_CAUSE) powerOff(nullptr);
-  battMv = readBattery();
   nfcFound = i2cThere(0x53);
   report();
 #endif

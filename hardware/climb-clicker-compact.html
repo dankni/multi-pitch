@@ -1,0 +1,2401 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climb Clicker Compact</title>
+<meta name="claude:search" content="A build reference for a small handheld climbing log clicker: an isometric render, a parts list with sizes, prices and shop links, an inventory where you tick off parts you own to see what is left to buy, and a build checklist that remembers progress. Also wiring diagrams, pin map, firmware defines, print settings and an NFC add-on guide. A maker project build sheet or bill of materials.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#17181a);--card:light-dark(#fffdf8,#212326);--ink:light-dark(#1d1d1b,#ecebe7);--mute:light-dark(#6b6a65,#a5a39c);--line:light-dark(#e3dfd5,#34363a);--acc:#d9534f;--ok:light-dark(#2f7d4f,#6fcf97);--link:light-dark(#1f5fbf,#8fb8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:36px;line-height:1.05;margin:0 0 6px;font-weight:600} h2{font-size:22px;margin:40px 0 12px} h3{font-size:15px;margin:18px 0 8px;color:var(--mute);font-weight:600}
+a{color:var(--link)} pre,.scroll{overflow-x:auto} code,pre{font-family:"IBM Plex Mono",monospace}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.fig{background:#fffdf8;color:#1d1d1b;border-radius:10px;padding:10px;border:1px solid var(--line)} .fig svg{width:100%;height:auto;display:block}
+ul.leg{margin:8px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top} th{font-size:12px;color:var(--mute);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--ok);margin:0;flex:none}
+button{font:inherit;font-size:14px;padding:10px 14px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body><main>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:center}
+@media(max-width:720px){.hero{grid-template-columns:1fr}}
+.hero .fig{padding:0;overflow:hidden} .sub{color:var(--mute);margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .k{font-size:12px;color:var(--mute)} .stat .v{font-size:22px;font-weight:600;line-height:1.2} .stat .s{font-size:12.5px;color:var(--mute)}
+.nav{display:flex;gap:8px;margin:18px 0 0;padding-bottom:4px;white-space:nowrap} .nav a{flex:none;padding:8px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);background:var(--card);font-size:14px}
+@media(min-width:900px){.navwrap{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}}
+</style>
+<section class="hero">
+<div>
+<h1>Climb Clicker Compact</h1>
+<p class="sub">XIAO ESP32C6 · 0.96" OLED · dial (EC11) · 3 × 12 mm buttons · 1000 mAh LiPo · NFC board</p>
+<div class="stats">
+<div class="stat"><div class="k">Outside</div><div class="v">60 × 47 × 23</div><div class="s">32 mm with the knob</div></div>
+<div class="stat"><div class="k">Parts per clicker</div><div class="v">£20.75</div><div class="s">everything, NFC included</div></div>
+<div class="stat"><div class="k">Electronics</div><div class="v">£19.37</div><div class="s">9 parts, per clicker</div></div>
+<div class="stat"><div class="k">Still to buy</div><div class="v" id="tobuy">£0</div><div class="s" id="tobuyn">tick what you have below</div></div>
+</div>
+</div>
+<div class="fig"><svg viewBox="126 92 322 250" xmlns="http://www.w3.org/2000/svg" role="img" font-family="IBM Plex Sans, system-ui, sans-serif" aria-label="Isometric render of the Climb Clicker Compact">
+<polygon points="396.5,255.9 398.9,257.7 400.5,259.8 401.0,262.1 400.5,264.3 398.9,266.4 396.5,268.2 291.8,328.7 288.7,330.1 285.0,331.0 281.1,331.3 277.2,331.0 273.5,330.1 270.3,328.7 130.7,248.1 128.3,246.3 126.8,244.2 126.3,241.9 126.8,239.6 128.3,237.5 130.7,235.7 235.4,175.2 238.6,173.9 242.2,173.0 246.2,172.7 250.1,173.0 253.8,173.9 256.9,175.2" fill="#00000014" />
+<polygon points="126.8,236.4 126.3,234.2 126.3,169.1 126.8,171.3" fill="#74726e" stroke="#74726e" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="128.3,238.5 126.8,236.4 126.8,171.3 128.3,173.4" fill="#86847f" stroke="#86847f" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="130.7,240.4 128.3,238.5 128.3,173.4 130.7,175.2" fill="#999791" stroke="#999791" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="401.0,254.3 400.5,256.6 400.5,191.5 401.0,189.2" fill="#bcb9b2" stroke="#bcb9b2" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="400.5,256.6 398.9,258.7 398.9,193.6 400.5,191.5" fill="#c9c6be" stroke="#c9c6be" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="398.9,258.7 396.5,260.5 396.5,195.4 398.9,193.6" fill="#d3cfc7" stroke="#d3cfc7" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="270.3,321.0 130.7,240.4 130.7,175.2 270.3,255.9" fill="#a3a09a" stroke="#a3a09a" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="396.5,260.5 291.8,321.0 291.8,255.9 396.5,195.4" fill="#d6d2ca" stroke="#d6d2ca" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="273.5,322.3 270.3,321.0 270.3,255.9 273.5,257.2" fill="#aca9a2" stroke="#aca9a2" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="291.8,321.0 288.7,322.3 288.7,257.2 291.8,255.9" fill="#d8d4cc" stroke="#d8d4cc" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="277.2,323.2 273.5,322.3 273.5,257.2 277.2,258.1" fill="#bcb9b1" stroke="#bcb9b1" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="288.7,322.3 285.0,323.2 285.0,258.1 288.7,257.2" fill="#d8d4cc" stroke="#d8d4cc" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="281.1,323.5 277.2,323.2 277.2,258.1 281.1,258.4" fill="#c9c6be" stroke="#c9c6be" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="285.0,323.2 281.1,323.5 281.1,258.4 285.0,258.1" fill="#d3cfc7" stroke="#d3cfc7" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="396.5,183.0 398.9,184.8 400.5,186.9 401.0,189.2 400.5,191.5 398.9,193.6 396.5,195.4 291.8,255.9 288.7,257.2 285.0,258.1 281.1,258.4 277.2,258.1 273.5,257.2 270.3,255.9 130.7,175.2 128.3,173.4 126.8,171.3 126.3,169.1 126.8,166.8 128.3,164.7 130.7,162.9 235.4,102.4 238.6,101.0 242.2,100.1 246.2,99.8 250.1,100.1 253.8,101.0 256.9,102.4" fill="#e9e5dc" stroke="#00000022" stroke-width="0.8" stroke-linejoin="round" />
+<polygon points="343.0,257.4 328.3,266.0 328.3,259.8 343.0,251.2" fill="#3a3a3a" />
+<polygon points="338.1,260.3 334.0,262.6 334.0,256.4 338.1,254.1" fill="#9a9a9a" />
+<polygon points="126.8,171.3 126.3,169.1 126.3,162.9 126.8,165.1" fill="#7a7875" stroke="#7a7875" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="128.3,173.4 126.8,171.3 126.8,165.1 128.3,167.2" fill="#8d8b87" stroke="#8d8b87" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="130.7,175.2 128.3,173.4 128.3,167.2 130.7,169.1" fill="#a19f9a" stroke="#a19f9a" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="401.0,189.2 400.5,191.5 400.5,185.3 401.0,183.0" fill="#c5c3bd" stroke="#c5c3bd" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="400.5,191.5 398.9,193.6 398.9,187.4 400.5,185.3" fill="#d3d0ca" stroke="#d3d0ca" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="398.9,193.6 396.5,195.4 396.5,189.2 398.9,187.4" fill="#dddad4" stroke="#dddad4" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="270.3,255.9 130.7,175.2 130.7,169.1 270.3,249.7" fill="#aaa8a3" stroke="#aaa8a3" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="396.5,195.4 291.8,255.9 291.8,249.7 396.5,189.2" fill="#e0ddd7" stroke="#e0ddd7" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="273.5,257.2 270.3,255.9 270.3,249.7 273.5,251.0" fill="#b4b1ac" stroke="#b4b1ac" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="291.8,255.9 288.7,257.2 288.7,251.0 291.8,249.7" fill="#e2dfd9" stroke="#e2dfd9" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="277.2,258.1 273.5,257.2 273.5,251.0 277.2,251.9" fill="#c5c2bd" stroke="#c5c2bd" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="288.7,257.2 285.0,258.1 285.0,251.9 288.7,251.0" fill="#e2dfd9" stroke="#e2dfd9" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="281.1,258.4 277.2,258.1 277.2,251.9 281.1,252.2" fill="#d3d0ca" stroke="#d3d0ca" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="285.0,258.1 281.1,258.4 281.1,252.2 285.0,251.9" fill="#dddad4" stroke="#dddad4" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="396.5,176.8 398.9,178.6 400.5,180.7 401.0,183.0 400.5,185.3 398.9,187.4 396.5,189.2 291.8,249.7 288.7,251.0 285.0,251.9 281.1,252.2 277.2,251.9 273.5,251.0 270.3,249.7 130.7,169.1 128.3,167.2 126.8,165.1 126.3,162.9 126.8,160.6 128.3,158.5 130.7,156.7 235.4,96.2 238.6,94.8 242.2,93.9 246.2,93.6 250.1,93.9 253.8,94.8 256.9,96.2" fill="#f4f1ea" stroke="#00000022" stroke-width="0.8" stroke-linejoin="round" />
+<polygon points="314.8,156.0 315.7,157.2 314.8,158.5 276.1,180.8 273.9,181.3 271.8,180.8 206.4,143.1 205.5,141.8 206.4,140.6 245.1,118.2 247.3,117.7 249.4,118.2" fill="#cfc9bd" />
+<polygon points="311.3,156.4 311.9,157.2 311.3,158.0 275.3,178.8 273.9,179.1 272.6,178.8 209.9,142.6 209.3,141.8 209.9,141.0 245.9,120.2 247.3,119.9 248.6,120.2" fill="#0b1220" />
+<text transform="matrix(0.8660 0.5000 -0.8660 0.5000 237.1 130.3)" font-size="11.2" fill="#8fd3ff" font-weight="600" text-anchor="start" font-family="IBM Plex Mono, monospace">V3</text>
+<text transform="matrix(0.8660 0.5000 -0.8660 0.5000 258.3 142.5)" font-size="6.8" fill="#8fd3ff" font-weight="400" text-anchor="start" font-family="IBM Plex Mono, monospace">Yellow</text>
+<text transform="matrix(0.8660 0.5000 -0.8660 0.5000 226.3 136.5)" font-size="6.8" fill="#8fd3ff" font-weight="400" text-anchor="start" font-family="IBM Plex Mono, monospace">ticks 7</text>
+<text transform="matrix(0.8660 0.5000 -0.8660 0.5000 217.7 141.5)" font-size="6.8" fill="#8fd3ff" font-weight="400" text-anchor="start" font-family="IBM Plex Mono, monospace">Bouldering</text>
+<polygon points="159.9,175.0 158.3,173.5 158.3,169.7 159.9,171.3" fill="#8f7a2b" stroke="#8f7a2b" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="206.6,173.5 205.0,175.0 205.0,171.3 206.6,169.7" fill="#ceaf3f" stroke="#ceaf3f" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="178.2,185.6 159.9,175.0 159.9,171.3 178.2,181.9" fill="#a28931" stroke="#a28931" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="205.0,175.0 186.7,185.6 186.7,181.9 205.0,171.3" fill="#d5b541" stroke="#d5b541" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="180.9,186.5 178.2,185.6 178.2,181.9 180.9,182.8" fill="#b39837" stroke="#b39837" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="186.7,185.6 184.0,186.5 184.0,182.8 186.7,181.9" fill="#d7b742" stroke="#d7b742" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="184.0,186.5 180.9,186.5 180.9,182.8 184.0,182.8" fill="#ceaf3f" stroke="#ceaf3f" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="205.0,166.4 206.6,167.9 206.6,169.7 205.0,171.3 186.7,181.9 184.0,182.8 180.9,182.8 178.2,181.9 159.9,171.3 158.3,169.7 158.3,167.9 159.9,166.4 178.2,155.8 180.9,154.9 184.0,154.9 186.7,155.8" fill="#e8c547" stroke="#00000030" stroke-width="0.8" stroke-linejoin="round" />
+<polygon points="200.8,198.7 199.2,197.1 199.2,193.4 200.8,194.9" fill="#3a6e42" stroke="#3a6e42" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="247.5,197.1 245.9,198.7 245.9,194.9 247.5,193.4" fill="#549f5f" stroke="#549f5f" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="219.1,209.2 200.8,198.7 200.8,194.9 219.1,205.5" fill="#427d4a" stroke="#427d4a" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="245.9,198.7 227.7,209.2 227.7,205.5 245.9,194.9" fill="#57a462" stroke="#57a462" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="221.8,210.1 219.1,209.2 219.1,205.5 221.8,206.4" fill="#498a52" stroke="#498a52" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="227.7,209.2 224.9,210.1 224.9,206.4 227.7,205.5" fill="#58a663" stroke="#58a663" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="224.9,210.1 221.8,210.1 221.8,206.4 224.9,206.4" fill="#549f5f" stroke="#549f5f" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="245.9,190.0 247.5,191.5 247.5,193.4 245.9,194.9 227.7,205.5 224.9,206.4 221.8,206.4 219.1,205.5 200.8,194.9 199.2,193.4 199.2,191.5 200.8,190.0 219.1,179.4 221.8,178.5 224.9,178.5 227.7,179.4" fill="#5fb36b" stroke="#00000030" stroke-width="0.8" stroke-linejoin="round" />
+<polygon points="241.7,222.3 240.2,220.7 240.2,217.0 241.7,218.6" fill="#863330" stroke="#863330" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="288.4,220.7 286.8,222.3 286.8,218.6 288.4,217.0" fill="#c04946" stroke="#c04946" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="260.0,232.8 241.7,222.3 241.7,218.6 260.0,229.1" fill="#973a37" stroke="#973a37" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="286.8,222.3 268.6,232.8 268.6,229.1 286.8,218.6" fill="#c74c48" stroke="#c74c48" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="262.7,233.7 260.0,232.8 260.0,229.1 262.7,230.0" fill="#a8403d" stroke="#a8403d" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="268.6,232.8 265.8,233.7 265.8,230.0 268.6,229.1" fill="#c94d49" stroke="#c94d49" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="265.8,233.7 262.7,233.7 262.7,230.0 265.8,230.0" fill="#c04946" stroke="#c04946" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="286.8,213.6 288.4,215.2 288.4,217.0 286.8,218.6 268.6,229.1 265.8,230.0 262.7,230.0 260.0,229.1 241.7,218.6 240.2,217.0 240.2,215.2 241.7,213.6 260.0,203.1 262.7,202.1 265.8,202.1 268.6,203.1" fill="#d9534f" stroke="#00000030" stroke-width="0.8" stroke-linejoin="round" />
+<polygon points="357.6,207.6 351.4,210.5 344.4,212.6 336.7,213.8 328.8,214.0 320.9,213.3 313.5,211.7 306.9,209.2 301.2,205.9 296.9,202.1 294.1,197.8 292.8,193.3 293.2,188.7 295.3,184.3 298.9,180.2 303.9,176.6 310.1,173.8 317.1,171.7 324.8,170.5 332.7,170.3 340.6,171.0 348.0,172.6 354.6,175.1 360.3,178.4 364.6,182.2 367.4,186.5 368.7,191.0 368.2,195.6 366.2,200.0 362.6,204.1" fill="#00000018" />
+<polygon points="368.7,187.3 368.2,191.9 368.2,164.6 368.7,160.0" fill="#2e2e2e" stroke="#2e2e2e" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="294.1,194.1 292.8,189.6 292.8,162.3 294.1,166.8" fill="#1d1d1d" stroke="#1d1d1d" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="368.2,191.9 366.2,196.3 366.2,169.0 368.2,164.6" fill="#313131" stroke="#313131" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="296.9,198.4 294.1,194.1 294.1,166.8 296.9,171.1" fill="#212121" stroke="#212121" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="366.2,196.3 362.6,200.4 362.6,173.1 366.2,169.0" fill="#333333" stroke="#333333" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="301.2,202.2 296.9,198.4 296.9,171.1 301.2,174.9" fill="#252525" stroke="#252525" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="362.6,200.4 357.6,203.9 357.6,176.6 362.6,173.1" fill="#353535" stroke="#353535" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="306.9,205.5 301.2,202.2 301.2,174.9 306.9,178.2" fill="#292929" stroke="#292929" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="357.6,203.9 351.4,206.8 351.4,179.5 357.6,176.6" fill="#363636" stroke="#363636" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="313.5,208.0 306.9,205.5 306.9,178.2 313.5,180.7" fill="#2c2c2c" stroke="#2c2c2c" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="351.4,206.8 344.4,208.9 344.4,181.6 351.4,179.5" fill="#363636" stroke="#363636" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="320.9,209.6 313.5,208.0 313.5,180.7 320.9,182.3" fill="#303030" stroke="#303030" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="344.4,208.9 336.7,210.1 336.7,182.8 344.4,181.6" fill="#363636" stroke="#363636" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="328.8,210.3 320.9,209.6 320.9,182.3 328.8,183.0" fill="#323232" stroke="#323232" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="336.7,210.1 328.8,210.3 328.8,183.0 336.7,182.8" fill="#343434" stroke="#343434" stroke-width="0.6" stroke-linejoin="round" />
+<polygon points="357.6,176.6 351.4,179.5 344.4,181.6 336.7,182.8 328.8,183.0 320.9,182.3 313.5,180.7 306.9,178.2 301.2,174.9 296.9,171.1 294.1,166.8 292.8,162.3 293.2,157.7 295.3,153.3 298.9,149.2 303.9,145.6 310.1,142.8 317.1,140.7 324.8,139.5 332.7,139.3 340.6,140.0 348.0,141.6 354.6,144.1 360.3,147.4 364.6,151.2 367.4,155.5 368.7,160.0 368.2,164.6 366.2,169.0 362.6,173.1" fill="#3b3b3b" stroke="#00000050" stroke-width="0.8" stroke-linejoin="round" />
+<polygon points="351.7,173.2 346.9,175.5 341.4,177.1 335.4,178.0 329.2,178.2 323.1,177.7 317.3,176.4 312.1,174.4 307.7,171.9 304.4,168.9 302.1,165.6 301.2,162.0 301.5,158.5 303.1,155.0 305.9,151.8 309.8,149.1 314.6,146.8 320.1,145.2 326.1,144.3 332.3,144.1 338.4,144.6 344.2,145.9 349.4,147.9 353.8,150.4 357.1,153.4 359.4,156.7 360.3,160.3 360.0,163.8 358.4,167.3 355.6,170.5" fill="#4a4a4a" />
+<line x1="337.5" y1="157.3" x2="345.5" y2="152.6" stroke="#d9d9d9" stroke-width="2" stroke-linecap="round"/>
+</svg></div>
+</section>
+<div class="navwrap"><nav class="nav scroll"><a href="#parts">Parts</a><a href="#build">Build</a><a href="#layout">Layout</a><a href="#wiring">Wiring</a><a href="#pins">Pins</a><a href="#print">Print</a><a href="#checks">Checks</a></nav></div>
+
+<style>
+ul.parts{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.parts li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px;border-bottom:1px solid var(--line)} ul.parts li:last-child{border-bottom:0}
+.have{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);min-width:44px;cursor:pointer;padding-top:2px}
+.pi b{font-weight:600} .qty{color:var(--mute);font-size:14px} .dim{font:13px "IBM Plex Mono",monospace;color:var(--mute);margin-top:2px} .buy{font-size:14px;margin-top:4px}
+.pr{text-align:right} .pr small{display:block;font-size:11.5px;color:var(--mute);max-width:9em}
+li.got .pi b{text-decoration:line-through;text-decoration-color:var(--ok)} li.got .pr b{color:var(--mute)}
+.sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:12px 0 0} .sum b{font-size:18px}
+</style>
+<h2 id="parts">Parts and inventory</h2>
+<style>.pk{color:var(--mute)}</style>
+<ul class="leg" style="margin:0 0 6px"><li>Big figure: cost per clicker, by the piece · small lines: price each, pack price</li></ul>
+<h3>Electronics</h3><ul class="parts">
+<li><label class="have"><input type="checkbox" id="p0" data-q="1" data-pp="5.20" data-ps="1" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>Seeed XIAO ESP32C6</b> <span class="qty">× 1</span><div class="dim">21.15 × 17.9 × 4.55 mm · USB-C 1.55 proud</div><div class="buy"><a href="https://thepihut.com/products/seeed-xiao-esp32c6">The Pi Hut</a> · <span class="pk">£5.20 for 1</span></div></div>
+<div class="pr"><b class="pu">£5.20</b><small>£5.20 each</small><small>single, Pi Hut, Dec 2026 · on-board antenna, used by default</small></div></li>
+<li><label class="have"><input type="checkbox" id="p1" data-q="1" data-pp="2.00" data-ps="1" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>0.96&quot; OLED, SSD1306, I²C, 4-pin</b> <span class="qty">× 1</span><div class="dim">Module 24.77 × 27.01 · 5.6 deep with wires</div><div class="buy"><a href="https://thepihut.com/collections/all/products/0-96-oled-display-module-128x64">The Pi Hut</a> · <span class="pk">£2.00 for 1</span></div></div>
+<div class="pr"><b class="pu">£2.00</b><small>£2.00 each</small><small>your price</small></div></li>
+<li><label class="have"><input type="checkbox" id="p2" data-q="1" data-pp="2.15" data-ps="5" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>Dial: EC11 rotary encoder with push</b> <span class="qty">× 1</span><div class="dim">Body 12 × 12.1 × 7 · thread M7 (6.8) × 7 · D-shaft 6 mm, 13 long</div><div class="buy"><a href="https://www.aliexpress.com/w/wholesale-ec11-rotary-encoder-push-switch.html">AliExpress</a> · <span class="pk">£2.15 for 5</span></div></div>
+<div class="pr"><b class="pu">£0.43</b><small>£0.43 each</small><small>5-pack, your AliExpress order</small></div></li>
+<li><label class="have"><input type="checkbox" id="p3" data-q="3" data-pp="5.20" data-ps="15" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>12 mm tactile buttons, square caps</b> <span class="qty">× 3</span><div class="dim">Base 12 × 12 · cap 10 × 10 · 11 tall incl. standoffs</div><div class="buy"><a href="https://thepihut.com/products/colorful-square-tactile-button-switch-assortment-15-pack">The Pi Hut</a> · <span class="pk">£5.20 for 15</span></div></div>
+<div class="pr"><b class="pu">£1.04</b><small>£0.35 each</small><small>15-pack (3 of each colour), Pi Hut, 14 Dec 2026</small></div></li>
+<li><label class="have"><input type="checkbox" id="p4" data-q="1" data-pp="4.00" data-ps="1" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>LiPo 3.7 V 1000 mAh, with protection</b> <span class="qty">× 1</span><div class="dim">52 × 33.8 × 5.15 max (503450 size)</div><div class="buy"><a href="https://www.aliexpress.com/w/wholesale-503450-lipo-battery.html">AliExpress</a> · <span class="pk">£4.00 for 1</span></div></div>
+<div class="pr"><b class="pu">£4.00</b><small>£4.00 each</small><small>single, typical, not checked</small></div></li>
+<li><label class="have"><input type="checkbox" id="p5" data-q="1" data-pp="1.00" data-ps="10" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>SS12D00G slide switch, 4 mm lever</b> <span class="qty">× 1</span><div class="dim">Body 8.65 × 3.9 × 4.5 · lever 1.5 wide</div><div class="buy"><a href="https://www.aliexpress.com/w/wholesale-ss12d00g.html">AliExpress</a> · <span class="pk">£1.00 for 10</span></div></div>
+<div class="pr"><b class="pu">£0.10</b><small>£0.10 each</small><small>10-pack, typical, not checked</small></div></li>
+<li><label class="have"><input type="checkbox" id="p6" data-q="1" data-pp="1.30" data-ps="1" data-group="Electronics"><span>Have</span></label>
+<div class="pi"><b>PS1240 piezo, passive</b> <span class="qty">× 1</span><div class="dim">ø11.9 × 6.53</div><div class="buy"><a href="https://thepihut.com/collections/all/products/piezo-buzzer">The Pi Hut</a> · <span class="pk">£1.30 for 1</span></div></div>
+<div class="pr"><b class="pu">£1.30</b><small>£1.30 each</small><small>single, Pi Hut, 14 Dec 2026</small></div></li>
+</ul>
+<h3>Small parts</h3><ul class="parts">
+<li><label class="have"><input type="checkbox" id="p7" data-q="3" data-pp="1.00" data-ps="100" data-group="Small parts"><span>Have</span></label>
+<div class="pi"><b>Resistors: 2 × 220 kΩ, 1 × 100 Ω</b> <span class="qty">× 3</span><div class="dim">¼ W through-hole</div><div class="buy">any shop · <span class="pk">£1.00 for 100</span></div></div>
+<div class="pr"><b class="pu">£0.03</b><small>£0.01 each</small><small>100-pack, typical</small></div></li>
+<li><label class="have"><input type="checkbox" id="p8" data-q="4" data-pp="5.00" data-ps="100" data-group="Small parts"><span>Have</span></label>
+<div class="pi"><b>M2 brass heat-set inserts</b> <span class="qty">× 4</span><div class="dim">≈ 3.06 across · hole ø2.9 × 4.5</div><div class="buy">any shop · <span class="pk">£5.00 for 100</span></div></div>
+<div class="pr"><b class="pu">£0.20</b><small>£0.05 each</small><small>100-pack, typical</small></div></li>
+<li><label class="have"><input type="checkbox" id="p9" data-q="4" data-pp="3.00" data-ps="100" data-group="Small parts"><span>Have</span></label>
+<div class="pi"><b>M2 × 6 bolts</b> <span class="qty">× 4</span><div class="dim">Pan or cap head</div><div class="buy">any shop · <span class="pk">£3.00 for 100</span></div></div>
+<div class="pr"><b class="pu">£0.12</b><small>£0.03 each</small><small>100-pack, typical</small></div></li>
+<li><label class="have"><input type="checkbox" id="p10" data-q="1" data-pp="0.50" data-ps="1" data-group="Small parts"><span>Have</span></label>
+<div class="pi"><b>Wire, bare copper, electrical tape, thin double-sided tape, flux</b> <span class="qty">× 1</span><div class="dim">Silicone 28–30 AWG · 0.5 mm bare copper for the ground rail</div><div class="buy">any shop · <span class="pk">£0.50 for 1</span></div></div>
+<div class="pr"><b class="pu">£0.50</b><small>£0.50 each</small><small>per clicker, estimate</small></div></li>
+<li><label class="have"><input type="checkbox" id="p11" data-q="30" data-pp="16.00" data-ps="1000" data-group="Small parts"><span>Have</span></label>
+<div class="pi"><b>Filament, PLA or PETG</b> <span class="qty">30 g</span><div class="dim">grams: front shell · back plate · knob · button carrier</div><div class="buy">any shop · <span class="pk">£16.00 for 1000 g</span></div></div>
+<div class="pr"><b class="pu">£0.48</b><small>£0.016 each/g</small><small>your price, £16 per kg</small></div></li>
+<li><label class="have"><input type="checkbox" id="p12" data-q="15" data-pp="3.00" data-ps="1000" data-group="Small parts"><span>Have</span></label>
+<div class="pi"><b>2 mm cord</b> <span class="qty">15 cm</span><div class="dim">cm: corner loop for a keyring</div><div class="buy">any shop · <span class="pk">£3.00 for 1000 cm</span></div></div>
+<div class="pr"><b class="pu">£0.04</b><small>£0.003 each/cm</small><small>10 m reel, typical</small></div></li>
+</ul>
+<h3>NFC</h3><ul class="parts">
+<li><label class="have"><input type="checkbox" id="p13" data-q="1" data-pp="3.80" data-ps="1" data-group="NFC"><span>Have</span></label>
+<div class="pi"><b>Adafruit ST25DV16K NFC (ADA4701)</b> <span class="qty">× 1</span><div class="dim">31.7 × 25.3 × 4.6 · ≈ 2 with sockets off</div><div class="buy"><a href="https://shop.pimoroni.com/products/adafruit-st25dv16k-i2c-rfid-eeprom-breakout-stemma-qt-qwiic?variant=32157529702483">Pimoroni</a> · <a href="https://thepihut.com/products/adafruit-st25dv16k-i2c-rfid-eeprom-breakout-stemma-qt-qwiic">The Pi Hut</a> · <span class="pk">£3.80 for 1</span></div></div>
+<div class="pr"><b class="pu">£3.80</b><small>£3.80 each</small><small>single, Pi Hut, Dec 2026</small></div></li>
+<li><label class="have"><input type="checkbox" id="p14" data-q="1" data-pp="1.50" data-ps="1" data-group="NFC"><span>Have</span></label>
+<div class="pi"><b>NFC ferrite sheet</b> <span class="qty">× 1</span><div class="dim">0.1–0.2 mm · cut to 32 × 26</div><div class="buy"><a href="https://www.aliexpress.com/w/wholesale-nfc-ferrite-sheet.html">AliExpress</a> · <span class="pk">£1.50 for 1</span></div></div>
+<div class="pr"><b class="pu">£1.50</b><small>£1.50 each</small><small>per sheet, typical; a large sheet cuts several</small></div></li>
+</ul>
+<div class="card" style="margin-top:12px">
+<table><tbody>
+<tr><td>Parts per clicker</td><td><b>£20.75</b></td></tr>
+<tr><td>Still to buy (unticked)</td><td><b id="tobuy2">£0</b> <span id="tobuy2n" style="color:var(--mute)"></span></td></tr>
+</tbody></table>
+</div>
+<div class="sum"><button id="resetInv" type="button">Clear ticks</button></div>
+<ul class="leg"><li>Retail prices incl. VAT, before delivery · "typical" = not checked against a listing</li>
+<li>Cheaper at volume: plain black 12 mm buttons £1.90 per 10 (Pi Hut, no colour caps) · PS1240 from distributors ≈ £0.39 each at 10+ (ex VAT)</li>
+<li>Not included: labour, delivery, packaging, payment fees, compliance testing and marking for a battery-powered radio product</li>
+<li>Ticks are saved in this browser only</li></ul>
+
+<style>
+ul.steps{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.steps li{border-bottom:1px solid var(--line)} ul.steps li:last-child{border-bottom:0}
+ul.steps label{display:flex;gap:12px;align-items:center;padding:11px 12px;min-height:44px;cursor:pointer}
+ul.steps input:checked+span{color:var(--mute);text-decoration:line-through}
+.srow{display:flex;gap:12px;align-items:flex-start;padding:11px 12px} .srow input{margin-top:2px} .srow details{flex:1}
+.srow summary{cursor:pointer;min-height:24px;list-style:none;display:flex;justify-content:space-between;gap:8px} .srow summary::-webkit-details-marker{display:none}
+.srow summary::after{content:"+";color:var(--mute);font-weight:600;flex:none} .srow details[open] summary::after{content:"−"}
+.srow p{margin:0;color:var(--mute);font-size:14.5px} ul.wires{list-style:none;margin:10px 0 0;padding:0;font-size:14px} ul.wires li{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px dashed var(--line)} .wsw{display:inline-block;width:18px;height:6px;border-radius:3px;flex:none;margin-right:4px;vertical-align:middle} .wft{flex:1} .wln{color:var(--mute);font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap} p.cut{font-size:14px;color:var(--mute);margin:0 0 10px} .sbody{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:12px;align-items:start;margin-top:8px} @media(max-width:600px){.sbody{grid-template-columns:1fr}} .sic svg{width:100%;max-width:300px;height:auto;display:block;border-radius:8px;border:1px solid var(--line)} li:has(.srow input:checked) summary{color:var(--mute);text-decoration:line-through}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 0} .bar i{display:block;height:100%;width:0;background:var(--ok)}
+</style>
+<h2 id="build">Build order</h2>
+<div class="sum" style="margin-top:0"><span><b id="done">0</b> of 25 done</span><button id="expandAll" type="button">Open all</button><button id="resetBuild" type="button">Clear ticks</button></div>
+<div class="bar"><i id="donebar"></i></div>
+<h3>Dial</h3><ul class="steps">
+<li><div class="srow"><input type="checkbox" id="s0" aria-label="Desolder the dial (EC11) from the KY-040 done"><details><summary>Desolder the dial (EC11) from the KY-040</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Desolder the dial from the KY-040 board"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="30" y="92" width="130" height="34" rx="4" fill="#2b5d8a" stroke="none" stroke-width="1.5" /><text x="95" y="114" font-size="10" fill="#e9eef5" text-anchor="middle" font-weight="400">KY-040 board</text><rect x="70" y="62" width="40" height="30" rx="3" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><rect x="85" y="30" width="10" height="32" rx="2" fill="#9a9a9a" stroke="none" stroke-width="1.5" /><polyline points="130,76 130,40" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M133.5,47.2 L130,40 L126.5,47.2" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round"/><text x="136" y="50" font-size="10" fill="#b5541b" text-anchor="start" font-weight="400">lift out</text><polyline points="160,118 190,88" fill="none" stroke="#8e8e8e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="190,88 215,63" fill="none" stroke="#3a3a3a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><text x="14" y="20" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Flux + braid on 5 legs and 2 tabs</text></svg></div><p>Flux on each joint, then braid or a pump on the 5 legs. The 2 side tabs hold the most solder: add fresh solder first, then wick it off. Rock the dial out gently; don&#x27;t lever against the board.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s1" aria-label="Snip the locating peg done"><details><summary>Snip the locating peg</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Snip the locating peg"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="60" y="40" width="80" height="80" rx="6" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><circle cx="100" cy="80" r="18" fill="#8e8e8e" stroke="none" stroke-width="1.5"/><circle cx="100" cy="80" r="9" fill="#c8c8c8" stroke="none" stroke-width="1.5"/><rect x="126" y="46" width="9" height="9" rx="1" fill="#b5541b" stroke="none" stroke-width="1.5" /><polyline points="150,30 134,50" fill="none" stroke="#1d1d1b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="158,40 136,54" fill="none" stroke="#1d1d1b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="165" y="38" font-size="11" fill="#b5541b" text-anchor="start" font-weight="400">peg</text><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Top view · snip flush, file smooth</text></svg></div><p>The small pin on top of the body beside the thread. Flush cutters, then file it smooth so the body sits flat in its square socket.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s2" aria-label="Cut the shaft done"><details><summary>Cut the shaft</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Cut the shaft 5.3 mm past the thread"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="14" y="58" width="44" height="44" rx="3" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><text x="36" y="112" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">body</text><rect x="58" y="66" width="46" height="28" rx="2" fill="#8e8e8e" stroke="none" stroke-width="1.5" /><text x="81" y="112" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">thread 7</text><rect x="98" y="60" width="8" height="40" rx="1" fill="#5a5a5a" stroke="none" stroke-width="1.5" /><rect x="106" y="73" width="36" height="14" rx="1" fill="#c8c8c8" stroke="none" stroke-width="1.5" /><rect x="142" y="73" width="50" height="14" rx="1" fill="#c8c8c8" stroke="none" stroke-width="1.5" opacity="0.35"/><polyline points="142,52 142,108" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 3"/><polyline points="106,50 141,50" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M133.8,53.5 L141,50 L133.8,46.5" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round"/><text x="124" y="44" font-size="11" fill="#1d1d1b" text-anchor="middle" font-weight="600">5.3</text><text x="168" y="104" font-size="10.5" fill="#b5541b" text-anchor="middle" font-weight="400">≈ 7.7 off</text><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Side view · nut marks the end of the thread</text></svg></div><p>Run the nut down to mark the end of the thread. Mark 5.3 mm beyond it (≈ 7.7 mm off the 13 mm shaft). Vice with a rag round the thread, junior hacksaw, keep it square. Run the nut off afterwards to clean the thread.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s3" aria-label="File a new flat done"><details><summary>File a new flat</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="File a new flat on the shaft"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><path d="M50,52 A26,26 0 1 0 50,104 L70,104 L70,52 Z" fill="#c8c8c8" transform="translate(10,0)"/><polyline points="80,52 80,104" fill="none" stroke="#b5541b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="30,118 80,118" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M72.8,121.5 L80,118 L72.8,114.5" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round"/><polyline points="80,118 30,118" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37.2,114.5 L30,118 L37.2,121.5" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round"/><text x="55" y="134" font-size="11" fill="#1d1d1b" text-anchor="middle" font-weight="600">4.5</text><text x="55" y="40" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">end view</text><rect x="120" y="70" width="100" height="16" rx="1" fill="#c8c8c8" stroke="none" stroke-width="1.5" /><rect x="180" y="70" width="40" height="6" rx="1" fill="#b5541b" stroke="none" stroke-width="1.5" /><text x="200" y="62" font-size="10" fill="#b5541b" text-anchor="middle" font-weight="400">flat, 5 mm</text><text x="170" y="104" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">side view</text></svg></div><p>Flat file on the top 5 mm only, down to 4.5 mm across (calipers: flat to round side). Check it on the fit-test D-hole: firm push fit.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s4" aria-label="Bend or trim the legs done"><details><summary>Bend or trim the legs</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Bend or trim the dial legs"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="80" y="30" width="80" height="44" rx="4" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><text x="120" y="56" font-size="10" fill="#eee" text-anchor="middle" font-weight="400">dial body</text><polyline points="88,74 88,82 60,82" fill="none" stroke="#9a9a9a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="152,74 152,82 180,82" fill="none" stroke="#9a9a9a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,74 120,80" fill="none" stroke="#9a9a9a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="120" y="96" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="400">bend flat or cut to 1.5</text><rect x="30" y="112" width="180" height="16" rx="3" fill="#cfd3d8" stroke="none" stroke-width="1.5" /><text x="120" y="124" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="400">battery</text><polyline points="196,86 196,110" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M192.5,102.8 L196,110 L199.5,102.8" fill="none" stroke="#6b6a65" stroke-width="1.5" stroke-linecap="round"/><text x="204" y="102" font-size="10" fill="#6b6a65" text-anchor="start" font-weight="400">0.65</text></svg></div><p>3 dial legs (A, C, B) on one side, 2 push legs on the other. Bend them out flat under the body, or cut to 1.5 mm. Solder wires to the side of each leg: there&#x27;s only 0.65 mm above the battery.</p></div></details></div></li>
+</ul>
+<h3>Print</h3><ul class="steps">
+<li><div class="srow"><input type="checkbox" id="s6" aria-label="Fit-test piece done"><details><summary>Fit-test piece</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit-test piece"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="30" y="40" width="150" height="76" rx="8" fill="#e9e5dc" stroke="#bdb6a7" stroke-width="1.5" /><rect x="46" y="56" width="22" height="22" rx="2" fill="#fbf9f4" stroke="none" stroke-width="1.5" /><circle cx="100" cy="66" r="10" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><rect x="124" y="58" width="40" height="14" rx="4" fill="#fbf9f4" stroke="none" stroke-width="1.5" /><rect x="56" y="92" width="20" height="8" rx="2" fill="#fbf9f4" stroke="none" stroke-width="1.5" /><circle cx="100" cy="98" r="4" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><polyline points="190,60 198,68 214,50" fill="none" stroke="#2f7d4f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Done 14 Dec · no changes</text></svg></div><p>Reprint it (18 Dec): the USB-C hole is now a snug 9.6 × 4.0 collar. The XIAO&#x27;s USB-C socket should slide in with a little play and no force; a cable should plug in fully. If it binds, tell me. Everything else passed on 14 Dec.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s7" aria-label="Front shell done"><details><summary>Front shell</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Print the front shell face down"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><polyline points="14,120 226,120" fill="none" stroke="#8a857b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="50" y="60" width="140" height="60" rx="6" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="62" y="60" width="116" height="48" rx="2" fill="#fbf9f4" stroke="none" stroke-width="1.5" /><text x="120" y="86" font-size="10" fill="#6b6a65" text-anchor="middle" font-weight="400">inside faces up</text><text x="120" y="136" font-size="10.5" fill="#1d1d1b" text-anchor="middle" font-weight="400">face on the bed · no supports</text></svg></div><p>Plate 1, face down as it loads. 0.20 mm Standard, 3 walls, 15–20 % gyroid, supports off, brim Auto. PETG for the one you keep.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s25" aria-label="Carrier test piece done"><details><summary>Carrier test piece</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Carrier test piece"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="60" y="96" width="120" height="22" rx="4" fill="#e9e5dc" stroke="#bdb6a7" stroke-width="1.5" /><circle cx="90" cy="102" r="3.5" fill="#6b4a12" stroke="none" stroke-width="1.5"/><circle cx="90" cy="112" r="3.5" fill="#6b4a12" stroke="none" stroke-width="1.5"/><circle cx="150" cy="102" r="3.5" fill="#6b4a12" stroke="none" stroke-width="1.5"/><circle cx="150" cy="112" r="3.5" fill="#6b4a12" stroke="none" stroke-width="1.5"/><rect x="84" y="36" width="72" height="40" rx="4" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><polyline points="90,76 90,98" fill="none" stroke="#9a9a9a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="150,76 150,98" fill="none" stroke="#9a9a9a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="200,46 200,84" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M196.5,76.8 L200,84 L203.5,76.8" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round"/><text x="14" y="20" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Three sizes: 1.5 · 1.8 · 2.1 mm</text></svg></div><p>Print compact-carrier-test.stl: three sets of one button&#x27;s 4 leg holes, sized 1.5, 1.8 and 2.1 mm (numbers on the back). Find the smallest set the legs push into by hand. The carrier is now 1.8 mm; if 1.5 fits, or only 2.1 does, tell me and the carrier changes to match. If none fit, the spacing is off: measure leg centre to centre (drawn as 12.5 × 5 mm).</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s8" aria-label="Back plate, knob, button carrier done"><details><summary>Back plate, knob, button carrier</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Print the back plate, knob and button carrier"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><polyline points="14,118 226,118" fill="none" stroke="#8a857b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="22" y="104" width="84" height="14" rx="3" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><text x="64" y="98" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="400">back plate</text><rect x="122" y="92" width="30" height="26" rx="4" fill="#3b3b3b" stroke="none" stroke-width="1.5" /><text x="137" y="86" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="400">knob</text><rect x="166" y="108" width="58" height="10" rx="3" fill="#dcd6c8" stroke="#8a857b" stroke-width="1.5" /><text x="195" y="100" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="400">carrier</text><text x="120" y="138" font-size="10.5" fill="#6b6a65" text-anchor="middle" font-weight="400">one plate · elephant foot comp. on</text></svg></div><p>Plate 2: back plate outside-face down, knob top down, button carrier as exported (groove and labels up). Elephant foot compensation on (≈ 0.15 mm) so the back plate drops into the front shell.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s9" aria-label="Check the cord tunnel done"><details><summary>Check the cord tunnel</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Check the cord tunnel"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><polyline points="20,30 200,30 200,140" fill="none" stroke="#8a857b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="160" cy="70" r="14" fill="#cfc8b8" stroke="#8a857b" stroke-width="1.5"/><text x="160" y="74" font-size="9.5" fill="#1d1d1b" text-anchor="middle" font-weight="400">post</text><path d="M140,20 L140,52 C140,95 190,100 214,92" fill="none" stroke="#b5541b" stroke-width="3.5"/><text x="128" y="18" font-size="10" fill="#b5541b" text-anchor="end" font-weight="400">top slot</text><text x="214" y="108" font-size="10" fill="#b5541b" text-anchor="end" font-weight="400">right slot</text><text x="20" y="70" font-size="10" fill="#6b6a65" text-anchor="start" font-weight="400">Front view,</text><text x="20" y="84" font-size="10" fill="#6b6a65" text-anchor="start" font-weight="400">top-right corner</text></svg></div><p>Push 2 mm cord in through the top-wall slot, round the inside of the screw post and out of the right wall. Clear any stringing with a craft knife. Tie it later.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s10" aria-label="4 M2 inserts done"><details><summary>4 M2 inserts</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Melt in the M2 inserts"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="90" y="62" width="60" height="70" rx="3" fill="#cfc8b8" stroke="#8a857b" stroke-width="1.5" /><rect x="106" y="62" width="28" height="30" rx="2" fill="#d4a64a" stroke="none" stroke-width="1.5" /><polyline points="108,70 132,70" fill="none" stroke="#8a6a20" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="108,78 132,78" fill="none" stroke="#8a6a20" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="108,86 132,86" fill="none" stroke="#8a6a20" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,14 120,56" fill="none" stroke="#8e8e8e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><text x="160" y="40" font-size="10.5" fill="#1d1d1b" text-anchor="start" font-weight="400">220 °C PLA</text><text x="160" y="56" font-size="10.5" fill="#1d1d1b" text-anchor="start" font-weight="400">240 °C PETG</text><text x="160" y="90" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">sink in,</text><text x="160" y="104" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">finish flush</text></svg></div><p>Iron at 220 °C (PLA) or 240 °C (PETG). Stand the insert on the hole and let it sink with light pressure until flush. Two screw posts at the top corners, two button-carrier posts either side of the buttons.</p></div></details></div></li>
+</ul>
+<h3>Wire</h3><p class="cut">Cut list (28–30 AWG silicone, 1 cm spare included; trim at fit-up): <span class="wsw" style="background:#1d1d1b"></span>Black 38.5 cm · <span class="wsw" style="background:#c0392b"></span>Red 21 cm · <span class="wsw" style="background:#d4a017"></span>Yellow 14 cm · <span class="wsw" style="background:#2e8b57"></span>Green 14 cm · <span class="wsw" style="background:#2f6fb5"></span>Blue 48 cm</p><ul class="steps">
+<li><div class="srow"><input type="checkbox" id="s11" aria-label="Prepare the OLED pins done"><details><summary>Prepare the OLED pins</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Prepare the OLED pins"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="60" y="50" width="110" height="70" rx="6" fill="#1f3b5c" stroke="none" stroke-width="1.5" /><text x="115.0" y="110" font-size="9.5" fill="#cfe0f5" text-anchor="middle" font-weight="400">OLED, back</text><rect x="79" y="38" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="82" y="66" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">GND</text><rect x="101" y="38" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="104" y="66" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">VCC</text><rect x="123" y="38" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="126" y="66" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">SCL</text><rect x="145" y="38" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="148" y="66" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">SDA</text><polyline points="70,38 78,38" fill="none" stroke="#b5541b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="70,52 78,52" fill="none" stroke="#b5541b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="64" y="49" font-size="9.5" fill="#b5541b" text-anchor="end" font-weight="400">≈ 2 mm</text><text x="14" y="22" font-size="10.5" fill="#1d1d1b" text-anchor="start" font-weight="400">No hub: the 4 pins are the junction</text><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Trim · flux · tin each stub</text></svg></div><p>No hub: the OLED&#x27;s 4 pins are the junction for GND, VCC, SDA and SCL. Trim them to ≈ 2 mm, flux and tin each stub. Each stub will take 2–3 wires: twist and tin those wires together first, then solder them on as one.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s12" aria-label="NFC board wires done"><details><summary>NFC board wires</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Wire the NFC board"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="40" width="100" height="70" rx="6" fill="#7b3fa0" stroke="none" stroke-width="1.5" /><text x="70" y="80" font-size="10.5" fill="#fff" text-anchor="middle" font-weight="400">NFC board</text><rect x="14" y="70" width="12" height="10" rx="2" fill="#d9d9d9" stroke="none" stroke-width="1.5" /><polyline points="14,70 26,80" fill="none" stroke="#b5541b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="26,70 14,80" fill="none" stroke="#b5541b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="114" y="70" width="12" height="10" rx="2" fill="#d9d9d9" stroke="none" stroke-width="1.5" /><polyline points="114,70 126,80" fill="none" stroke="#b5541b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="126,70 114,80" fill="none" stroke="#b5541b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,50 200,50" fill="none" stroke="#c0392b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,62 200,62" fill="none" stroke="#1d1d1b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,74 200,74" fill="none" stroke="#d4a017" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,86 200,86" fill="none" stroke="#2e8b57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="206" y="54" font-size="9" fill="#c0392b" text-anchor="start" font-weight="400">VIN</text><text x="206" y="66" font-size="9" fill="#1d1d1b" text-anchor="start" font-weight="400">GND</text><text x="206" y="78" font-size="9" fill="#d4a017" text-anchor="start" font-weight="400">SDA</text><text x="206" y="90" font-size="9" fill="#2e8b57" text-anchor="start" font-weight="400">SCL</text><text x="20" y="136" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Sockets off · 4 wires, 10 cm → OLED pins</text></svg></div><p>Flux the socket joints, then lever both STEMMA QT sockets off with the iron. Solder 4 wires into the header holes VIN, GND, SDA, SCL (leave any other holes empty), fed in from the chip side and soldered there; snip anything poking through flush so the plain side lies flat in the bay. 10 cm so the back plate can lie beside the case. Their other ends go on the OLED pins in the OLED step.</p></div><ul class="wires"><li><span class="wsw" style="background:#c0392b"></span><span class="wft">NFC VIN → OLED VCC</span><span class="wln">10 cm</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">NFC GND → OLED GND</span><span class="wln">10 cm</span></li><li><span class="wsw" style="background:#d4a017"></span><span class="wft">NFC SDA → OLED SDA</span><span class="wln">10 cm</span></li><li><span class="wsw" style="background:#2e8b57"></span><span class="wft">NFC SCL → OLED SCL</span><span class="wln">10 cm</span></li></ul></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s13" aria-label="XIAO underside: battery divider done"><details><summary>XIAO underside: battery divider</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit the battery divider: resistors past the end of the XIAO, a short wire to D1"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="34" width="120" height="92" rx="8" fill="#1f3b5c" stroke="none" stroke-width="1.5" /><rect x="12" y="64" width="12" height="32" rx="2" fill="#b8bcc2" stroke="none" stroke-width="1.5" /><text x="80" y="30" font-size="10" fill="#6b6a65" text-anchor="middle" font-weight="400">XIAO underside</text><circle cx="32" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="49" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="66" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="83" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="100" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="117" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="134" cy="126" r="3" fill="#d4b26a" stroke="none" stroke-width="1.5"/><text x="49" y="120" font-size="9" fill="#e9eef5" text-anchor="middle" font-weight="600">D1</text><circle cx="49" cy="126" r="4.2" fill="none" stroke="#2f6fb5" stroke-width="2"/><rect x="112" y="58" width="18" height="12" rx="2" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="121" y="54" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="400">BAT+</text><rect x="112" y="84" width="18" height="12" rx="2" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="121" y="108" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="400">BAT−</text><polyline points="130,64 150,64" fill="none" stroke="#7b3fa0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="150" y="58" width="26" height="12" rx="3" fill="#fffdf8" stroke="#7b3fa0" stroke-width="2" /><polyline points="176,64 196,64 196,76" fill="none" stroke="#7b3fa0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="196" cy="78" r="3.5" fill="#2f6fb5" stroke="none" stroke-width="1.5"/><polyline points="196,80 196,90 176,90" fill="none" stroke="#1d1d1b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="150" y="84" width="26" height="12" rx="3" fill="#fffdf8" stroke="#1d1d1b" stroke-width="2" /><polyline points="150,90 130,90" fill="none" stroke="#1d1d1b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="163" y="52" font-size="9" fill="#1d1d1b" text-anchor="middle" font-weight="400">220 kΩ</text><text x="163" y="110" font-size="9" fill="#1d1d1b" text-anchor="middle" font-weight="400">220 kΩ</text><polyline points="196,78 214,78 214,138 49,138 49,130" fill="none" stroke="#2f6fb5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="132" y="148" font-size="9.5" fill="#2f6fb5" text-anchor="middle" font-weight="400">short blue wire → D1</text></svg></div><p>Flux and tin BAT+, BAT− and D1. Resistor 1 (220 kΩ): one leg → BAT+. Twist its other leg with one leg of resistor 2 and the stripped end of a short blue wire, and solder: the middle joint. Trim the spare leg. Run the wire along the XIAO&#x27;s edge to the D1 pad (2nd pad from the USB end). Wrap the joint in a sliver of electrical tape. Resistor 2&#x27;s free leg → BAT− (ground). Resistor bodies sit just past the end of the XIAO, not under it (only ≈ 1 mm above the battery). Any matching pair 100–470 kΩ works; no capacitor needed. The battery comes last.</p></div><ul class="wires"><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">middle joint → D1</span><span class="wln">4 cm</span></li></ul></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s14" aria-label="XIAO top wires done"><details><summary>XIAO top wires</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Wire the XIAO's top pads"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="85" y="45" width="70" height="56" rx="6" fill="#1f3b5c" stroke="none" stroke-width="1.5" /><rect x="78" y="64.0" width="9" height="18" rx="2" fill="#b8bcc2" stroke="none" stroke-width="1.5" /><circle cx="95.0" cy="49" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="95.0" cy="97" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="107.5" cy="49" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="107.5" cy="97" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="120.0" cy="49" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="120.0" cy="97" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="132.5" cy="49" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="132.5" cy="97" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="145.0" cy="49" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><circle cx="145.0" cy="97" r="2.4" fill="#d4b26a" stroke="none" stroke-width="1.5"/><text x="120.0" y="77.0" font-size="10" fill="#e9eef5" text-anchor="middle" font-weight="600">XIAO</text><polyline points="90,45 90,38 40,38" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="105,45 105,32 40,32" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="120,45 120,26 40,26" fill="none" stroke="#d4a017" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="135,45 135,20 40,20" fill="none" stroke="#2e8b57" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="95,101 95,108 210,108" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="110,101 110,114 210,114" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="125,101 125,120 210,120" fill="none" stroke="#1d1d1b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="140,101 140,126 210,126" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Tin pads first · wires leave flat, sideways</text></svg></div><p>Dab flux on the pads, tin them, then add each wire. Wires leave sideways, flat: D0 piezo · D2, D3, D7 dial · D4/D5 → OLED SDA/SCL · D6, D9, D10 buttons · D8 lock switch · GND, 3V3 → OLED GND/VCC.</p></div><ul class="wires"><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D0 → piezo + (100 Ω inline)</span><span class="wln">5 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D2 → dial A</span><span class="wln">6 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D3 → dial push</span><span class="wln">6 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D7 → dial B</span><span class="wln">6 cm</span></li><li><span class="wsw" style="background:#d4a017"></span><span class="wft">D4 → OLED SDA</span><span class="wln">4 cm</span></li><li><span class="wsw" style="background:#2e8b57"></span><span class="wft">D5 → OLED SCL</span><span class="wln">4 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D6 → Fall</span><span class="wln">6 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D9 → Flash</span><span class="wln">4 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D10 → Tick</span><span class="wln">4 cm</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D8 → lock switch middle</span><span class="wln">7 cm</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">GND → OLED GND</span><span class="wln">4 cm</span></li><li><span class="wsw" style="background:#c0392b"></span><span class="wft">3V3 → OLED VCC</span><span class="wln">4 cm</span></li></ul></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s16" aria-label="OLED pins done"><details><summary>OLED pins</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Wire the OLED pins: 2–3 wires per pin"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="64" y="64" width="120" height="62" rx="6" fill="#1f3b5c" stroke="none" stroke-width="1.5" /><text x="124.0" y="116" font-size="9.5" fill="#cfe0f5" text-anchor="middle" font-weight="400">OLED, back</text><rect x="83" y="52" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="86" y="80" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">GND</text><rect x="105" y="52" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="108" y="80" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">VCC</text><rect x="127" y="52" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="130" y="80" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">SCL</text><rect x="149" y="52" width="6" height="14" rx="1" fill="#d4b26a" stroke="none" stroke-width="1.5" /><text x="152" y="80" font-size="8.5" fill="#e9eef5" text-anchor="middle" font-weight="600">SDA</text><polyline points="78,18 86,50" fill="none" stroke="#1d1d1b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="94,18 86,50" fill="none" stroke="#1d1d1b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="100,18 108,50" fill="none" stroke="#c0392b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="116,18 108,50" fill="none" stroke="#c0392b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="122,18 130,50" fill="none" stroke="#2e8b57" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="138,18 130,50" fill="none" stroke="#2e8b57" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="144,18 152,50" fill="none" stroke="#d4a017" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="160,18 152,50" fill="none" stroke="#d4a017" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="14" y="30" font-size="9.5" fill="#6b6a65" text-anchor="start" font-weight="400">XIAO</text><text x="14" y="44" font-size="9.5" fill="#6b6a65" text-anchor="start" font-weight="400">+ NFC</text><text x="192" y="84" font-size="10" fill="#1d1d1b" text-anchor="start" font-weight="400">2–3</text><text x="192" y="98" font-size="10" fill="#1d1d1b" text-anchor="start" font-weight="400">wires</text><text x="192" y="112" font-size="10" fill="#1d1d1b" text-anchor="start" font-weight="400">per pin</text><text x="14" y="144" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Twist + tin each group, then solder</text></svg></div><p>Twist and tin each group, then solder it to its stub: GND ← XIAO GND + NFC GND · VCC ← XIAO 3V3 + NFC VIN · SDA ← D4 + NFC SDA · SCL ← D5 + NFC SCL. The ground-rail and lock wires join GND and VCC later. A sliver of electrical tape between neighbouring stubs. Drop the OLED into its corner guides; hot glue on two corners.</p></div><ul class="wires"><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">XIAO GND + NFC GND → OLED GND</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#c0392b"></span><span class="wft">XIAO 3V3 + NFC VIN → OLED VCC</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#d4a017"></span><span class="wft">D4 + NFC SDA → OLED SDA</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#2e8b57"></span><span class="wft">D5 + NFC SCL → OLED SCL</span><span class="wln">cut earlier</span></li></ul></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s15" aria-label="XIAO onto the OLED done"><details><summary>XIAO onto the OLED</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit the XIAO onto the OLED"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="24" width="200" height="10" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><text x="226" y="20" font-size="9" fill="#6b6a65" text-anchor="end" font-weight="400">face</text><rect x="40" y="34" width="150" height="14" rx="2" fill="#14233a" stroke="none" stroke-width="1.5" /><text x="115" y="45" font-size="9.5" fill="#cfe0f5" text-anchor="middle" font-weight="400">OLED</text><rect x="40" y="48" width="150" height="4" rx="1" fill="#e0a040" stroke="none" stroke-width="1.5" /><rect x="40" y="52" width="150" height="3" rx="1" fill="#bfbfbf" stroke="none" stroke-width="1.5" /><rect x="40" y="55" width="110" height="26" rx="3" fill="#1f3b5c" stroke="none" stroke-width="1.5" /><text x="95" y="72" font-size="10" fill="#e9eef5" text-anchor="middle" font-weight="400">XIAO</text><rect x="24" y="62" width="16" height="14" rx="2" fill="#b8bcc2" stroke="none" stroke-width="1.5" /><rect x="10" y="24" width="10" height="100" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Electrical tape + thin tape: 0.45 mm gap</text></svg></div><p>Slide the USB-C socket into the collar in the left wall and lower the board onto the new ledge, between the two cheeks: the board&#x27;s USB end is now located and clamped between ledge and OLED. One layer of PVC electrical tape over the XIAO&#x27;s shield, thin double-sided tape on that (not foam; both together under 0.45 mm): it only stops the far end lifting now. Plug a cable in and out once: nothing should move.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s17" aria-label="Dial done"><details><summary>Dial</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit the dial"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="70" width="200" height="10" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="80" y="80" width="80" height="12" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="80" y="92" width="8" height="14" rx="1" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="152" y="92" width="8" height="14" rx="1" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="88" y="92" width="64" height="36" rx="2" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><text x="120" y="114" font-size="9.5" fill="#eee" text-anchor="middle" font-weight="400">body</text><rect x="110" y="52" width="20" height="40" rx="1" fill="#8e8e8e" stroke="none" stroke-width="1.5" /><rect x="102" y="62" width="36" height="8" rx="1" fill="#5a5a5a" stroke="none" stroke-width="1.5" /><rect x="95" y="30" width="50" height="22" rx="4" fill="#3b3b3b" stroke="none" stroke-width="1.5" /><text x="150" y="46" font-size="10" fill="#1d1d1b" text-anchor="start" font-weight="400">knob</text><text x="166" y="66" font-size="10" fill="#6b6a65" text-anchor="start" font-weight="400">nut</text><text x="166" y="102" font-size="10" fill="#6b6a65" text-anchor="start" font-weight="400">socket</text><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Section · body square in its socket</text></svg></div><p>Body into the square socket with the legs pointing sideways: 3 pins (A, C, B) to the left, towards the XIAO; 2 push pins to the right, towards the right wall. Not top or bottom: there&#x27;s no room for legs there. Thread through the face, nut on (2.5 mm of thread shows). A → D2, B → D7, push → D3, C + the other push leg linked → a wire left long for the ground rail (solder it in the button-carrier step). Knob on last. On the XIAO ESP32C6 a turn of the dial wakes it from sleep, not a press.</p></div><ul class="wires"><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D2 → dial A</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D7 → dial B</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D3 → dial push</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">dial C → other push leg (link)</span><span class="wln">1.5 cm</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">dial C → ground rail</span><span class="wln">5 cm</span></li></ul><div class="fig scroll" style="margin-top:8px"><div style="min-width:560px"><svg viewBox="0 0 680 320" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Dial pins: 3-pin row faces the OLED: A to D2, C (middle) to the ground rail and linked to one push pin, B to D7. 2-pin row faces the lock wall: push to D3.">
+<rect width="680" height="320" rx="10" fill="#fbf9f4"/>
+<text x="110" y="40" font-size="12.5" fill="#6b6a65" text-anchor="start" font-weight="400" dominant-baseline="central">3-pin side → faces the OLED</text>
+<text x="400" y="40" font-size="12.5" fill="#6b6a65" text-anchor="start" font-weight="400" dominant-baseline="central">2-pin side → faces the lock wall</text>
+<rect x="280" y="70" width="140" height="140" rx="8" fill="#2a2a2a"/>
+<circle cx="350" cy="140" r="30" fill="#5a5a5a"/><circle cx="350" cy="140" r="12" fill="#9a9a9a"/>
+<text x="350" y="192" font-size="11" fill="#d9d9d9" text-anchor="middle" font-weight="400" dominant-baseline="central">dial body</text>
+<polyline points="266,100 200,100" fill="none" stroke="#2f6fb5" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="266,140 200,140" fill="none" stroke="#1d1d1b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="266,180 200,180" fill="none" stroke="#2f6fb5" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="240,140 240,245 460,245 460,170 434,170" fill="none" stroke="#1d1d1b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240" cy="140" r="4.5" fill="#1d1d1b"/>
+<polyline points="434,110 490,110" fill="none" stroke="#2f6fb5" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="272" cy="100" r="7" fill="#d4b26a" stroke="#8a6a20" stroke-width="1"/>
+<circle cx="272" cy="140" r="7" fill="#d4b26a" stroke="#8a6a20" stroke-width="1"/>
+<circle cx="272" cy="180" r="7" fill="#d4b26a" stroke="#8a6a20" stroke-width="1"/>
+<circle cx="428" cy="110" r="7" fill="#d4b26a" stroke="#8a6a20" stroke-width="1"/>
+<circle cx="428" cy="170" r="7" fill="#d4b26a" stroke="#8a6a20" stroke-width="1"/>
+<text x="192" y="100" font-size="14" fill="#1d1d1b" text-anchor="end" font-weight="600" dominant-baseline="central">A → D2</text>
+<text x="192" y="140" font-size="14" fill="#1d1d1b" text-anchor="end" font-weight="600" dominant-baseline="central">C → ground rail</text>
+<text x="192" y="180" font-size="14" fill="#1d1d1b" text-anchor="end" font-weight="600" dominant-baseline="central">B → D7</text>
+<text x="498" y="110" font-size="14" fill="#1d1d1b" text-anchor="start" font-weight="600" dominant-baseline="central">Push → D3</text>
+<text x="474" y="170" font-size="14" fill="#1d1d1b" text-anchor="start" font-weight="600" dominant-baseline="central">Push, linked to C</text>
+<text x="350" y="268" font-size="12" fill="#6b6a65" text-anchor="middle" font-weight="400" dominant-baseline="central">Black = ground · blue = signal to a XIAO pad</text>
+<text x="350" y="292" font-size="12" fill="#6b6a65" text-anchor="middle" font-weight="400" dominant-baseline="central">C is always the middle pin. If the dial counts backwards, swap A and B.</text>
+</svg></div></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s18" aria-label="Button carrier done"><details><summary>Button carrier</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit the button carrier"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="14" y="50" width="212" height="48" rx="6" fill="#dcd6c8" stroke="#8a857b" stroke-width="1.5" /><rect x="38" y="52" width="44" height="44" rx="4" fill="#e8c547" stroke="none" stroke-width="1.5" opacity="0.6"/><rect x="98" y="52" width="44" height="44" rx="4" fill="#5fb36b" stroke="none" stroke-width="1.5" opacity="0.6"/><rect x="158" y="52" width="44" height="44" rx="4" fill="#d9534f" stroke="none" stroke-width="1.5" opacity="0.6"/><text x="60" y="79" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="600">Flash</text><text x="120" y="79" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="600">Tick</text><text x="180" y="79" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="600">Fall</text><polyline points="36,86 212,86" fill="none" stroke="#1d1d1b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 3"/><polyline points="39,62 39,34" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="99,62 99,34" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="159,62 159,34" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="43" y="32" font-size="9.5" fill="#2f6fb5" text-anchor="start" font-weight="400">D9</text><text x="103" y="32" font-size="9.5" fill="#2f6fb5" text-anchor="start" font-weight="400">D10</text><text x="163" y="32" font-size="9.5" fill="#2f6fb5" text-anchor="start" font-weight="400">D6</text><circle cx="24" cy="74" r="5" fill="#fbf9f4" stroke="#b5541b" stroke-width="2"/><circle cx="216" cy="74" r="5" fill="#fbf9f4" stroke="#b5541b" stroke-width="2"/><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Ground in the groove · wires in the channel</text></svg></div><p>Cut the plastic pegs off the button bases. Print compact-button-carrier-raised-2.0 (middle 2 mm nearer the lid, needed once the pegs are off). Push each button&#x27;s 4 legs through from the front; bend them over slightly. Back pocket: bare copper (sanded, fluxed, tinned) in the groove along the lower legs = ground rail, flux each leg so each joint takes ≈ 2 s. Wires from the coloured legs: Flash upper-right → D9, Tick upper-left → D10, Fall upper-left → D6 (under the bridge). Run them along the channel under the lip and out of the exit gap towards the XIAO, with a ground lead from the rail to the OLED GND pin. Then solder the dial&#x27;s ground wire to the rail (anywhere along it). The lip and the bottom rib stiffen the middle; keep wires inside them. Bolt in with 2 × M2</p></div><ul class="wires"><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D9 → Flash upper-right</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D10 → Tick upper-left</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D6 → Fall upper-left</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">ground rail → OLED GND</span><span class="wln">7 cm</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">dial C wire → ground rail</span><span class="wln">cut earlier</span></li></ul><div class="fig scroll" style="margin-top:8px"><div style="min-width:560px"><?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="500.278652pt" height="230.616pt" viewBox="0 0 500.278652 230.616" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-18T13:22:59.883524</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 230.616 
+L 500.278652 230.616 
+L 500.278652 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 36.0288 71.98382 
+L 464.249852 71.98382 
+Q 476.396818 71.98382 476.396818 84.130787 
+L 476.396818 162.681169 
+Q 476.396818 174.828135 464.249852 174.828135 
+L 36.0288 174.828135 
+Q 23.881834 174.828135 23.881834 162.681169 
+L 23.881834 84.130787 
+Q 23.881834 71.98382 36.0288 71.98382 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #efe7da; stroke: #6b6a65; stroke-width: 1.2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 66.315236 71.98382 
+L 433.963416 71.98382 
+L 433.963416 174.828135 
+L 66.315236 174.828135 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #f8f4ec; stroke: #9a9488; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 455.827955 113.688404 
+C 458.405086 113.688404 460.87701 114.712309 462.699317 116.534616 
+C 464.521623 118.356922 465.545528 120.828847 465.545528 123.405978 
+C 465.545528 125.983108 464.521623 128.455033 462.699317 130.277339 
+C 460.87701 132.099646 458.405086 133.123551 455.827955 133.123551 
+C 453.250825 133.123551 450.7789 132.099646 448.956593 130.277339 
+C 447.134287 128.455033 446.110382 125.983108 446.110382 123.405978 
+C 446.110382 120.828847 447.134287 118.356922 448.956593 116.534616 
+C 450.7789 114.712309 453.250825 113.688404 455.827955 113.688404 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #b5541b; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 44.450697 113.688404 
+C 47.027827 113.688404 49.499752 114.712309 51.322058 116.534616 
+C 53.144365 118.356922 54.16827 120.828847 54.16827 123.405978 
+C 54.16827 125.983108 53.144365 128.455033 51.322058 130.277339 
+C 49.499752 132.099646 47.027827 133.123551 44.450697 133.123551 
+C 41.873566 133.123551 39.401641 132.099646 37.579335 130.277339 
+C 35.757028 128.455033 34.733124 125.983108 34.733124 123.405978 
+C 34.733124 120.828847 35.757028 118.356922 37.579335 116.534616 
+C 39.401641 114.712309 41.873566 113.688404 44.450697 113.688404 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #b5541b; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 363.511011 71.98382 
+L 433.963416 71.98382 
+L 433.963416 78.462202 
+L 363.511011 78.462202 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #b5a58c"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 66.315236 71.98382 
+L 311.683955 71.98382 
+L 311.683955 78.462202 
+L 66.315236 78.462202 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #b5a58c"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 66.315236 165.110562 
+L 433.963416 165.110562 
+L 433.963416 174.828135 
+L 66.315236 174.828135 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #b5a58c"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 237.99236 78.462202 
+L 258.237303 78.462202 
+L 258.237303 91.823865 
+L 237.99236 91.823865 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #b5a58c; opacity: 0.9; stroke: #6b6a65; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 66.315236 140.006831 
+L 433.963416 140.006831 
+L 433.963416 147.295011 
+L 66.315236 147.295011 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #1d1d1b"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 424.164863 95.872854 
+C 426.097711 95.872854 427.951654 96.640783 429.318384 98.007512 
+C 430.685114 99.374242 431.453043 101.228186 431.453043 103.161034 
+C 431.453043 105.093882 430.685114 106.947825 429.318384 108.314555 
+C 427.951654 109.681285 426.097711 110.449213 424.164863 110.449213 
+C 422.232015 110.449213 420.378071 109.681285 419.011342 108.314555 
+C 417.644612 106.947825 416.876683 105.093882 416.876683 103.161034 
+C 416.876683 101.228186 417.644612 99.374242 419.011342 98.007512 
+C 420.378071 96.640783 422.232015 95.872854 424.164863 95.872854 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 424.164863 136.362742 
+C 426.097711 136.362742 427.951654 137.13067 429.318384 138.4974 
+C 430.685114 139.86413 431.453043 141.718073 431.453043 143.650921 
+C 431.453043 145.583769 430.685114 147.437713 429.318384 148.804443 
+C 427.951654 150.171173 426.097711 150.939101 424.164863 150.939101 
+C 422.232015 150.939101 420.378071 150.171173 419.011342 148.804443 
+C 417.644612 147.437713 416.876683 145.583769 416.876683 143.650921 
+C 416.876683 141.718073 417.644612 139.86413 419.011342 138.4974 
+C 420.378071 137.13067 422.232015 136.362742 424.164863 136.362742 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 322.940144 95.872854 
+C 324.872992 95.872854 326.726935 96.640783 328.093665 98.007512 
+C 329.460395 99.374242 330.228324 101.228186 330.228324 103.161034 
+C 330.228324 105.093882 329.460395 106.947825 328.093665 108.314555 
+C 326.726935 109.681285 324.872992 110.449213 322.940144 110.449213 
+C 321.007296 110.449213 319.153352 109.681285 317.786622 108.314555 
+C 316.419893 106.947825 315.651964 105.093882 315.651964 103.161034 
+C 315.651964 101.228186 316.419893 99.374242 317.786622 98.007512 
+C 319.153352 96.640783 321.007296 95.872854 322.940144 95.872854 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #d4a017; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 322.940144 136.362742 
+C 324.872992 136.362742 326.726935 137.13067 328.093665 138.4974 
+C 329.460395 139.86413 330.228324 141.718073 330.228324 143.650921 
+C 330.228324 145.583769 329.460395 147.437713 328.093665 148.804443 
+C 326.726935 150.171173 324.872992 150.939101 322.940144 150.939101 
+C 321.007296 150.939101 319.153352 150.171173 317.786622 148.804443 
+C 316.419893 147.437713 315.651964 145.583769 315.651964 143.650921 
+C 315.651964 141.718073 316.419893 139.86413 317.786622 138.4974 
+C 319.153352 137.13067 321.007296 136.362742 322.940144 136.362742 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 300.751685 95.872854 
+C 302.684533 95.872854 304.538477 96.640783 305.905207 98.007512 
+C 307.271937 99.374242 308.039865 101.228186 308.039865 103.161034 
+C 308.039865 105.093882 307.271937 106.947825 305.905207 108.314555 
+C 304.538477 109.681285 302.684533 110.449213 300.751685 110.449213 
+C 298.818838 110.449213 296.964894 109.681285 295.598164 108.314555 
+C 294.231434 106.947825 293.463506 105.093882 293.463506 103.161034 
+C 293.463506 101.228186 294.231434 99.374242 295.598164 98.007512 
+C 296.964894 96.640783 298.818838 95.872854 300.751685 95.872854 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #2e8b57; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 300.751685 136.362742 
+C 302.684533 136.362742 304.538477 137.13067 305.905207 138.4974 
+C 307.271937 139.86413 308.039865 141.718073 308.039865 143.650921 
+C 308.039865 145.583769 307.271937 147.437713 305.905207 148.804443 
+C 304.538477 150.171173 302.684533 150.939101 300.751685 150.939101 
+C 298.818838 150.939101 296.964894 150.171173 295.598164 148.804443 
+C 294.231434 147.437713 293.463506 145.583769 293.463506 143.650921 
+C 293.463506 141.718073 294.231434 139.86413 295.598164 138.4974 
+C 296.964894 137.13067 298.818838 136.362742 300.751685 136.362742 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 199.526966 95.872854 
+C 201.459814 95.872854 203.313758 96.640783 204.680488 98.007512 
+C 206.047217 99.374242 206.815146 101.228186 206.815146 103.161034 
+C 206.815146 105.093882 206.047217 106.947825 204.680488 108.314555 
+C 203.313758 109.681285 201.459814 110.449213 199.526966 110.449213 
+C 197.594118 110.449213 195.740175 109.681285 194.373445 108.314555 
+C 193.006715 106.947825 192.238787 105.093882 192.238787 103.161034 
+C 192.238787 101.228186 193.006715 99.374242 194.373445 98.007512 
+C 195.740175 96.640783 197.594118 95.872854 199.526966 95.872854 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 199.526966 136.362742 
+C 201.459814 136.362742 203.313758 137.13067 204.680488 138.4974 
+C 206.047217 139.86413 206.815146 141.718073 206.815146 143.650921 
+C 206.815146 145.583769 206.047217 147.437713 204.680488 148.804443 
+C 203.313758 150.171173 201.459814 150.939101 199.526966 150.939101 
+C 197.594118 150.939101 195.740175 150.171173 194.373445 148.804443 
+C 193.006715 147.437713 192.238787 145.583769 192.238787 143.650921 
+C 192.238787 141.718073 193.006715 139.86413 194.373445 138.4974 
+C 195.740175 137.13067 197.594118 136.362742 199.526966 136.362742 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 177.338508 95.872854 
+C 179.271356 95.872854 181.125299 96.640783 182.492029 98.007512 
+C 183.858759 99.374242 184.626688 101.228186 184.626688 103.161034 
+C 184.626688 105.093882 183.858759 106.947825 182.492029 108.314555 
+C 181.125299 109.681285 179.271356 110.449213 177.338508 110.449213 
+C 175.40566 110.449213 173.551716 109.681285 172.184987 108.314555 
+C 170.818257 106.947825 170.050328 105.093882 170.050328 103.161034 
+C 170.050328 101.228186 170.818257 99.374242 172.184987 98.007512 
+C 173.551716 96.640783 175.40566 95.872854 177.338508 95.872854 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #c0392b; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 177.338508 136.362742 
+C 179.271356 136.362742 181.125299 137.13067 182.492029 138.4974 
+C 183.858759 139.86413 184.626688 141.718073 184.626688 143.650921 
+C 184.626688 145.583769 183.858759 147.437713 182.492029 148.804443 
+C 181.125299 150.171173 179.271356 150.939101 177.338508 150.939101 
+C 175.40566 150.939101 173.551716 150.171173 172.184987 148.804443 
+C 170.818257 147.437713 170.050328 145.583769 170.050328 143.650921 
+C 170.050328 141.718073 170.818257 139.86413 172.184987 138.4974 
+C 173.551716 137.13067 175.40566 136.362742 177.338508 136.362742 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 76.113789 95.872854 
+C 78.046637 95.872854 79.90058 96.640783 81.26731 98.007512 
+C 82.63404 99.374242 83.401969 101.228186 83.401969 103.161034 
+C 83.401969 105.093882 82.63404 106.947825 81.26731 108.314555 
+C 79.90058 109.681285 78.046637 110.449213 76.113789 110.449213 
+C 74.180941 110.449213 72.326997 109.681285 70.960267 108.314555 
+C 69.593538 106.947825 68.825609 105.093882 68.825609 103.161034 
+C 68.825609 101.228186 69.593538 99.374242 70.960267 98.007512 
+C 72.326997 96.640783 74.180941 95.872854 76.113789 95.872854 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 76.113789 136.362742 
+C 78.046637 136.362742 79.90058 137.13067 81.26731 138.4974 
+C 82.63404 139.86413 83.401969 141.718073 83.401969 143.650921 
+C 83.401969 145.583769 82.63404 147.437713 81.26731 148.804443 
+C 79.90058 150.171173 78.046637 150.939101 76.113789 150.939101 
+C 74.180941 150.939101 72.326997 150.171173 70.960267 148.804443 
+C 69.593538 147.437713 68.825609 145.583769 68.825609 143.650921 
+C 68.825609 141.718073 69.593538 139.86413 70.960267 138.4974 
+C 72.326997 137.13067 74.180941 136.362742 76.113789 136.362742 
+z
+" clip-path="url(#paa90d4163b)" style="fill: #ffffff; stroke: #6b4a12; stroke-linejoin: miter"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 322.940144 103.161034 
+L 322.940144 84.940584 
+L 350.554247 84.940584 
+L 350.554247 19.346966 
+" clip-path="url(#paa90d4163b)" style="fill: none; stroke: #d4a017; stroke-width: 2.2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 300.751685 103.161034 
+L 300.751685 88.584674 
+L 337.597483 88.584674 
+L 337.597483 31.493933 
+" clip-path="url(#paa90d4163b)" style="fill: none; stroke: #2e8b57; stroke-width: 2.2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 177.338508 103.161034 
+L 177.338508 92.228764 
+L 324.640719 92.228764 
+L 324.640719 43.640899 
+" clip-path="url(#paa90d4163b)" style="fill: none; stroke: #c0392b; stroke-width: 2.2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 381.650481 143.650921 
+L 381.650481 97.897348 
+L 361.891416 97.897348 
+L 361.891416 43.640899 
+" clip-path="url(#paa90d4163b)" style="fill: none; stroke-dasharray: 8.8,4.4; stroke-dashoffset: 0; stroke: #1d1d1b; stroke-width: 2.2"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 248.114831 179.686921 
+L 248.114831 96.277753 
+" clip-path="url(#paa90d4163b)" style="fill: none; stroke: #9a9488; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="text_1">
+    <!-- rib -->
+    <g style="fill: #6b6a65" transform="translate(389.946046 186.165303) scale(0.09 -0.09)">
+     <defs>
+      <path id="DejaVuSans-55" d="M 2631 2963 
+Q 2534 3019 2420 3045 
+Q 2306 3072 2169 3072 
+Q 1681 3072 1420 2755 
+Q 1159 2438 1159 1844 
+L 1159 0 
+L 581 0 
+L 581 3500 
+L 1159 3500 
+L 1159 2956 
+Q 1341 3275 1631 3429 
+Q 1922 3584 2338 3584 
+Q 2397 3584 2469 3576 
+Q 2541 3569 2628 3553 
+L 2631 2963 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-4c" d="M 603 3500 
+L 1178 3500 
+L 1178 0 
+L 603 0 
+L 603 3500 
+z
+M 603 4863 
+L 1178 4863 
+L 1178 4134 
+L 603 4134 
+L 603 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-45" d="M 3116 1747 
+Q 3116 2381 2855 2742 
+Q 2594 3103 2138 3103 
+Q 1681 3103 1420 2742 
+Q 1159 2381 1159 1747 
+Q 1159 1113 1420 752 
+Q 1681 391 2138 391 
+Q 2594 391 2855 752 
+Q 3116 1113 3116 1747 
+z
+M 1159 2969 
+Q 1341 3281 1617 3432 
+Q 1894 3584 2278 3584 
+Q 2916 3584 3314 3078 
+Q 3713 2572 3713 1747 
+Q 3713 922 3314 415 
+Q 2916 -91 2278 -91 
+Q 1894 -91 1617 61 
+Q 1341 213 1159 525 
+L 1159 0 
+L 581 0 
+L 581 4863 
+L 1159 4863 
+L 1159 2969 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-55"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(41.109375 0)"/>
+     <use xlink:href="#DejaVuSans-45" transform="translate(68.890625 0)"/>
+    </g>
+   </g>
+   <g id="text_2">
+    <!-- Flash -->
+    <g style="fill: #6b6a65" transform="translate(361.760394 120.885433) scale(0.09 -0.09)">
+     <defs>
+      <path id="DejaVuSans-29" d="M 628 4666 
+L 3309 4666 
+L 3309 4134 
+L 1259 4134 
+L 1259 2759 
+L 3109 2759 
+L 3109 2228 
+L 1259 2228 
+L 1259 0 
+L 628 0 
+L 628 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-4f" d="M 603 4863 
+L 1178 4863 
+L 1178 0 
+L 603 0 
+L 603 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-44" d="M 2194 1759 
+Q 1497 1759 1228 1600 
+Q 959 1441 959 1056 
+Q 959 750 1161 570 
+Q 1363 391 1709 391 
+Q 2188 391 2477 730 
+Q 2766 1069 2766 1631 
+L 2766 1759 
+L 2194 1759 
+z
+M 3341 1997 
+L 3341 0 
+L 2766 0 
+L 2766 531 
+Q 2569 213 2275 61 
+Q 1981 -91 1556 -91 
+Q 1019 -91 701 211 
+Q 384 513 384 1019 
+Q 384 1609 779 1909 
+Q 1175 2209 1959 2209 
+L 2766 2209 
+L 2766 2266 
+Q 2766 2663 2505 2880 
+Q 2244 3097 1772 3097 
+Q 1472 3097 1187 3025 
+Q 903 2953 641 2809 
+L 641 3341 
+Q 956 3463 1253 3523 
+Q 1550 3584 1831 3584 
+Q 2591 3584 2966 3190 
+Q 3341 2797 3341 1997 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-56" d="M 2834 3397 
+L 2834 2853 
+Q 2591 2978 2328 3040 
+Q 2066 3103 1784 3103 
+Q 1356 3103 1142 2972 
+Q 928 2841 928 2578 
+Q 928 2378 1081 2264 
+Q 1234 2150 1697 2047 
+L 1894 2003 
+Q 2506 1872 2764 1633 
+Q 3022 1394 3022 966 
+Q 3022 478 2636 193 
+Q 2250 -91 1575 -91 
+Q 1294 -91 989 -36 
+Q 684 19 347 128 
+L 347 722 
+Q 666 556 975 473 
+Q 1284 391 1588 391 
+Q 1994 391 2212 530 
+Q 2431 669 2431 922 
+Q 2431 1156 2273 1281 
+Q 2116 1406 1581 1522 
+L 1381 1569 
+Q 847 1681 609 1914 
+Q 372 2147 372 2553 
+Q 372 3047 722 3315 
+Q 1072 3584 1716 3584 
+Q 2034 3584 2315 3537 
+Q 2597 3491 2834 3397 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-4b" d="M 3513 2113 
+L 3513 0 
+L 2938 0 
+L 2938 2094 
+Q 2938 2591 2744 2837 
+Q 2550 3084 2163 3084 
+Q 1697 3084 1428 2787 
+Q 1159 2491 1159 1978 
+L 1159 0 
+L 581 0 
+L 581 4863 
+L 1159 4863 
+L 1159 2956 
+Q 1366 3272 1645 3428 
+Q 1925 3584 2291 3584 
+Q 2894 3584 3203 3211 
+Q 3513 2838 3513 2113 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-29"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(57.515625 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(85.296875 0)"/>
+     <use xlink:href="#DejaVuSans-56" transform="translate(146.578125 0)"/>
+     <use xlink:href="#DejaVuSans-4b" transform="translate(198.671875 0)"/>
+    </g>
+   </g>
+   <g id="text_3">
+    <!-- Tick -->
+    <g style="fill: #6b6a65" transform="translate(241.199091 120.885433) scale(0.09 -0.09)">
+     <defs>
+      <path id="DejaVuSans-37" d="M -19 4666 
+L 3928 4666 
+L 3928 4134 
+L 2272 4134 
+L 2272 0 
+L 1638 0 
+L 1638 4134 
+L -19 4134 
+L -19 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-46" d="M 3122 3366 
+L 3122 2828 
+Q 2878 2963 2633 3030 
+Q 2388 3097 2138 3097 
+Q 1578 3097 1268 2742 
+Q 959 2388 959 1747 
+Q 959 1106 1268 751 
+Q 1578 397 2138 397 
+Q 2388 397 2633 464 
+Q 2878 531 3122 666 
+L 3122 134 
+Q 2881 22 2623 -34 
+Q 2366 -91 2075 -91 
+Q 1284 -91 818 406 
+Q 353 903 353 1747 
+Q 353 2603 823 3093 
+Q 1294 3584 2113 3584 
+Q 2378 3584 2631 3529 
+Q 2884 3475 3122 3366 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-4e" d="M 581 4863 
+L 1159 4863 
+L 1159 1991 
+L 2875 3500 
+L 3609 3500 
+L 1753 1863 
+L 3688 0 
+L 2938 0 
+L 1159 1709 
+L 1159 0 
+L 581 0 
+L 581 4863 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-37"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(58 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(85.78125 0)"/>
+     <use xlink:href="#DejaVuSans-4e" transform="translate(140.765625 0)"/>
+    </g>
+   </g>
+   <g id="text_4">
+    <!-- Fall -->
+    <g style="fill: #6b6a65" transform="translate(119.292711 120.885433) scale(0.09 -0.09)">
+     <use xlink:href="#DejaVuSans-29"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(48.34375 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(109.625 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(137.40625 0)"/>
+    </g>
+   </g>
+   <g id="text_5">
+    <!-- D9 Flash -->
+    <g style="fill: #d4a017" transform="translate(300.127446 15.445144) scale(0.095 -0.095)">
+     <defs>
+      <path id="DejaVuSans-Bold-27" d="M 1791 3756 
+L 1791 909 
+L 2222 909 
+Q 2959 909 3348 1275 
+Q 3738 1641 3738 2338 
+Q 3738 3031 3350 3393 
+Q 2963 3756 2222 3756 
+L 1791 3756 
+z
+M 588 4666 
+L 1856 4666 
+Q 2919 4666 3439 4514 
+Q 3959 4363 4331 4000 
+Q 4659 3684 4818 3271 
+Q 4978 2859 4978 2338 
+Q 4978 1809 4818 1395 
+Q 4659 981 4331 666 
+Q 3956 303 3431 151 
+Q 2906 0 1856 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-1c" d="M 641 103 
+L 641 966 
+Q 928 831 1190 764 
+Q 1453 697 1709 697 
+Q 2247 697 2547 995 
+Q 2847 1294 2900 1881 
+Q 2688 1725 2447 1647 
+Q 2206 1569 1925 1569 
+Q 1209 1569 770 1986 
+Q 331 2403 331 3084 
+Q 331 3838 820 4291 
+Q 1309 4744 2131 4744 
+Q 3044 4744 3544 4128 
+Q 4044 3513 4044 2388 
+Q 4044 1231 3459 570 
+Q 2875 -91 1856 -91 
+Q 1528 -91 1228 -42 
+Q 928 6 641 103 
+z
+M 2125 2350 
+Q 2441 2350 2600 2554 
+Q 2759 2759 2759 3169 
+Q 2759 3575 2600 3781 
+Q 2441 3988 2125 3988 
+Q 1809 3988 1650 3781 
+Q 1491 3575 1491 3169 
+Q 1491 2759 1650 2554 
+Q 1809 2350 2125 2350 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-3" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-29" d="M 588 4666 
+L 3834 4666 
+L 3834 3756 
+L 1791 3756 
+L 1791 2888 
+L 3713 2888 
+L 3713 1978 
+L 1791 1978 
+L 1791 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-4f" d="M 538 4863 
+L 1656 4863 
+L 1656 0 
+L 538 0 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-44" d="M 2106 1575 
+Q 1756 1575 1579 1456 
+Q 1403 1338 1403 1106 
+Q 1403 894 1545 773 
+Q 1688 653 1941 653 
+Q 2256 653 2472 879 
+Q 2688 1106 2688 1447 
+L 2688 1575 
+L 2106 1575 
+z
+M 3816 1997 
+L 3816 0 
+L 2688 0 
+L 2688 519 
+Q 2463 200 2181 54 
+Q 1900 -91 1497 -91 
+Q 953 -91 614 226 
+Q 275 544 275 1050 
+Q 275 1666 698 1953 
+Q 1122 2241 2028 2241 
+L 2688 2241 
+L 2688 2328 
+Q 2688 2594 2478 2717 
+Q 2269 2841 1825 2841 
+Q 1466 2841 1156 2769 
+Q 847 2697 581 2553 
+L 581 3406 
+Q 941 3494 1303 3539 
+Q 1666 3584 2028 3584 
+Q 2975 3584 3395 3211 
+Q 3816 2838 3816 1997 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-56" d="M 3272 3391 
+L 3272 2541 
+Q 2913 2691 2578 2766 
+Q 2244 2841 1947 2841 
+Q 1628 2841 1473 2761 
+Q 1319 2681 1319 2516 
+Q 1319 2381 1436 2309 
+Q 1553 2238 1856 2203 
+L 2053 2175 
+Q 2913 2066 3209 1816 
+Q 3506 1566 3506 1031 
+Q 3506 472 3093 190 
+Q 2681 -91 1863 -91 
+Q 1516 -91 1145 -36 
+Q 775 19 384 128 
+L 384 978 
+Q 719 816 1070 734 
+Q 1422 653 1784 653 
+Q 2113 653 2278 743 
+Q 2444 834 2444 1013 
+Q 2444 1163 2330 1236 
+Q 2216 1309 1875 1350 
+L 1678 1375 
+Q 931 1469 631 1722 
+Q 331 1975 331 2491 
+Q 331 3047 712 3315 
+Q 1094 3584 1881 3584 
+Q 2191 3584 2531 3537 
+Q 2872 3491 3272 3391 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-4b" d="M 4056 2131 
+L 4056 0 
+L 2931 0 
+L 2931 347 
+L 2931 1625 
+Q 2931 2084 2911 2256 
+Q 2891 2428 2841 2509 
+Q 2775 2619 2662 2680 
+Q 2550 2741 2406 2741 
+Q 2056 2741 1856 2470 
+Q 1656 2200 1656 1722 
+L 1656 0 
+L 538 0 
+L 538 4863 
+L 1656 4863 
+L 1656 2988 
+Q 1909 3294 2193 3439 
+Q 2478 3584 2822 3584 
+Q 3428 3584 3742 3212 
+Q 4056 2841 4056 2131 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-27"/>
+     <use xlink:href="#DejaVuSans-Bold-1c" transform="translate(83.015625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3" transform="translate(152.59375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-29" transform="translate(187.40625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-4f" transform="translate(255.71875 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-44" transform="translate(290 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-56" transform="translate(357.484375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-4b" transform="translate(417 0)"/>
+    </g>
+   </g>
+   <g id="text_6">
+    <!-- D10 Tick -->
+    <g style="fill: #2e8b57" transform="translate(287.44826 27.592111) scale(0.095 -0.095)">
+     <defs>
+      <path id="DejaVuSans-Bold-14" d="M 750 831 
+L 1813 831 
+L 1813 3847 
+L 722 3622 
+L 722 4441 
+L 1806 4666 
+L 2950 4666 
+L 2950 831 
+L 4013 831 
+L 4013 0 
+L 750 0 
+L 750 831 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-13" d="M 2944 2338 
+Q 2944 3213 2780 3570 
+Q 2616 3928 2228 3928 
+Q 1841 3928 1675 3570 
+Q 1509 3213 1509 2338 
+Q 1509 1453 1675 1090 
+Q 1841 728 2228 728 
+Q 2613 728 2778 1090 
+Q 2944 1453 2944 2338 
+z
+M 4147 2328 
+Q 4147 1169 3647 539 
+Q 3147 -91 2228 -91 
+Q 1306 -91 806 539 
+Q 306 1169 306 2328 
+Q 306 3491 806 4120 
+Q 1306 4750 2228 4750 
+Q 3147 4750 3647 4120 
+Q 4147 3491 4147 2328 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-37" d="M 31 4666 
+L 4331 4666 
+L 4331 3756 
+L 2784 3756 
+L 2784 0 
+L 1581 0 
+L 1581 3756 
+L 31 3756 
+L 31 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-4c" d="M 538 3500 
+L 1656 3500 
+L 1656 0 
+L 538 0 
+L 538 3500 
+z
+M 538 4863 
+L 1656 4863 
+L 1656 3950 
+L 538 3950 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-46" d="M 3366 3391 
+L 3366 2478 
+Q 3138 2634 2908 2709 
+Q 2678 2784 2431 2784 
+Q 1963 2784 1702 2511 
+Q 1441 2238 1441 1747 
+Q 1441 1256 1702 982 
+Q 1963 709 2431 709 
+Q 2694 709 2930 787 
+Q 3166 866 3366 1019 
+L 3366 103 
+Q 3103 6 2833 -42 
+Q 2563 -91 2291 -91 
+Q 1344 -91 809 395 
+Q 275 881 275 1747 
+Q 275 2613 809 3098 
+Q 1344 3584 2291 3584 
+Q 2566 3584 2833 3536 
+Q 3100 3488 3366 3391 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-4e" d="M 538 4863 
+L 1656 4863 
+L 1656 2216 
+L 2944 3500 
+L 4244 3500 
+L 2534 1894 
+L 4378 0 
+L 3022 0 
+L 1656 1459 
+L 1656 0 
+L 538 0 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-27"/>
+     <use xlink:href="#DejaVuSans-Bold-14" transform="translate(83.015625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-13" transform="translate(152.59375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3" transform="translate(222.171875 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-37" transform="translate(256.984375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-4c" transform="translate(325.203125 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-46" transform="translate(359.484375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-4e" transform="translate(418.765625 0)"/>
+    </g>
+   </g>
+   <g id="text_7">
+    <!-- D6 Fall -->
+    <g style="fill: #c0392b" transform="translate(283.930637 39.739077) scale(0.095 -0.095)">
+     <defs>
+      <path id="DejaVuSans-Bold-19" d="M 2316 2303 
+Q 2000 2303 1842 2098 
+Q 1684 1894 1684 1484 
+Q 1684 1075 1842 870 
+Q 2000 666 2316 666 
+Q 2634 666 2792 870 
+Q 2950 1075 2950 1484 
+Q 2950 1894 2792 2098 
+Q 2634 2303 2316 2303 
+z
+M 3803 4544 
+L 3803 3681 
+Q 3506 3822 3243 3889 
+Q 2981 3956 2731 3956 
+Q 2194 3956 1894 3657 
+Q 1594 3359 1544 2772 
+Q 1750 2925 1990 3001 
+Q 2231 3078 2516 3078 
+Q 3231 3078 3670 2659 
+Q 4109 2241 4109 1563 
+Q 4109 813 3618 361 
+Q 3128 -91 2303 -91 
+Q 1394 -91 895 523 
+Q 397 1138 397 2266 
+Q 397 3422 980 4083 
+Q 1563 4744 2578 4744 
+Q 2900 4744 3203 4694 
+Q 3506 4644 3803 4544 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-27"/>
+     <use xlink:href="#DejaVuSans-Bold-19" transform="translate(83.015625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3" transform="translate(152.59375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-29" transform="translate(187.40625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-44" transform="translate(249.859375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-4f" transform="translate(317.34375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-4f" transform="translate(351.625 0)"/>
+    </g>
+   </g>
+   <g id="text_8">
+    <!-- GND → OLED -->
+    <g style="fill: #1d1d1b" transform="translate(365.130607 36.379769) scale(0.1 -0.1)">
+     <defs>
+      <path id="DejaVuSans-Bold-2a" d="M 4781 347 
+Q 4331 128 3847 18 
+Q 3363 -91 2847 -91 
+Q 1681 -91 1000 561 
+Q 319 1213 319 2328 
+Q 319 3456 1012 4103 
+Q 1706 4750 2913 4750 
+Q 3378 4750 3804 4662 
+Q 4231 4575 4609 4403 
+L 4609 3438 
+Q 4219 3659 3833 3768 
+Q 3447 3878 3059 3878 
+Q 2341 3878 1952 3476 
+Q 1563 3075 1563 2328 
+Q 1563 1588 1938 1184 
+Q 2313 781 3003 781 
+Q 3191 781 3352 804 
+Q 3513 828 3641 878 
+L 3641 1784 
+L 2906 1784 
+L 2906 2591 
+L 4781 2591 
+L 4781 347 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-31" d="M 588 4666 
+L 1931 4666 
+L 3628 1466 
+L 3628 4666 
+L 4769 4666 
+L 4769 0 
+L 3425 0 
+L 1728 3200 
+L 1728 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-c1c" d="M 5050 2225 
+L 5050 1788 
+L 3822 559 
+L 3369 1013 
+L 3988 1631 
+L 366 1631 
+L 366 2381 
+L 3988 2381 
+L 3369 3000 
+L 3822 3453 
+L 5050 2225 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-32" d="M 2719 3878 
+Q 2169 3878 1866 3472 
+Q 1563 3066 1563 2328 
+Q 1563 1594 1866 1187 
+Q 2169 781 2719 781 
+Q 3272 781 3575 1187 
+Q 3878 1594 3878 2328 
+Q 3878 3066 3575 3472 
+Q 3272 3878 2719 3878 
+z
+M 2719 4750 
+Q 3844 4750 4481 4106 
+Q 5119 3463 5119 2328 
+Q 5119 1197 4481 553 
+Q 3844 -91 2719 -91 
+Q 1597 -91 958 553 
+Q 319 1197 319 2328 
+Q 319 3463 958 4106 
+Q 1597 4750 2719 4750 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-2f" d="M 588 4666 
+L 1791 4666 
+L 1791 909 
+L 3903 909 
+L 3903 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-28" d="M 588 4666 
+L 3834 4666 
+L 3834 3756 
+L 1791 3756 
+L 1791 2888 
+L 3713 2888 
+L 3713 1978 
+L 1791 1978 
+L 1791 909 
+L 3903 909 
+L 3903 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-2a"/>
+     <use xlink:href="#DejaVuSans-Bold-31" transform="translate(82.078125 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-27" transform="translate(165.765625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3" transform="translate(248.78125 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-c1c" transform="translate(283.59375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-3" transform="translate(367.390625 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-32" transform="translate(402.203125 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-2f" transform="translate(487.21875 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-28" transform="translate(550.9375 0)"/>
+     <use xlink:href="#DejaVuSans-Bold-27" transform="translate(619.25 0)"/>
+    </g>
+   </g>
+   <g id="text_9">
+    <!-- bridge -->
+    <g style="fill: #6b6a65" transform="translate(233.675456 186.165303) scale(0.09 -0.09)">
+     <defs>
+      <path id="DejaVuSans-47" d="M 2906 2969 
+L 2906 4863 
+L 3481 4863 
+L 3481 0 
+L 2906 0 
+L 2906 525 
+Q 2725 213 2448 61 
+Q 2172 -91 1784 -91 
+Q 1150 -91 751 415 
+Q 353 922 353 1747 
+Q 353 2572 751 3078 
+Q 1150 3584 1784 3584 
+Q 2172 3584 2448 3432 
+Q 2725 3281 2906 2969 
+z
+M 947 1747 
+Q 947 1113 1208 752 
+Q 1469 391 1925 391 
+Q 2381 391 2643 752 
+Q 2906 1113 2906 1747 
+Q 2906 2381 2643 2742 
+Q 2381 3103 1925 3103 
+Q 1469 3103 1208 2742 
+Q 947 2381 947 1747 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-4a" d="M 2906 1791 
+Q 2906 2416 2648 2759 
+Q 2391 3103 1925 3103 
+Q 1463 3103 1205 2759 
+Q 947 2416 947 1791 
+Q 947 1169 1205 825 
+Q 1463 481 1925 481 
+Q 2391 481 2648 825 
+Q 2906 1169 2906 1791 
+z
+M 3481 434 
+Q 3481 -459 3084 -895 
+Q 2688 -1331 1869 -1331 
+Q 1566 -1331 1297 -1286 
+Q 1028 -1241 775 -1147 
+L 775 -588 
+Q 1028 -725 1275 -790 
+Q 1522 -856 1778 -856 
+Q 2344 -856 2625 -561 
+Q 2906 -266 2906 331 
+L 2906 616 
+Q 2728 306 2450 153 
+Q 2172 0 1784 0 
+Q 1141 0 747 490 
+Q 353 981 353 1791 
+Q 353 2603 747 3093 
+Q 1141 3584 1784 3584 
+Q 2172 3584 2450 3431 
+Q 2728 3278 2906 2969 
+L 2906 3500 
+L 3481 3500 
+L 3481 434 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-48" d="M 3597 1894 
+L 3597 1613 
+L 953 1613 
+Q 991 1019 1311 708 
+Q 1631 397 2203 397 
+Q 2534 397 2845 478 
+Q 3156 559 3463 722 
+L 3463 178 
+Q 3153 47 2828 -22 
+Q 2503 -91 2169 -91 
+Q 1331 -91 842 396 
+Q 353 884 353 1716 
+Q 353 2575 817 3079 
+Q 1281 3584 2069 3584 
+Q 2775 3584 3186 3129 
+Q 3597 2675 3597 1894 
+z
+M 3022 2063 
+Q 3016 2534 2758 2815 
+Q 2500 3097 2075 3097 
+Q 1594 3097 1305 2825 
+Q 1016 2553 972 2059 
+L 3022 2063 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-45"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(63.484375 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(104.59375 0)"/>
+     <use xlink:href="#DejaVuSans-47" transform="translate(132.375 0)"/>
+     <use xlink:href="#DejaVuSans-4a" transform="translate(195.859375 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(259.34375 0)"/>
+    </g>
+   </g>
+   <g id="text_10">
+    <!-- lip -->
+    <g style="fill: #6b6a65" transform="translate(99.018621 67.125034) scale(0.09 -0.09)">
+     <defs>
+      <path id="DejaVuSans-53" d="M 1159 525 
+L 1159 -1331 
+L 581 -1331 
+L 581 3500 
+L 1159 3500 
+L 1159 2969 
+Q 1341 3281 1617 3432 
+Q 1894 3584 2278 3584 
+Q 2916 3584 3314 3078 
+Q 3713 2572 3713 1747 
+Q 3713 922 3314 415 
+Q 2916 -91 2278 -91 
+Q 1894 -91 1617 61 
+Q 1341 213 1159 525 
+z
+M 3116 1747 
+Q 3116 2381 2855 2742 
+Q 2594 3103 2138 3103 
+Q 1681 3103 1420 2742 
+Q 1159 2381 1159 1747 
+Q 1159 1113 1420 752 
+Q 1681 391 2138 391 
+Q 2594 391 2855 752 
+Q 3116 1113 3116 1747 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-4f"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(27.78125 0)"/>
+     <use xlink:href="#DejaVuSans-53" transform="translate(55.5625 0)"/>
+    </g>
+   </g>
+   <g id="text_11">
+    <!-- Back of the raised carrier (pocket up) · wires leave towards the XIAO -->
+    <g transform="translate(70.07581 202.361258) scale(0.105 -0.105)">
+     <defs>
+      <path id="DejaVuSans-25" d="M 1259 2228 
+L 1259 519 
+L 2272 519 
+Q 2781 519 3026 730 
+Q 3272 941 3272 1375 
+Q 3272 1813 3026 2020 
+Q 2781 2228 2272 2228 
+L 1259 2228 
+z
+M 1259 4147 
+L 1259 2741 
+L 2194 2741 
+Q 2656 2741 2882 2914 
+Q 3109 3088 3109 3444 
+Q 3109 3797 2882 3972 
+Q 2656 4147 2194 4147 
+L 1259 4147 
+z
+M 628 4666 
+L 2241 4666 
+Q 2963 4666 3353 4366 
+Q 3744 4066 3744 3513 
+Q 3744 3084 3544 2831 
+Q 3344 2578 2956 2516 
+Q 3422 2416 3680 2098 
+Q 3938 1781 3938 1306 
+Q 3938 681 3513 340 
+Q 3088 0 2303 0 
+L 628 0 
+L 628 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-3" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-52" d="M 1959 3097 
+Q 1497 3097 1228 2736 
+Q 959 2375 959 1747 
+Q 959 1119 1226 758 
+Q 1494 397 1959 397 
+Q 2419 397 2687 759 
+Q 2956 1122 2956 1747 
+Q 2956 2369 2687 2733 
+Q 2419 3097 1959 3097 
+z
+M 1959 3584 
+Q 2709 3584 3137 3096 
+Q 3566 2609 3566 1747 
+Q 3566 888 3137 398 
+Q 2709 -91 1959 -91 
+Q 1206 -91 779 398 
+Q 353 888 353 1747 
+Q 353 2609 779 3096 
+Q 1206 3584 1959 3584 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-49" d="M 2375 4863 
+L 2375 4384 
+L 1825 4384 
+Q 1516 4384 1395 4259 
+Q 1275 4134 1275 3809 
+L 1275 3500 
+L 2222 3500 
+L 2222 3053 
+L 1275 3053 
+L 1275 0 
+L 697 0 
+L 697 3053 
+L 147 3053 
+L 147 3500 
+L 697 3500 
+L 697 3744 
+Q 697 4328 969 4595 
+Q 1241 4863 1831 4863 
+L 2375 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-57" d="M 1172 4494 
+L 1172 3500 
+L 2356 3500 
+L 2356 3053 
+L 1172 3053 
+L 1172 1153 
+Q 1172 725 1289 603 
+Q 1406 481 1766 481 
+L 2356 481 
+L 2356 0 
+L 1766 0 
+Q 1100 0 847 248 
+Q 594 497 594 1153 
+L 594 3053 
+L 172 3053 
+L 172 3500 
+L 594 3500 
+L 594 4494 
+L 1172 4494 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-b" d="M 1984 4856 
+Q 1566 4138 1362 3434 
+Q 1159 2731 1159 2009 
+Q 1159 1288 1364 580 
+Q 1569 -128 1984 -844 
+L 1484 -844 
+Q 1016 -109 783 600 
+Q 550 1309 550 2009 
+Q 550 2706 781 3412 
+Q 1013 4119 1484 4856 
+L 1984 4856 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-58" d="M 544 1381 
+L 544 3500 
+L 1119 3500 
+L 1119 1403 
+Q 1119 906 1312 657 
+Q 1506 409 1894 409 
+Q 2359 409 2629 706 
+Q 2900 1003 2900 1516 
+L 2900 3500 
+L 3475 3500 
+L 3475 0 
+L 2900 0 
+L 2900 538 
+Q 2691 219 2414 64 
+Q 2138 -91 1772 -91 
+Q 1169 -91 856 284 
+Q 544 659 544 1381 
+z
+M 1991 3584 
+L 1991 3584 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-c" d="M 513 4856 
+L 1013 4856 
+Q 1481 4119 1714 3412 
+Q 1947 2706 1947 2009 
+Q 1947 1309 1714 600 
+Q 1481 -109 1013 -844 
+L 513 -844 
+Q 928 -128 1133 580 
+Q 1338 1288 1338 2009 
+Q 1338 2731 1133 3434 
+Q 928 4138 513 4856 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-79" d="M 684 2619 
+L 1344 2619 
+L 1344 1825 
+L 684 1825 
+L 684 2619 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-5a" d="M 269 3500 
+L 844 3500 
+L 1563 769 
+L 2278 3500 
+L 2956 3500 
+L 3675 769 
+L 4391 3500 
+L 4966 3500 
+L 4050 0 
+L 3372 0 
+L 2619 2869 
+L 1863 0 
+L 1184 0 
+L 269 3500 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-59" d="M 191 3500 
+L 800 3500 
+L 1894 563 
+L 2988 3500 
+L 3597 3500 
+L 2284 0 
+L 1503 0 
+L 191 3500 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-3b" d="M 403 4666 
+L 1081 4666 
+L 2241 2931 
+L 3406 4666 
+L 4084 4666 
+L 2584 2425 
+L 4184 0 
+L 3506 0 
+L 2194 1984 
+L 872 0 
+L 191 0 
+L 1856 2491 
+L 403 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-2c" d="M 628 4666 
+L 1259 4666 
+L 1259 0 
+L 628 0 
+L 628 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-24" d="M 2188 4044 
+L 1331 1722 
+L 3047 1722 
+L 2188 4044 
+z
+M 1831 4666 
+L 2547 4666 
+L 4325 0 
+L 3669 0 
+L 3244 1197 
+L 1141 1197 
+L 716 0 
+L 50 0 
+L 1831 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-32" d="M 2522 4238 
+Q 1834 4238 1429 3725 
+Q 1025 3213 1025 2328 
+Q 1025 1447 1429 934 
+Q 1834 422 2522 422 
+Q 3209 422 3611 934 
+Q 4013 1447 4013 2328 
+Q 4013 3213 3611 3725 
+Q 3209 4238 2522 4238 
+z
+M 2522 4750 
+Q 3503 4750 4090 4092 
+Q 4678 3434 4678 2328 
+Q 4678 1225 4090 567 
+Q 3503 -91 2522 -91 
+Q 1538 -91 948 565 
+Q 359 1222 359 2328 
+Q 359 3434 948 4092 
+Q 1538 4750 2522 4750 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-25"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(68.609375 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(129.890625 0)"/>
+     <use xlink:href="#DejaVuSans-4e" transform="translate(184.875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(242.78125 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(274.5625 0)"/>
+     <use xlink:href="#DejaVuSans-49" transform="translate(335.75 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(370.953125 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(402.734375 0)"/>
+     <use xlink:href="#DejaVuSans-4b" transform="translate(441.9375 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(505.3125 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(566.84375 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(598.625 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(639.734375 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(701.015625 0)"/>
+     <use xlink:href="#DejaVuSans-56" transform="translate(728.796875 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(780.890625 0)"/>
+     <use xlink:href="#DejaVuSans-47" transform="translate(842.421875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(905.90625 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(937.6875 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(992.671875 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1053.953125 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1093.3125 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(1134.421875 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(1162.203125 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1223.734375 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1264.84375 0)"/>
+     <use xlink:href="#DejaVuSans-b" transform="translate(1296.625 0)"/>
+     <use xlink:href="#DejaVuSans-53" transform="translate(1335.640625 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(1399.125 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(1460.3125 0)"/>
+     <use xlink:href="#DejaVuSans-4e" transform="translate(1515.296875 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(1569.640625 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(1631.171875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1670.375 0)"/>
+     <use xlink:href="#DejaVuSans-58" transform="translate(1702.15625 0)"/>
+     <use xlink:href="#DejaVuSans-53" transform="translate(1765.53125 0)"/>
+     <use xlink:href="#DejaVuSans-c" transform="translate(1829.015625 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1868.03125 0)"/>
+     <use xlink:href="#DejaVuSans-79" transform="translate(1899.8125 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1931.59375 0)"/>
+     <use xlink:href="#DejaVuSans-5a" transform="translate(1963.375 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(2045.15625 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(2072.9375 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(2111.84375 0)"/>
+     <use xlink:href="#DejaVuSans-56" transform="translate(2173.375 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2225.46875 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(2257.25 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(2285.03125 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(2346.5625 0)"/>
+     <use xlink:href="#DejaVuSans-59" transform="translate(2407.84375 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(2467.03125 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2528.5625 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(2560.34375 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(2599.546875 0)"/>
+     <use xlink:href="#DejaVuSans-5a" transform="translate(2660.734375 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(2742.515625 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(2803.796875 0)"/>
+     <use xlink:href="#DejaVuSans-47" transform="translate(2843.15625 0)"/>
+     <use xlink:href="#DejaVuSans-56" transform="translate(2906.640625 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2958.734375 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(2990.515625 0)"/>
+     <use xlink:href="#DejaVuSans-4b" transform="translate(3029.71875 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(3093.09375 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(3154.625 0)"/>
+     <use xlink:href="#DejaVuSans-3b" transform="translate(3186.40625 0)"/>
+     <use xlink:href="#DejaVuSans-2c" transform="translate(3254.90625 0)"/>
+     <use xlink:href="#DejaVuSans-24" transform="translate(3284.40625 0)"/>
+     <use xlink:href="#DejaVuSans-32" transform="translate(3351.0625 0)"/>
+    </g>
+   </g>
+   <g id="text_12">
+    <!-- bare copper ground rail in the black groove · coloured holes = the leg to wire -->
+    <g style="fill: #6b6a65" transform="translate(76.127138 216.937618) scale(0.09 -0.09)">
+     <defs>
+      <path id="DejaVuSans-51" d="M 3513 2113 
+L 3513 0 
+L 2938 0 
+L 2938 2094 
+Q 2938 2591 2744 2837 
+Q 2550 3084 2163 3084 
+Q 1697 3084 1428 2787 
+Q 1159 2491 1159 1978 
+L 1159 0 
+L 581 0 
+L 581 3500 
+L 1159 3500 
+L 1159 2956 
+Q 1366 3272 1645 3428 
+Q 1925 3584 2291 3584 
+Q 2894 3584 3203 3211 
+Q 3513 2838 3513 2113 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-20" d="M 678 2906 
+L 4684 2906 
+L 4684 2381 
+L 678 2381 
+L 678 2906 
+z
+M 678 1631 
+L 4684 1631 
+L 4684 1100 
+L 678 1100 
+L 678 1631 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-45"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(63.484375 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(124.765625 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(163.671875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(225.203125 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(256.984375 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(311.96875 0)"/>
+     <use xlink:href="#DejaVuSans-53" transform="translate(373.15625 0)"/>
+     <use xlink:href="#DejaVuSans-53" transform="translate(436.640625 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(500.125 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(561.65625 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(602.765625 0)"/>
+     <use xlink:href="#DejaVuSans-4a" transform="translate(634.546875 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(698.03125 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(736.9375 0)"/>
+     <use xlink:href="#DejaVuSans-58" transform="translate(798.125 0)"/>
+     <use xlink:href="#DejaVuSans-51" transform="translate(861.5 0)"/>
+     <use xlink:href="#DejaVuSans-47" transform="translate(924.875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(988.359375 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1020.140625 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(1061.25 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(1122.53125 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(1150.3125 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1178.09375 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(1209.875 0)"/>
+     <use xlink:href="#DejaVuSans-51" transform="translate(1237.65625 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1301.03125 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(1332.8125 0)"/>
+     <use xlink:href="#DejaVuSans-4b" transform="translate(1372.015625 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(1435.390625 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1496.921875 0)"/>
+     <use xlink:href="#DejaVuSans-45" transform="translate(1528.703125 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(1592.1875 0)"/>
+     <use xlink:href="#DejaVuSans-44" transform="translate(1619.96875 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(1681.25 0)"/>
+     <use xlink:href="#DejaVuSans-4e" transform="translate(1736.234375 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(1794.140625 0)"/>
+     <use xlink:href="#DejaVuSans-4a" transform="translate(1825.921875 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(1889.40625 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(1928.3125 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(1989.5 0)"/>
+     <use xlink:href="#DejaVuSans-59" transform="translate(2050.6875 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(2109.875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2171.40625 0)"/>
+     <use xlink:href="#DejaVuSans-79" transform="translate(2203.1875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2234.96875 0)"/>
+     <use xlink:href="#DejaVuSans-46" transform="translate(2266.75 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(2321.734375 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(2382.921875 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(2410.703125 0)"/>
+     <use xlink:href="#DejaVuSans-58" transform="translate(2471.890625 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(2535.265625 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(2574.171875 0)"/>
+     <use xlink:href="#DejaVuSans-47" transform="translate(2635.703125 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2699.1875 0)"/>
+     <use xlink:href="#DejaVuSans-4b" transform="translate(2730.96875 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(2794.34375 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(2855.53125 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(2883.3125 0)"/>
+     <use xlink:href="#DejaVuSans-56" transform="translate(2944.84375 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(2996.9375 0)"/>
+     <use xlink:href="#DejaVuSans-20" transform="translate(3028.71875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(3112.515625 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(3144.296875 0)"/>
+     <use xlink:href="#DejaVuSans-4b" transform="translate(3183.5 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(3246.875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(3308.40625 0)"/>
+     <use xlink:href="#DejaVuSans-4f" transform="translate(3340.1875 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(3367.96875 0)"/>
+     <use xlink:href="#DejaVuSans-4a" transform="translate(3429.5 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(3492.984375 0)"/>
+     <use xlink:href="#DejaVuSans-57" transform="translate(3524.765625 0)"/>
+     <use xlink:href="#DejaVuSans-52" transform="translate(3563.96875 0)"/>
+     <use xlink:href="#DejaVuSans-3" transform="translate(3625.15625 0)"/>
+     <use xlink:href="#DejaVuSans-5a" transform="translate(3656.9375 0)"/>
+     <use xlink:href="#DejaVuSans-4c" transform="translate(3738.71875 0)"/>
+     <use xlink:href="#DejaVuSans-55" transform="translate(3766.5 0)"/>
+     <use xlink:href="#DejaVuSans-48" transform="translate(3805.40625 0)"/>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="paa90d4163b">
+   <rect x="7.2" y="7.2" width="485.878652" height="216.216"/>
+  </clipPath>
+ </defs>
+</svg>
+</div></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s19" aria-label="Lock switch done"><details><summary>Lock switch</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit the lock switch"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="186" y="14" width="14" height="122" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="186" y="66" width="14" height="12" rx="1" fill="#fbf9f4" stroke="none" stroke-width="1.5" /><rect x="120" y="54" width="66" height="34" rx="3" fill="#8a5a2b" stroke="none" stroke-width="1.5" /><rect x="186" y="68" width="22" height="8" rx="2" fill="#6a4a2a" stroke="none" stroke-width="1.5" /><text x="153" y="76" font-size="10" fill="#fff" text-anchor="middle" font-weight="400">switch</text><polyline points="130,88 130,120 60,120" fill="none" stroke="#1d1d1b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="153,88 153,110 60,110" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="176,88 176,100 60,100" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="54" y="104" font-size="10" fill="#c0392b" text-anchor="end" font-weight="400">3V3</text><text x="54" y="114" font-size="10" fill="#2f6fb5" text-anchor="end" font-weight="400">D8</text><text x="54" y="124" font-size="10" fill="#1d1d1b" text-anchor="end" font-weight="400">GND</text><text x="193" y="10" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">right wall</text></svg></div><p>Lever through the lock-switch slot in the right wall, body on its shelf, dab of glue. Middle → D8 · one end → OLED VCC pin · other end → the ground rail.</p></div><ul class="wires"><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D8 → lock middle</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#c0392b"></span><span class="wft">lock end → OLED VCC</span><span class="wln">7 cm</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">lock other end → ground rail</span><span class="wln">5 cm</span></li></ul></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s20" aria-label="Piezo done"><details><summary>Piezo</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Fit the piezo"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="14" y="20" width="212" height="12" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><circle cx="94" cy="26" r="2.6" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><circle cx="107" cy="26" r="2.6" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><circle cx="120" cy="26" r="2.6" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><circle cx="133" cy="26" r="2.6" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><circle cx="146" cy="26" r="2.6" fill="#fbf9f4" stroke="none" stroke-width="1.5"/><rect x="84" y="32" width="6" height="44" rx="1" fill="#cfc8b8" stroke="none" stroke-width="1.5" /><rect x="150" y="32" width="6" height="44" rx="1" fill="#cfc8b8" stroke="none" stroke-width="1.5" /><rect x="92" y="34" width="56" height="34" rx="3" fill="#1c1c1c" stroke="none" stroke-width="1.5" /><text x="120" y="56" font-size="10" fill="#eee" text-anchor="middle" font-weight="400">piezo</text><polyline points="106,68 106,104 60,104" fill="none" stroke="#2f6fb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="70" y="98" width="20" height="12" rx="2" fill="#fffdf8" stroke="#2f6fb5" stroke-width="2" /><polyline points="134,68 134,104 180,104" fill="none" stroke="#1d1d1b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="56" y="108" font-size="10" fill="#2f6fb5" text-anchor="end" font-weight="400">D0</text><text x="184" y="108" font-size="10" fill="#1d1d1b" text-anchor="start" font-weight="400">GND</text><text x="80" y="94" font-size="9" fill="#1d1d1b" text-anchor="middle" font-weight="400">100 Ω</text><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Behind the sound holes, between the ribs</text></svg></div><p>Against the top wall behind the sound holes, between its ribs; glue. + → 100 Ω (inline in the wire, wrapped in electrical tape) → D0, − → the ground rail.</p></div><ul class="wires"><li><span class="wsw" style="background:#2f6fb5"></span><span class="wft">D0 (via 100 Ω) → piezo +</span><span class="wln">cut earlier</span></li><li><span class="wsw" style="background:#1d1d1b"></span><span class="wft">piezo − → ground rail</span><span class="wln">6 cm</span></li></ul></details></div></li>
+</ul>
+<h3>Finish</h3><ul class="steps">
+<li><div class="srow"><input type="checkbox" id="s21" aria-label="USB test, back plate off done"><details><summary>USB test, back plate off</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Test on USB with the back plate off"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="30" width="120" height="90" rx="8" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="36" y="44" width="58" height="28" rx="2" fill="#0b1220" stroke="none" stroke-width="1.5" /><text x="42" y="62" font-size="9" fill="#8fd3ff" text-anchor="start" font-weight="400">V3 Yellow</text><circle cx="116" cy="58" r="12" fill="#3b3b3b" stroke="none" stroke-width="1.5"/><rect x="34" y="92" width="18" height="14" rx="2" fill="#e8c547" stroke="none" stroke-width="1.5" /><rect x="64" y="92" width="18" height="14" rx="2" fill="#5fb36b" stroke="none" stroke-width="1.5" /><rect x="94" y="92" width="18" height="14" rx="2" fill="#d9534f" stroke="none" stroke-width="1.5" /><polyline points="4,76 20,76" fill="none" stroke="#3b3b3b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect x="170" y="40" width="44" height="80" rx="8" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><rect x="175" y="48" width="34" height="60" rx="3" fill="#8fd3ff" stroke="none" stroke-width="1.5" /><path d="M150,70 q-8,10 0,20 M158,64 q-12,16 0,32" fill="none" stroke="#7b3fa0" stroke-width="2"/><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Every input works · phone reads NFC</text></svg></div><p>Wipe off flux residue with isopropyl alcohol and a cotton bud (not on the OLED screen). Then: OLED on · dial both ways and push · each button · lock switch shows the padlock · beep · your phone reads the NFC board.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s24" aria-label="NFC into the bay done"><details><summary>NFC into the bay</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Lay the NFC board in its bay"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="112" width="200" height="10" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="30" y="88" width="22" height="24" rx="2" fill="#cfc8b8" stroke="none" stroke-width="1.5" /><rect x="188" y="88" width="22" height="24" rx="2" fill="#cfc8b8" stroke="none" stroke-width="1.5" /><rect x="60" y="102" width="120" height="10" rx="2" fill="#7b3fa0" stroke="none" stroke-width="1.5" /><text x="120" y="132" font-size="10" fill="#7b3fa0" text-anchor="middle" font-weight="400">NFC board, antenna down</text><rect x="60" y="98" width="120" height="4" rx="1" fill="#2a2a2a" stroke="none" stroke-width="1.5" /><text x="186" y="82" font-size="10" fill="#1d1d1b" text-anchor="start" font-weight="400">ferrite</text><rect x="26" y="70" width="188" height="18" rx="3" fill="none" stroke="#8a857b" stroke-width="1.5" stroke-dasharray="5 4"/><text x="120" y="64" font-size="10" fill="#6b6a65" text-anchor="middle" font-weight="400">battery goes on the ledges</text></svg></div><p>Plain side down, chip side up, in the NFC bay on the back plate, between the battery ledges. Ferrite sheet on top, so the battery&#x27;s foil doesn&#x27;t block the NFC board.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s22" aria-label="Battery done"><details><summary>Battery</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Solder the battery"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="16" y="54" width="110" height="50" rx="4" fill="#cfd3d8" stroke="none" stroke-width="1.5" /><text x="71" y="84" font-size="11" fill="#1d1d1b" text-anchor="middle" font-weight="400">LiPo</text><polyline points="126,66 180,66" fill="none" stroke="#c0392b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="126,90 180,90" fill="none" stroke="#1d1d1b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="180" y="54" width="46" height="50" rx="5" fill="#1f3b5c" stroke="none" stroke-width="1.5" /><text x="203" y="70" font-size="9" fill="#e9eef5" text-anchor="middle" font-weight="400">BAT+</text><text x="203" y="94" font-size="9" fill="#e9eef5" text-anchor="middle" font-weight="400">BAT−</text><rect x="40" y="10" width="60" height="34" rx="4" fill="#f2c14e" stroke="none" stroke-width="1.5" /><rect x="46" y="14" width="48" height="14" rx="2" fill="#dfe7d0" stroke="none" stroke-width="1.5" /><text x="70" y="25" font-size="10" fill="#1d1d1b" text-anchor="middle" font-weight="600">3.9 V</text><text x="14" y="140" font-size="10.5" fill="#6b6a65" text-anchor="start" font-weight="400">Meter first · cut one wire at a time</text></svg></div><p>Meter which wire is +. Cut one wire at a time, flux and tin it, solder to BAT+ / BAT− on the underside; a sliver of electrical tape over each pad. Battery on its ledges, wire corner top-left, 6–8 cm slack. Check the battery reading on the OLED.</p></div></details></div></li>
+<li><div class="srow"><input type="checkbox" id="s23" aria-label="Close up done"><details><summary>Close up</summary><div class="sbody"><div class="sic"><svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Close up with the back plate"><rect width="240" height="150" rx="8" fill="#fbf9f4"/><rect x="20" y="30" width="180" height="12" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="20" y="30" width="10" height="90" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><rect x="190" y="30" width="10" height="90" rx="2" fill="#e9e5dc" stroke="#8a857b" stroke-width="1.5" /><path d="M34,120 L200,100" stroke="#8a857b" stroke-width="7" stroke-linecap="round"/><polyline points="206,76 206,104" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M202.5,96.8 L206,104 L209.5,96.8" fill="none" stroke="#b5541b" stroke-width="2.5" stroke-linecap="round"/><text x="30" y="136" font-size="10" fill="#6b6a65" text-anchor="start" font-weight="400">tongue into the bottom groove, swing shut</text><rect x="212" y="86" width="10" height="6" rx="1" fill="#9a9a9a" stroke="none" stroke-width="1.5" /><text x="218" y="80" font-size="9.5" fill="#1d1d1b" text-anchor="middle" font-weight="400">M2</text><text x="110" y="24" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">face</text><text x="110" y="70" font-size="9.5" fill="#6b6a65" text-anchor="middle" font-weight="400">side view</text></svg></div><p>Fold the slack into the top-left space. Back plate tongue into the bottom groove, swing it shut, 2 × M2×6 from the back. Tie the cord loop.</p></div></details></div></li>
+</ul>
+
+<h2 id="layout">Layout</h2>
+<div class="fig"><svg viewBox="0 0 850 430" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Front view of the compact build over the v1 outline">
+<rect x="70.0" y="70.0" width="470.0" height="310.0" rx="20.0" fill="none" stroke="#a9a49a" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="532.5" y="370.0" font-size="12" fill="#8a857b" text-anchor="end">v1 outline, 94 × 62</text>
+<rect x="70.0" y="70.0" width="330.0" height="260.0" rx="20.0" fill="none" stroke="#c9c4ba" stroke-width="1.2" stroke-dasharray="2 4"/>
+<text x="392.5" y="322.5" font-size="11" fill="#a39e94" text-anchor="end">Mini rev 4, 66 × 52</text>
+<rect x="70.0" y="70.0" width="300.0" height="235.0" rx="20.0" fill="#fffdf8" stroke="#1d1d1b" stroke-width="2.5"/>
+<rect x="322.0" y="65.0" width="13.0" height="5.0" rx="1.5" fill="#1d1d1b"/>
+<rect x="370.0" y="104.0" width="5.0" height="13.0" rx="1.5" fill="#1d1d1b"/>
+<path d="M328.5,65.0 C328.5,25.0 415.0,50.0 375.0,110.5" fill="none" stroke="#b5541b" stroke-width="3" stroke-dasharray="1 0"/>
+<text x="290.0" y="45.0" font-size="11" fill="#b5541b" text-anchor="end">cord loop</text>
+<rect x="117.5" y="85.0" width="123.8" height="135.1" rx="3.0" fill="none" stroke="#6b6a65" stroke-dasharray="3 3"/>
+<rect x="118.5" y="116.5" width="121.9" height="72.2" rx="2.5" fill="#0b1220"/>
+<text x="126.5" y="143.5" font-size="18" font-weight="600" fill="#8fd3ff" font-family="IBM Plex Mono, monospace">V3 <tspan font-size="11" font-weight="400">Yellow</tspan></text>
+<text x="126.5" y="163.5" font-size="11" fill="#8fd3ff" font-family="IBM Plex Mono, monospace">ticks 7</text>
+<text x="126.5" y="179.5" font-size="11" fill="#8fd3ff" font-family="IBM Plex Mono, monospace">Bouldering</text>
+<circle cx="307.5" cy="150.0" r="50.0" fill="#3b3b3b"/>
+<circle cx="307.5" cy="150.0" r="39.0" fill="#4a4a4a"/>
+<line x1="307.5" y1="137.5" x2="307.5" y2="122.5" stroke="#d9d9d9" stroke-width="3" stroke-linecap="round"/>
+<rect x="118.8" y="237.5" width="50.0" height="50.0" rx="7.0" fill="#e8c547" stroke="#1d1d1b" stroke-width="1"/>
+<text x="143.8" y="268.5" font-size="11" fill="#1d1d1b" text-anchor="middle">Flash</text>
+<rect x="195.0" y="237.5" width="50.0" height="50.0" rx="7.0" fill="#5fb36b" stroke="#1d1d1b" stroke-width="1"/>
+<text x="220.0" y="268.5" font-size="11" fill="#1d1d1b" text-anchor="middle">Tick</text>
+<rect x="271.2" y="237.5" width="50.0" height="50.0" rx="7.0" fill="#d9534f" stroke="#1d1d1b" stroke-width="1"/>
+<text x="296.2" y="268.5" font-size="11" fill="#1d1d1b" text-anchor="middle">Fall</text>
+<rect x="63.0" y="147.2" width="7.0" height="60.0" rx="2.0" fill="#2b2b2b"/>
+<text x="58.0" y="180.2" font-size="11" fill="#6b6a65" text-anchor="end">USB-C</text>
+<rect x="370.0" y="189.6" width="7.0" height="27.5" rx="1.5" fill="#8a5a2b"/>
+<text x="382.0" y="208.4" font-size="11" fill="#8a5a2b" text-anchor="start">lock switch</text>
+<line x1="70" y1="345.0" x2="370.0" y2="345.0" stroke="#1d1d1b"/>
+<text x="220.0" y="361.0" text-anchor="middle" font-size="12">60 mm</text>
+<line x1="18" y1="70" x2="18" y2="305.0" stroke="#1d1d1b"/>
+<text x="12" y="187.5" text-anchor="middle" font-size="12" transform="rotate(-90 12 187.5)">47 mm</text>
+<line x1="564.0" y1="76" x2="590.0" y2="76" stroke="#1d1d1b" stroke-width="2.5"/><text x="598.0" y="80" font-size="12">Compact build</text>
+<line x1="564.0" y1="98" x2="590.0" y2="98" stroke="#a9a49a" stroke-width="2" stroke-dasharray="7 5"/><text x="598.0" y="102" font-size="12">v1, same scale</text>
+<line x1="564.0" y1="120" x2="590.0" y2="120" stroke="#c9c4ba" stroke-width="1.2" stroke-dasharray="2 4"/><text x="598.0" y="124" font-size="12">Mini rev 4</text>
+<line x1="564.0" y1="142" x2="590.0" y2="142" stroke="#6b6a65" stroke-width="1" stroke-dasharray="3 3"/><text x="598.0" y="146" font-size="12">OLED module behind the lid</text>
+<text x="564.0" y="188" font-size="12" fill="#6b6a65">Same 0.96" OLED, dial and 12 mm buttons</text>
+<text x="564.0" y="207" font-size="12" fill="#6b6a65">Dial: the KY-040's EC11, off its board</text>
+<text x="564.0" y="226" font-size="12" fill="#6b6a65">One USB-C, on the left wall</text>
+<text x="564.0" y="245" font-size="12" fill="#6b6a65">Lock switch on the right wall</text>
+<text x="564.0" y="264" font-size="12" fill="#6b6a65">Back plate: 2 screws, NFC under the battery</text>
+<text x="564.0" y="283" font-size="12" fill="#6b6a65">Cord tunnel round the top-right screw</text>
+</svg></div>
+<ul class="leg"><li>Left wall: USB-C · right wall: lock switch · top wall: piezo sound holes</li><li>Top-right corner: cord tunnel round the screw post</li><li>Back: back plate, 2 × M2 into the screw posts at the top, tongue in a groove at the bottom</li></ul>
+<div class="fig" style="margin-top:14px"><svg viewBox="0 0 840 296" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="What sits where inside the compact build, in three layers">
+<text x="20" y="24" font-size="14" font-weight="600" fill="#1d1d1b">Back plate</text>
+<text x="20" y="40" font-size="11.5" fill="#6b6a65">battery tray, NFC bay under it</text>
+<rect x="20" y="52" width="240.0" height="188.0" rx="16.0" fill="#e9e5dc" stroke="#1d1d1b" stroke-width="2"/>
+<rect x="27.2" y="59.2" width="225.6" height="173.6" rx="10.0" fill="#fbf9f4"/>
+<rect x="36.0" y="96.4" width="208.0" height="135.2" rx="3" fill="#cfd3d8"/><text x="140.0" y="152.0" text-anchor="middle" font-size="10.5" fill="#1d1d1b">LiPo 1000 mAh</text>
+<rect x="77.6" y="113.6" width="126.8" height="101.2" rx="3" fill="none" stroke="#7b3fa0" stroke-width="2" stroke-dasharray="5 3"/><text x="141.0" y="180.2" text-anchor="middle" font-size="10.5" fill="#7b3fa0">NFC + ferrite</text>
+<rect x="54.0" y="61.6" width="42.0" height="26.0" rx="3" fill="#e0c27a"/><text x="75.0" y="78.6" text-anchor="middle" font-size="9" fill="#3d2c10">wire slack</text>
+<circle cx="40.0" cy="72.0" r="10.0" fill="#bdb6a7" stroke="#8a857b"/>
+<circle cx="236.8" cy="75.2" r="10.0" fill="#bdb6a7" stroke="#8a857b"/>
+<text x="40.0" y="101.6" text-anchor="middle" font-size="9" fill="#6b6a65">screw</text>
+<text x="240.0" y="101.6" text-anchor="middle" font-size="9" fill="#6b6a65">screw</text>
+<text x="300.0" y="24" font-size="14" font-weight="600" fill="#1d1d1b">Middle</text>
+<text x="300.0" y="40" font-size="11.5" fill="#6b6a65">above the battery, in the front shell</text>
+<rect x="300.0" y="52" width="240.0" height="188.0" rx="16.0" fill="#e9e5dc" stroke="#1d1d1b" stroke-width="2"/>
+<rect x="307.2" y="59.2" width="225.6" height="173.6" rx="10.0" fill="#fbf9f4"/>
+<rect x="308.0" y="102.0" width="84.6" height="71.6" rx="3" fill="#1f3b5c"/><text x="350.3" y="141.8" text-anchor="middle" font-size="10.5" fill="#e9eef5">XIAO</text>
+<rect x="301.6" y="122.6" width="12.8" height="30.4" rx="2" fill="#b8bcc2"/>
+<rect x="394.0" y="152.0" width="32.0" height="16.0" rx="3" fill="#8a7a5a"/>
+<text x="410.0" y="148.0" text-anchor="middle" font-size="9" fill="#6b6a65">battery divider</text>
+<rect x="380.4" y="59.2" width="47.6" height="26.1" rx="3" fill="#1c1c1c"/><text x="404.2" y="76.3" text-anchor="middle" font-size="9.5" fill="#eee">piezo</text>
+<rect x="456.0" y="104.0" width="68.0" height="24.0" rx="3" fill="#9a9a9a"/>
+<rect x="498.0" y="141.4" width="38.0" height="34.6" rx="3" fill="#8a5a2b"/>
+<text x="494.0" y="160.6" text-anchor="end" font-size="10" fill="#8a5a2b">lock switch</text>
+<rect x="310.0" y="180.4" width="220.0" height="50.8" rx="3" fill="#c9a15c"/>
+<rect x="335.0" y="182.0" width="48.0" height="48.0" rx="2" fill="#2a2a2a"/>
+<rect x="396.0" y="182.0" width="48.0" height="48.0" rx="2" fill="#2a2a2a"/>
+<rect x="457.0" y="182.0" width="48.0" height="48.0" rx="2" fill="#2a2a2a"/>
+<text x="420.0" y="176.8" text-anchor="middle" font-size="9.5" fill="#6b6a65">button carrier (printed)</text>
+<text x="490.0" y="138.4" text-anchor="middle" font-size="9" fill="#6b6a65">dial legs</text>
+<circle cx="320.0" cy="72.0" r="10.0" fill="#bdb6a7" stroke="#8a857b"/>
+<circle cx="516.8" cy="75.2" r="10.0" fill="#bdb6a7" stroke="#8a857b"/>
+<text x="580.0" y="24" font-size="14" font-weight="600" fill="#1d1d1b">Front</text>
+<text x="580.0" y="40" font-size="11.5" fill="#6b6a65">hangs off the face</text>
+<rect x="580.0" y="52" width="240.0" height="188.0" rx="16.0" fill="#e9e5dc" stroke="#1d1d1b" stroke-width="2"/>
+<rect x="587.2" y="59.2" width="225.6" height="173.6" rx="10.0" fill="#fbf9f4"/>
+<rect x="618.0" y="64.0" width="99.1" height="108.0" rx="3" fill="#14233a"/><text x="667.5" y="80.0" text-anchor="middle" font-size="10.5" fill="#cfe0f5">0.96" OLED</text>
+<rect x="740.0" y="86.0" width="60.0" height="60.0" rx="3" fill="#d9d3c6"/>
+<rect x="746.0" y="91.8" width="48.0" height="48.4" rx="3" fill="#3a3a3a"/><text x="770.0" y="120.0" text-anchor="middle" font-size="10" fill="#eee">EC11</text>
+<circle cx="600.0" cy="72.0" r="10.0" fill="#bdb6a7" stroke="#8a857b"/>
+<circle cx="796.8" cy="75.2" r="10.0" fill="#bdb6a7" stroke="#8a857b"/>
+<circle cx="598.4" cy="206.0" r="10.0" fill="#d7cfbf" stroke="#8a857b"/>
+<circle cx="801.6" cy="206.0" r="10.0" fill="#d7cfbf" stroke="#8a857b"/>
+<text x="700.0" y="208.8" text-anchor="middle" font-size="9.5" fill="#6b6a65">button-carrier posts hold the button carrier</text>
+<text x="20" y="286" font-size="11" fill="#6b6a65">All three seen from the front, same scale. The OLED&#x27;s 4 pins are the wiring junction. Grey circles: the two screw posts and the button-strip posts.</text>
+</svg></div>
+<ul class="leg"><li>Back plate: NFC board + ferrite in the NFC bay (3 mm) · battery on ledges above · battery wire slack top-left</li><li>Middle: XIAO · battery divider · piezo · lock switch · button carrier · dial legs</li><li>Front: OLED (its pins are the wiring junction) · dial in its boss and socket · button-carrier posts</li></ul>
+<div class="fig" style="margin-top:14px"><svg viewBox="0 0 899 358" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Two sections through the compact build">
+<text x="40" y="46" font-size="13.5" font-weight="600" fill="#1d1d1b">A · through the Tick button and the piezo</text>
+<rect x="40" y="150" width="282.0" height="138.0" rx="18.0" fill="#e9e5dc" stroke="#1d1d1b" stroke-width="2"/>
+<rect x="50.8" y="162.0" width="260.4" height="118.80000000000001" fill="#fbf9f4"/>
+<line x1="40" y1="280.8" x2="322.0" y2="280.8" stroke="#1d1d1b" stroke-dasharray="5 4"/>
+<text x="40" y="306.0" font-size="10.5" fill="#6b6a65">← top wall</text>
+<text x="322.0" y="306.0" text-anchor="end" font-size="10.5" fill="#6b6a65">bottom wall →</text>
+<rect x="132.4" y="262.8" width="151.8" height="18.0" rx="2" fill="none" stroke="#7b3fa0" stroke-width="1.6" stroke-dasharray="4 3"/><text x="208.3" y="275.8" text-anchor="middle" font-size="10" fill="#7b3fa0">NFC</text>
+<rect x="106.6" y="231.9" width="202.8" height="30.9" rx="2" fill="#cfd3d8"/><text x="208.0" y="251.3" text-anchor="middle" font-size="10" fill="#1d1d1b">LiPo 1000 mAh</text>
+<rect x="190.0" y="218.4" width="24.0" height="9.6" rx="2" fill="#8a7a5a"/>
+<rect x="58.0" y="162.0" width="162.1" height="33.6" rx="2" fill="#14233a"/><text x="139.0" y="182.8" text-anchor="middle" font-size="10" fill="#cfe0f5">0.96" OLED</text>
+<rect x="50.8" y="204.6" width="39.2" height="71.4" rx="2" fill="#1c1c1c"/><text x="70.4" y="244.3" text-anchor="middle" font-size="10" fill="#eee">piezo</text>
+<rect x="232.6" y="210.0" width="76.2" height="9.6" rx="2" fill="#c9a15c"/>
+<rect x="238.0" y="219.6" width="66.0" height="6.0" rx="2" fill="#b8b8b8"/>
+<rect x="235.0" y="184.2" width="72.0" height="25.8" rx="2" fill="#2a2a2a"/>
+<rect x="241.0" y="144.0" width="60.0" height="40.2" rx="2" fill="#5fb36b"/>
+<text x="442.0" y="46" font-size="13.5" font-weight="600" fill="#1d1d1b">B · through the dial, the lock switch and Fall</text>
+<rect x="442.0" y="150" width="282.0" height="138.0" rx="18.0" fill="#e9e5dc" stroke="#1d1d1b" stroke-width="2"/>
+<rect x="452.8" y="162.0" width="260.4" height="118.80000000000001" fill="#fbf9f4"/>
+<line x1="442.0" y1="280.8" x2="724.0" y2="280.8" stroke="#1d1d1b" stroke-dasharray="5 4"/>
+<text x="442.0" y="306.0" font-size="10.5" fill="#6b6a65">← top wall</text>
+<text x="724.0" y="306.0" text-anchor="end" font-size="10.5" fill="#6b6a65">bottom wall →</text>
+<rect x="508.6" y="231.9" width="202.8" height="30.9" rx="2" fill="#cfd3d8"/><text x="610.0" y="251.3" text-anchor="middle" font-size="10" fill="#1d1d1b">LiPo 1000 mAh</text>
+<rect x="493.0" y="162.0" width="90.0" height="15.0" rx="2" fill="#d9d3c6"/>
+<rect x="501.7" y="177.0" width="72.6" height="42.0" rx="2" fill="#3a3a3a"/><text x="538.0" y="202.0" text-anchor="middle" font-size="10" fill="#eee">EC11</text>
+<rect x="520.0" y="219.0" width="36.0" height="9.0" rx="2" fill="#9a9a9a"/>
+<rect x="634.6" y="210.0" width="76.2" height="9.6" rx="2" fill="#c9a15c"/>
+<rect x="640.0" y="219.6" width="66.0" height="6.0" rx="2" fill="#b8b8b8"/>
+<rect x="576.1" y="204.6" width="51.9" height="23.4" rx="2" fill="#8a5a2b"/>
+<rect x="637.0" y="184.2" width="72.0" height="25.8" rx="2" fill="#2a2a2a"/>
+<rect x="643.0" y="144.0" width="60.0" height="40.2" rx="2" fill="#d9534f"/>
+<rect x="517.0" y="135.0" width="42.0" height="42.0" rx="2" fill="#8e8e8e"/>
+<rect x="508.0" y="138.0" width="60.0" height="12.0" rx="2" fill="#6a6a6a"/>
+<rect x="479.9" y="97.2" width="116.2" height="36.0" rx="2" fill="#3b3b3b"/><text x="538.0" y="119.2" text-anchor="middle" font-size="10" fill="#eee">knob</text>
+<rect x="520.0" y="103.2" width="36.0" height="31.8" rx="2" fill="#b0b0b0"/>
+<rect x="520.0" y="57.0" width="36.0" height="46.2" rx="2" fill="none" stroke="#b0b0b0" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text x="565.0" y="67.0" font-size="10" fill="#b5541b">cut off ≈ 8 mm</text>
+<line x1="508.0" y1="103.2" x2="568.0" y2="103.2" stroke="#b5541b" stroke-width="1.5"/>
+<line x1="728.0" y1="280.8" x2="738.0" y2="280.8" stroke="#b9b4aa"/>
+<text x="743.0" y="284.8" font-size="10.5" fill="#1d1d1b">back plate 0–1.2</text>
+<line x1="728.0" y1="262.8" x2="738.0" y2="262.8" stroke="#b9b4aa"/>
+<text x="743.0" y="266.8" font-size="10.5" fill="#1d1d1b">NFC bay 1.2–4.2</text>
+<line x1="728.0" y1="231.9" x2="738.0" y2="231.9" stroke="#b9b4aa"/>
+<text x="743.0" y="235.9" font-size="10.5" fill="#1d1d1b">battery top 9.4</text>
+<line x1="728.0" y1="195.6" x2="738.0" y2="195.6" stroke="#b9b4aa"/>
+<text x="743.0" y="199.6" font-size="10.5" fill="#1d1d1b">OLED from 15.4</text>
+<line x1="728.0" y1="150.0" x2="738.0" y2="150.0" stroke="#b9b4aa"/>
+<text x="743.0" y="154.0" font-size="10.5" fill="#1d1d1b">face 21–23</text>
+<line x1="728.0" y1="97.2" x2="738.0" y2="97.2" stroke="#b9b4aa"/>
+<text x="743.0" y="101.2" font-size="10.5" fill="#1d1d1b">knob top 31.8</text>
+<text x="40" y="350" font-size="11" fill="#6b6a65">Front at the top. The dashed line is where the back plate meets the front shell. Heights from your measurements.</text>
+</svg></div>
+<ul class="leg"><li>Clearance above the battery: XIAO ≈ 1 mm · dial legs, lock switch, battery divider ≈ 0.65 mm</li><li>XIAO top to OLED back: 0.45 mm → electrical tape + thin double-sided tape</li></ul>
+
+<h2 id="wiring">Wiring</h2>
+<div class="fig scroll"><div style="min-width:640px"><svg viewBox="0 0 1000 726" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Full wiring diagram: every part wired to the XIAO, the OLED pins and the ground rail">
+<rect x="400" y="150" width="160" height="320" rx="12" fill="#1f3b5c"/>
+<rect x="456.0" y="136" width="48" height="26" rx="6" fill="#b8bcc2"/>
+<text x="480.0" y="154" font-size="10" text-anchor="middle" fill="#1d1d1b" font-weight="400">USB-C</text>
+<text x="480.0" y="306.0" font-size="14" text-anchor="middle" fill="#e9eef5" font-weight="600">XIAO</text>
+<text x="480.0" y="324.0" font-size="11" text-anchor="middle" fill="#9fb3c8" font-weight="400">ESP32C6</text>
+<circle cx="400" cy="190" r="6" fill="#d4b26a"/>
+<text x="412" y="194" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D0</text>
+<circle cx="400" cy="234" r="6" fill="#d4b26a"/>
+<text x="412" y="238" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D1</text>
+<circle cx="400" cy="278" r="6" fill="#d4b26a"/>
+<text x="412" y="282" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D2</text>
+<circle cx="400" cy="322" r="6" fill="#d4b26a"/>
+<text x="412" y="326" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D3</text>
+<circle cx="400" cy="366" r="6" fill="#d4b26a"/>
+<text x="412" y="370" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D4</text>
+<circle cx="400" cy="410" r="6" fill="#d4b26a"/>
+<text x="412" y="414" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D5</text>
+<circle cx="400" cy="454" r="6" fill="#d4b26a"/>
+<text x="412" y="458" font-size="11" text-anchor="start" fill="#e9eef5" font-weight="400">D6</text>
+<circle cx="560" cy="190" r="6" fill="#d4b26a"/>
+<text x="548" y="194" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">5V</text>
+<circle cx="560" cy="234" r="6" fill="#d4b26a"/>
+<text x="548" y="238" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">GND</text>
+<circle cx="560" cy="278" r="6" fill="#d4b26a"/>
+<text x="548" y="282" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">3V3</text>
+<circle cx="560" cy="322" r="6" fill="#d4b26a"/>
+<text x="548" y="326" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">D10</text>
+<circle cx="560" cy="366" r="6" fill="#d4b26a"/>
+<text x="548" y="370" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">D9</text>
+<circle cx="560" cy="410" r="6" fill="#d4b26a"/>
+<text x="548" y="414" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">D8</text>
+<circle cx="560" cy="454" r="6" fill="#d4b26a"/>
+<text x="548" y="458" font-size="11" text-anchor="end" fill="#e9eef5" font-weight="400">D7</text>
+<text x="570" y="194" font-size="10.5" text-anchor="start" fill="#8a857b" font-weight="400">not used</text>
+<rect x="420" y="490" width="120" height="50" rx="6" fill="#e8e2d4" stroke="#bdb6a7"/>
+<text x="480" y="486" font-size="10.5" text-anchor="middle" fill="#6b6a65" font-weight="400">underside</text>
+<rect x="430" y="498" width="14" height="14" rx="2" fill="#d4b26a"/>
+<text x="450" y="509" font-size="11" text-anchor="start" fill="#1d1d1b" font-weight="400">BAT+</text>
+<rect x="430" y="520" width="14" height="14" rx="2" fill="#d4b26a"/>
+<text x="450" y="531" font-size="11" text-anchor="start" fill="#1d1d1b" font-weight="400">BAT−</text>
+<rect x="700" y="20" width="280" height="190" rx="8" fill="#e4ebf3" stroke="#bdb6a7"/>
+<text x="840.0" y="38" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">0.96" OLED · its 4 pins are the junction</text>
+<polyline points="720,62 960,62" fill="none" stroke="#1d1d1b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="716" y="66" font-size="11" text-anchor="end" fill="#1d1d1b" font-weight="600">GND</text>
+<polyline points="720,100 960,100" fill="none" stroke="#c0392b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="716" y="104" font-size="11" text-anchor="end" fill="#c0392b" font-weight="600">VCC</text>
+<polyline points="720,138 960,138" fill="none" stroke="#d4a017" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="716" y="142" font-size="11" text-anchor="end" fill="#d4a017" font-weight="600">SDA</text>
+<polyline points="720,176 960,176" fill="none" stroke="#2e8b57" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="716" y="180" font-size="11" text-anchor="end" fill="#2e8b57" font-weight="600">SCL</text>
+<polyline points="560,234 610,234 610,62 730,62" fill="none" stroke="#1d1d1b" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="730" cy="62" r="4" fill="#1d1d1b"/>
+<polyline points="560,278 630,278 630,100 730,100" fill="none" stroke="#c0392b" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="730" cy="100" r="4" fill="#c0392b"/>
+<polyline points="400,366 372,366 372,118 650,118 650,138 730,138" fill="none" stroke="#d4a017" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="730" cy="138" r="4" fill="#d4a017"/>
+<polyline points="400,410 356,410 356,102 670,102 670,176 730,176" fill="none" stroke="#2e8b57" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="730" cy="176" r="4" fill="#2e8b57"/>
+<rect x="865" y="250" width="115" height="80" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="922.5" y="268" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">NFC board</text>
+<text x="922" y="344" font-size="10" text-anchor="middle" fill="#6b6a65" font-weight="400">in the bay, under the battery</text>
+<polyline points="880,250 880,62" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="880" cy="62" r="4" fill="#1d1d1b"/>
+<text x="880" y="316" font-size="9.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">GND</text>
+<polyline points="908,250 908,100" fill="none" stroke="#c0392b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="908" cy="100" r="4" fill="#c0392b"/>
+<text x="908" y="316" font-size="9.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">VIN</text>
+<polyline points="936,250 936,138" fill="none" stroke="#d4a017" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="936" cy="138" r="4" fill="#d4a017"/>
+<text x="936" y="316" font-size="9.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">SDA</text>
+<polyline points="964,250 964,176" fill="none" stroke="#2e8b57" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="964" cy="176" r="4" fill="#2e8b57"/>
+<text x="964" y="316" font-size="9.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">SCL</text>
+<rect x="760" y="380" width="140" height="76" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="830.0" y="398" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">Lock switch</text>
+<polyline points="560,410 830,410 830,432" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="842" y="448" font-size="10" text-anchor="start" fill="#1d1d1b" font-weight="400">middle</text>
+<polyline points="790,432 790,470" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,470 790,480" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M781,480 H799 M785,484 H795 M788,488 H792" stroke="#1d1d1b" stroke-width="2"/>
+<polyline points="870,432 870,470" fill="none" stroke="#c0392b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="870,470 870,480" fill="none" stroke="#c0392b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M862,480 H878" stroke="#c0392b" stroke-width="2.6"/>
+<text x="870" y="496" font-size="10.5" text-anchor="middle" fill="#c0392b" font-weight="600">3V3</text>
+<circle cx="790" cy="432" r="4" fill="#d4b26a"/>
+<circle cx="830" cy="432" r="4" fill="#d4b26a"/>
+<circle cx="870" cy="432" r="4" fill="#d4b26a"/>
+<rect x="140" y="118" width="120" height="60" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="200.0" y="136" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">Piezo PS1240</text>
+<polyline points="400,190 300,190 300,160 260,160" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="316" y="184" width="28" height="12" rx="2" fill="#fffdf8" stroke="#2f6fb5" stroke-width="2"/>
+<text x="330" y="180" font-size="10.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">100 Ω</text>
+<text x="252" y="156" font-size="12" text-anchor="end" fill="#1d1d1b" font-weight="400">+</text>
+<text x="148" y="156" font-size="12" text-anchor="start" fill="#1d1d1b" font-weight="400">−</text>
+<polyline points="140,160 124,160 124,186" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="124,186 124,196" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M115,196 H133 M119,200 H129 M122,204 H126" stroke="#1d1d1b" stroke-width="2"/>
+<rect x="130" y="212" width="200" height="122" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="230.0" y="230" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600"></text>
+<text x="230" y="326" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">Battery divider</text>
+<path d="M148,226 L160,234 L148,242" fill="none" stroke="#7b3fa0" stroke-width="2.4"/>
+<text x="146" y="222" font-size="10.5" text-anchor="start" fill="#7b3fa0" font-weight="600">BAT+</text>
+<polyline points="160,234 250,234" fill="none" stroke="#7b3fa0" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="191" y="228" width="28" height="12" rx="2" fill="#fffdf8" stroke="#7b3fa0" stroke-width="2"/>
+<text x="205" y="224" font-size="10.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">220 kΩ</text>
+<polyline points="250,234 400,234" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="250" cy="234" r="4" fill="#2f6fb5"/>
+<polyline points="250,234 250,298" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="244" y="252" width="12" height="28" rx="2" fill="#fffdf8" stroke="#1d1d1b" stroke-width="2"/>
+<text x="261" y="270" font-size="10.5" text-anchor="start" fill="#1d1d1b" font-weight="400">220 kΩ</text>
+<text x="250" y="312" font-size="10.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">BAT−</text>
+<rect x="120" y="350" width="170" height="120" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="205.0" y="368" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">Dial (EC11)</text>
+<circle cx="150" cy="470" r="4" fill="#d4b26a"/>
+<text x="150" y="462" font-size="10.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">A</text>
+<circle cx="190" cy="470" r="4" fill="#d4b26a"/>
+<text x="190" y="462" font-size="10.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">C</text>
+<circle cx="230" cy="470" r="4" fill="#d4b26a"/>
+<text x="230" y="462" font-size="10.5" text-anchor="middle" fill="#1d1d1b" font-weight="400">B</text>
+<circle cx="290" cy="395" r="4" fill="#d4b26a"/><circle cx="290" cy="430" r="4" fill="#d4b26a"/>
+<text x="282" y="399" font-size="10" text-anchor="end" fill="#1d1d1b" font-weight="400">push</text>
+<text x="282" y="434" font-size="10" text-anchor="end" fill="#1d1d1b" font-weight="400">push</text>
+<polyline points="400,278 340,278 340,378 150,378 150,470" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="400,322 320,322 320,395 290,395" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="290,430 305,430 305,490 190,490 190,470" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="190,490 190,500" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="190,500 190,510" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M181,510 H199 M185,514 H195 M188,518 H192" stroke="#1d1d1b" stroke-width="2"/>
+<polyline points="560,454 585,454 585,575 230,575 230,470" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="206" y="512" font-size="10" text-anchor="start" fill="#6b6a65" font-weight="400">C linked to one push leg</text>
+<rect x="120" y="600" width="150" height="70" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="195.0" y="618" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">LiPo 1000 mAh</text>
+<polyline points="270,625 390,625 390,505 430,505" fill="none" stroke="#7b3fa0" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="270,650 405,650 405,527 430,527" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="280" y="620" font-size="10.5" text-anchor="start" fill="#7b3fa0" font-weight="400">red</text>
+<text x="280" y="645" font-size="10.5" text-anchor="start" fill="#1d1d1b" font-weight="400">black</text>
+<rect x="470" y="600" width="300" height="90" rx="8" fill="#f1ede4" stroke="#bdb6a7"/>
+<text x="620.0" y="618" font-size="12.5" text-anchor="middle" fill="#1d1d1b" font-weight="600">Button carrier · ground rail in the groove</text>
+<rect x="504" y="625" width="32" height="32" rx="4" fill="#2a2a2a"/>
+<text x="520" y="675" font-size="11" text-anchor="middle" fill="#1d1d1b" font-weight="400">Fall</text>
+<rect x="604" y="625" width="32" height="32" rx="4" fill="#2a2a2a"/>
+<text x="620" y="675" font-size="11" text-anchor="middle" fill="#1d1d1b" font-weight="400">Flash</text>
+<rect x="694" y="625" width="32" height="32" rx="4" fill="#2a2a2a"/>
+<text x="710" y="675" font-size="11" text-anchor="middle" fill="#1d1d1b" font-weight="400">Tick</text>
+<polyline points="400,454 378,454 378,560 520,560 520,625" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="560,366 600,366 600,590 620,590 620,625" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="560,322 690,322 690,590 710,590 710,625" fill="none" stroke="#2f6fb5" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="500,662 744,662" fill="none" stroke="#1d1d1b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="744" y="650" font-size="10.5" text-anchor="end" fill="#1d1d1b" font-weight="600">rail</text>
+<polyline points="744,662 744,704 990,704 990,62 960,62" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="960" cy="62" r="4" fill="#1d1d1b"/>
+<text x="860" y="716" font-size="10" text-anchor="middle" fill="#6b6a65" font-weight="400">rail → OLED GND</text>
+<text x="800" y="506" font-size="12.5" text-anchor="start" fill="#1d1d1b" font-weight="600">Wires</text>
+<polyline points="800,520 824,520" fill="none" stroke="#1d1d1b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="832" y="524" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">Ground</text>
+<polyline points="800,538 824,538" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="832" y="542" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">3V3</text>
+<polyline points="800,556 824,556" fill="none" stroke="#d4a017" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="832" y="560" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">SDA</text>
+<polyline points="800,574 824,574" fill="none" stroke="#2e8b57" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="832" y="578" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">SCL</text>
+<polyline points="800,592 824,592" fill="none" stroke="#2f6fb5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="832" y="596" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">Signal to a XIAO pad</text>
+<polyline points="800,610 824,610" fill="none" stroke="#7b3fa0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="832" y="614" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">Battery +</text>
+<polyline points="812,632 812,642" fill="none" stroke="#1d1d1b" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M803,642 H821 M807,646 H817 M810,650 H814" stroke="#1d1d1b" stroke-width="2"/>
+<text x="832" y="644" font-size="11.5" text-anchor="start" fill="#1d1d1b" font-weight="400">= to the ground rail</text>
+<text x="800" y="672" font-size="11.5" text-anchor="start" fill="#c0392b" font-weight="400">3V3 flag = to OLED VCC</text>
+</svg></div></div>
+<ul class="leg"><li>Every wire, part to part · no hub: I2C and power meet on the OLED's 4 pins · ground symbol = a wire to the ground rail on the button carrier</li><li>Signals go straight to their XIAO pads</li><li>On a phone, scroll the diagram sideways</li></ul>
+<div class="fig" style="margin-top:14px"><svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Wiring card: where each XIAO pad goes, what lands on each OLED pin and on the ground rail">
+<text x="24" y="28" font-size="14" font-weight="600" fill="#1d1d1b">XIAO ESP32C6, top side, USB-C at the top</text>
+<rect x="285" y="70" width="190" height="360" rx="10" fill="#1f3b5c"/>
+<rect x="358.0" y="56" width="44" height="26" rx="6" fill="#b8bcc2"/>
+<text x="380.0" y="74" text-anchor="middle" font-size="10" fill="#1d1d1b">USB-C</text>
+<text x="380.0" y="250.0" text-anchor="middle" font-size="13" fill="#e9eef5">XIAO</text>
+<text x="380.0" y="268.0" text-anchor="middle" font-size="11" fill="#9fb3c8">ESP32C6</text>
+<circle cx="299" cy="110" r="6" fill="#d4b26a"/>
+<text x="311" y="114" font-size="11" fill="#e9eef5">D0</text>
+<line x1="293" y1="110" x2="245" y2="110" stroke="#2f6fb5" stroke-width="3"/>
+<text x="237" y="114" text-anchor="end" font-size="12.5" fill="#1d1d1b">Piezo +, via 100 Ω</text>
+<circle cx="299" cy="162" r="6" fill="#d4b26a"/>
+<text x="311" y="166" font-size="11" fill="#e9eef5">D1</text>
+<line x1="293" y1="162" x2="245" y2="162" stroke="#2f6fb5" stroke-width="3"/>
+<text x="237" y="166" text-anchor="end" font-size="12.5" fill="#1d1d1b">Battery divider middle</text>
+<circle cx="299" cy="214" r="6" fill="#d4b26a"/>
+<text x="311" y="218" font-size="11" fill="#e9eef5">D2</text>
+<line x1="293" y1="214" x2="245" y2="214" stroke="#2f6fb5" stroke-width="3"/>
+<text x="237" y="218" text-anchor="end" font-size="12.5" fill="#1d1d1b">Dial A (a turn wakes it)</text>
+<circle cx="299" cy="266" r="6" fill="#d4b26a"/>
+<text x="311" y="270" font-size="11" fill="#e9eef5">D3</text>
+<line x1="293" y1="266" x2="245" y2="266" stroke="#2f6fb5" stroke-width="3"/>
+<text x="237" y="270" text-anchor="end" font-size="12.5" fill="#1d1d1b">Dial push</text>
+<circle cx="299" cy="318" r="6" fill="#d4b26a"/>
+<text x="311" y="322" font-size="11" fill="#e9eef5">D4</text>
+<line x1="293" y1="318" x2="245" y2="318" stroke="#d4a017" stroke-width="3"/>
+<text x="237" y="322" text-anchor="end" font-size="12.5" fill="#1d1d1b">→ OLED SDA pin</text>
+<circle cx="299" cy="370" r="6" fill="#d4b26a"/>
+<text x="311" y="374" font-size="11" fill="#e9eef5">D5</text>
+<line x1="293" y1="370" x2="245" y2="370" stroke="#2e8b57" stroke-width="3"/>
+<text x="237" y="374" text-anchor="end" font-size="12.5" fill="#1d1d1b">→ OLED SCL pin</text>
+<circle cx="299" cy="422" r="6" fill="#d4b26a"/>
+<text x="311" y="426" font-size="11" fill="#e9eef5">D6</text>
+<line x1="293" y1="422" x2="245" y2="422" stroke="#2f6fb5" stroke-width="3"/>
+<text x="237" y="426" text-anchor="end" font-size="12.5" fill="#1d1d1b">Fall button</text>
+<circle cx="461" cy="110" r="6" fill="#d4b26a"/>
+<text x="449" y="114" text-anchor="end" font-size="11" fill="#e9eef5">5V</text>
+<line x1="467" y1="110" x2="515" y2="110" stroke="#b9b4aa" stroke-width="3" stroke-dasharray="4 4"/>
+<text x="523" y="114" font-size="12.5" fill="#8a857b">not used</text>
+<circle cx="461" cy="162" r="6" fill="#d4b26a"/>
+<text x="449" y="166" text-anchor="end" font-size="11" fill="#e9eef5">GND</text>
+<line x1="467" y1="162" x2="515" y2="162" stroke="#1d1d1b" stroke-width="3"/>
+<text x="523" y="166" font-size="12.5" fill="#1d1d1b">→ OLED GND pin</text>
+<circle cx="461" cy="214" r="6" fill="#d4b26a"/>
+<text x="449" y="218" text-anchor="end" font-size="11" fill="#e9eef5">3V3</text>
+<line x1="467" y1="214" x2="515" y2="214" stroke="#c0392b" stroke-width="3"/>
+<text x="523" y="218" font-size="12.5" fill="#1d1d1b">→ OLED VCC pin</text>
+<circle cx="461" cy="266" r="6" fill="#d4b26a"/>
+<text x="449" y="270" text-anchor="end" font-size="11" fill="#e9eef5">D10</text>
+<line x1="467" y1="266" x2="515" y2="266" stroke="#2f6fb5" stroke-width="3"/>
+<text x="523" y="270" font-size="12.5" fill="#1d1d1b">Tick button</text>
+<circle cx="461" cy="318" r="6" fill="#d4b26a"/>
+<text x="449" y="322" text-anchor="end" font-size="11" fill="#e9eef5">D9</text>
+<line x1="467" y1="318" x2="515" y2="318" stroke="#2f6fb5" stroke-width="3"/>
+<text x="523" y="322" font-size="12.5" fill="#1d1d1b">Flash button</text>
+<circle cx="461" cy="370" r="6" fill="#d4b26a"/>
+<text x="449" y="374" text-anchor="end" font-size="11" fill="#e9eef5">D8</text>
+<line x1="467" y1="370" x2="515" y2="370" stroke="#2f6fb5" stroke-width="3"/>
+<text x="523" y="374" font-size="12.5" fill="#1d1d1b">Lock switch, middle pin</text>
+<circle cx="461" cy="422" r="6" fill="#d4b26a"/>
+<text x="449" y="426" text-anchor="end" font-size="11" fill="#e9eef5">D7</text>
+<line x1="467" y1="422" x2="515" y2="422" stroke="#2f6fb5" stroke-width="3"/>
+<text x="523" y="426" font-size="12.5" fill="#1d1d1b">Dial B</text>
+<text x="380.0" y="464" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d1d1b">Underside pads</text>
+<rect x="295" y="477" width="44" height="18" rx="3" fill="#d4b26a"/>
+<text x="317" y="490" text-anchor="middle" font-size="10.5" fill="#1d1d1b">BAT+</text>
+<line x1="339" y1="486" x2="375" y2="486" stroke="#7b3fa0" stroke-width="3"/>
+<text x="383" y="490" font-size="12.5" fill="#1d1d1b">battery red  +  battery divider top 220 kΩ</text>
+<rect x="295" y="503" width="44" height="18" rx="3" fill="#d4b26a"/>
+<text x="317" y="516" text-anchor="middle" font-size="10.5" fill="#1d1d1b">BAT−</text>
+<line x1="339" y1="512" x2="375" y2="512" stroke="#7b3fa0" stroke-width="3"/>
+<text x="383" y="516" font-size="12.5" fill="#1d1d1b">battery black  +  battery divider bottom 220 kΩ</text>
+<text x="237" y="556" font-size="11" fill="#6b6a65">Leave 6–8 cm of battery wire, so the back plate can lie beside the case when it is open.</text>
+<text x="690" y="28" font-size="14" font-weight="600" fill="#1d1d1b">Junctions (no hub)</text>
+<text x="690" y="46" font-size="11.5" fill="#6b6a65">OLED pin stubs, and the bare rail on the button carrier</text>
+<rect x="690" y="78" width="280" height="71" rx="6" fill="#fbf6e9" stroke="#e3dfd5"/>
+<rect x="690" y="78" width="8" height="71" rx="3" fill="#1d1d1b"/>
+<text x="708" y="95" font-size="12.5" font-weight="600" fill="#1d1d1b">OLED GND pin</text>
+<text x="720" y="112" font-size="11.5" fill="#1d1d1b">• XIAO GND</text>
+<text x="720" y="129" font-size="11.5" fill="#1d1d1b">• NFC GND</text>
+<text x="720" y="146" font-size="11.5" fill="#1d1d1b">• Ground rail (button carrier)</text>
+<rect x="690" y="159" width="280" height="71" rx="6" fill="#fbf6e9" stroke="#e3dfd5"/>
+<rect x="690" y="159" width="8" height="71" rx="3" fill="#c0392b"/>
+<text x="708" y="176" font-size="12.5" font-weight="600" fill="#c0392b">OLED VCC pin</text>
+<text x="720" y="193" font-size="11.5" fill="#1d1d1b">• XIAO 3V3</text>
+<text x="720" y="210" font-size="11.5" fill="#1d1d1b">• NFC VIN</text>
+<text x="720" y="227" font-size="11.5" fill="#1d1d1b">• Lock switch, one end</text>
+<rect x="690" y="240" width="280" height="54" rx="6" fill="#fbf6e9" stroke="#e3dfd5"/>
+<rect x="690" y="240" width="8" height="54" rx="3" fill="#d4a017"/>
+<text x="708" y="257" font-size="12.5" font-weight="600" fill="#d4a017">OLED SDA pin</text>
+<text x="720" y="274" font-size="11.5" fill="#1d1d1b">• XIAO D4</text>
+<text x="720" y="291" font-size="11.5" fill="#1d1d1b">• NFC SDA</text>
+<rect x="690" y="304" width="280" height="54" rx="6" fill="#fbf6e9" stroke="#e3dfd5"/>
+<rect x="690" y="304" width="8" height="54" rx="3" fill="#2e8b57"/>
+<text x="708" y="321" font-size="12.5" font-weight="600" fill="#2e8b57">OLED SCL pin</text>
+<text x="720" y="338" font-size="11.5" fill="#1d1d1b">• XIAO D5</text>
+<text x="720" y="355" font-size="11.5" fill="#1d1d1b">• NFC SCL</text>
+<rect x="690" y="368" width="280" height="88" rx="6" fill="#fbf6e9" stroke="#e3dfd5"/>
+<rect x="690" y="368" width="8" height="88" rx="3" fill="#1d1d1b"/>
+<text x="708" y="385" font-size="12.5" font-weight="600" fill="#1d1d1b">Ground rail</text>
+<text x="720" y="402" font-size="11.5" fill="#1d1d1b">• Dial C + push leg (linked)</text>
+<text x="720" y="419" font-size="11.5" fill="#1d1d1b">• Lock switch, other end</text>
+<text x="720" y="436" font-size="11.5" fill="#1d1d1b">• Piezo −</text>
+<text x="720" y="453" font-size="11.5" fill="#1d1d1b">• → OLED GND pin</text>
+<line x1="24" y1="600" x2="50" y2="600" stroke="#1d1d1b" stroke-width="3"/>
+<text x="56" y="604" font-size="12">Ground</text>
+<line x1="112" y1="600" x2="138" y2="600" stroke="#c0392b" stroke-width="3"/>
+<text x="144" y="604" font-size="12">3V3</text>
+<line x1="179" y1="600" x2="205" y2="600" stroke="#d4a017" stroke-width="3"/>
+<text x="211" y="604" font-size="12">SDA</text>
+<line x1="246" y1="600" x2="272" y2="600" stroke="#2e8b57" stroke-width="3"/>
+<text x="278" y="604" font-size="12">SCL</text>
+<line x1="313" y1="600" x2="339" y2="600" stroke="#2f6fb5" stroke-width="3"/>
+<text x="345" y="604" font-size="12">Signal, straight to its pad</text>
+<line x1="548" y1="600" x2="574" y2="600" stroke="#7b3fa0" stroke-width="3"/>
+<text x="580" y="604" font-size="12">Battery</text>
+<text x="24" y="626" font-size="11" fill="#6b6a65">The NFC board sits in the bay under the battery; its four wires run up to the OLED pins.</text>
+</svg></div>
+<ul class="leg"><li>XIAO pad by pad, what lands on each OLED pin, and on the ground rail</li></ul>
+<div class="card" style="margin-top:14px">
+<table class="stack"><thead><tr><th>Part</th><th>Wires</th><th>Connections</th></tr></thead><tbody>
+<tr><td>OLED pins</td><td>—</td><td>Junction: GND · VCC · SDA · SCL, 2–3 wires each</td></tr>
+<tr><td>XIAO → OLED</td><td>4</td><td>GND → GND · 3V3 → VCC · D4 → SDA · D5 → SCL</td></tr>
+<tr><td>Dial</td><td>4</td><td>C + one push pin linked → ground rail · A → D2 · B → D7 · push → D3</td></tr>
+<tr><td>Button carrier</td><td>4</td><td>Ground rail → OLED GND · Flash → D9 · Tick → D10 · Fall → D6</td></tr>
+<tr><td>Lock switch</td><td>3</td><td>Middle → D8 · ends → OLED VCC, ground rail</td></tr>
+<tr><td>Piezo</td><td>2</td><td>+ → 100 Ω → D0 · − → ground rail</td></tr>
+<tr><td>Battery divider</td><td>2</td><td>BAT+ → 220 kΩ → joint → D1 (short wire) · joint → 220 kΩ → BAT−</td></tr>
+<tr><td>Battery</td><td>2</td><td>Red → BAT+ · black → BAT− (meter first)</td></tr>
+<tr><td>NFC board</td><td>4</td><td>VIN · GND · SDA · SCL → OLED pins, ≈ 10 cm (back plate lifts out)</td></tr>
+</tbody></table>
+</div>
+<ul class="leg"><li>Colours: black GND · red 3V3 · yellow SDA · green SCL · blue signals</li><li>Silicone wire 28–30 AWG · tin both ends · flux · electrical tape over every wire-to-wire joint</li><li>Battery: cut one wire at a time · 6–8 cm slack</li></ul>
+
+<h2 id="pins">Pins and firmware</h2>
+<div class="card">
+<table><thead><tr><th>Pad</th><th>GPIO</th><th>Use</th></tr></thead><tbody>
+<tr><td>D0</td><td>0</td><td>Piezo (100 Ω)</td></tr><tr><td>D1</td><td>1</td><td>Battery divider</td></tr><tr><td>D2</td><td>2</td><td>Dial A · a turn wakes it</td></tr>
+<tr><td>D3</td><td>21</td><td>Dial push (can't wake a C6)</td></tr><tr><td>D4 / D5</td><td>22 / 23</td><td>SDA / SCL · OLED + NFC board</td></tr><tr><td>D6</td><td>16</td><td>Fall</td></tr>
+<tr><td>D7</td><td>17</td><td>Dial B</td></tr><tr><td>D8</td><td>19</td><td>Lock switch</td></tr><tr><td>D9</td><td>20</td><td>Flash</td></tr><tr><td>D10</td><td>18</td><td>Tick</td></tr>
+</tbody></table>
+</div>
+<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button id="copyfw" type="button">Copy</button></div>
+<pre id="fw" class="card" style="margin:0;font-size:13px;background:#1d1d1b;color:#f2efe6">// Compact · XIAO ESP32C6 · PlatformIO env compact-c6
+#define PIN_BUZZER  D0   // piezo via 100 Ω
+#define PIN_BATT    D1   // ×2 for battery volts · average 16 reads
+#define PIN_CLK     D2   // dial A · a turn wakes it from sleep
+#define PIN_SW      D3   // dial push
+#define PIN_SDA     D4
+#define PIN_SCL     D5
+#define PIN_FALL    D6
+#define PIN_DT      D7   // dial B
+#define PIN_LOCK    D8
+#define PIN_FLASH   D9
+#define PIN_TICK    D10
+#define DIAL_REVERSE 1   // the compact dial counts the other way
+#define HAS_NFC     1    // ST25DV @ 0x2D / 0x53 / 0x57
+// Adafruit_SSD1306 @ 0x3C · board seeed_xiao_esp32c6</pre>
+
+<h2 id="print">Print</h2>
+<div class="card">
+<table class="stack"><thead><tr><th>File</th><th>Orientation</th><th>Plate</th></tr></thead><tbody>
+<tr><td>compact-fit-test.stl</td><td>Flat</td><td>Done ✓</td></tr>
+<tr><td>compact-front-shell.stl</td><td>Face down</td><td>1</td></tr>
+<tr><td>compact-back-plate.stl</td><td>Outside face down</td><td>2</td></tr>
+<tr><td>compact-knob.stl</td><td>Top down</td><td>2</td></tr>
+<tr><td>compact-button-carrier-raised-2.0.stl</td><td>As exported, pocket up</td><td>2</td></tr>
+<tr><td>compact-carrier-test.stl</td><td>As exported</td><td>first</td></tr>
+</tbody></table>
+</div>
+<div class="card" style="margin-top:12px">
+<table><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody>
+<tr><td>Printer</td><td>A1 mini, 0.4 mm</td></tr><tr><td>Process</td><td>0.20 mm Standard</td></tr><tr><td>Material</td><td>PLA trial · PETG keeper</td></tr>
+<tr><td>Walls · infill</td><td>3 · 15–20 % gyroid</td></tr><tr><td>Supports · brim</td><td>Off · Auto</td></tr><tr><td>Elephant foot comp.</td><td>On, ≈ 0.15 mm</td></tr>
+<tr><td>Inserts</td><td>220 °C PLA · 240 °C PETG</td></tr>
+</tbody></table>
+</div>
+<ul class="leg"><li>Fit test: dial socket ✓ · D-hole tight ✓ · button hole ✓ · USB-C roomy ✓ · lock-switch slot ✓ · M2 ✓</li><li>Knob tight: turn a 6 mm drill by hand in the bore, or warm the knob</li><li>Back plate tight: sand its bottom edge</li><li>Source: climb-clicker-compact-case.py in the Hardware project</li></ul>
+
+<h2 id="checks">Checks</h2>
+<div class="sum" style="margin-top:0"><span><b id="cdone">0</b> of 9 checked</span><button id="resetChecks" type="button">Clear ticks</button></div>
+<ul class="steps checks"><li><label><input type="checkbox" id="c0"><span>Battery polarity: meter, not colour</span></label></li><li><label><input type="checkbox" id="c1"><span>OLED pin order: GND-VCC or VCC-GND</span></label></li><li><label><input type="checkbox" id="c2"><span>XIAO underside joints ≤ 1 mm</span></label></li><li><label><input type="checkbox" id="c3"><span>Dial legs clear the battery</span></label></li><li><label><input type="checkbox" id="c4"><span>XIAO top clear of the OLED's back (tape on)</span></label></li><li><label><input type="checkbox" id="c5"><span>Knob fits the cut shaft</span></label></li><li><label><input type="checkbox" id="c8"><span>Button legs go into the carrier by hand</span></label></li><li><label><input type="checkbox" id="c6"><span>Back plate drops into the front shell without catching</span></label></li><li><label><input type="checkbox" id="c7"><span>NFC board + ferrite ≤ 3 mm (NFC bay depth)</span></label></li></ul>
+</main>
+<script>
+{
+const store = {
+  get(k){try{return JSON.parse(localStorage.getItem(k)||"{}")}catch(e){return {}}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const INV="cc-compact-inventory-v2", BLD="cc-compact-build-v1";
+const fmt=n=>"£"+(Math.round(n*100+1e-6)/100).toFixed(2);
+let inv=store.get(INV);
+{ // move ticks saved before the parts list was split per piece
+  const old=store.get("cc-compact-inventory-v1"), map={p7:["p7","p8"],p8:["p9","p10"],p9:["p11"],p10:["p12"],p11:["p13"],p12:["p14"],p13:["p15"]};
+  if(Object.keys(old).length&&!Object.keys(inv).length){for(const k in old){for(const nk of (map[k]||[k]))inv[nk]=old[k];}store.set(INV,inv);}
+}
+const bld=store.get(BLD), CHK="cc-compact-checks-v1", chk=store.get(CHK);
+const pboxes=[...document.querySelectorAll('ul.parts input')], sboxes=[...document.querySelectorAll('ul.steps:not(.checks) input')];
+function sumInv(){
+  let left=0,n=0;
+  for(const b of pboxes){
+    b.closest('li').classList.toggle('got',b.checked);
+    if(!b.checked){left+=+b.dataset.q*+b.dataset.pp/+b.dataset.ps;n++;}
+  }
+  const set=(id,v)=>document.getElementById(id).textContent=v;
+  set('tobuy',fmt(left));set('tobuy2',fmt(left));
+  const t=n?n+" part"+(n>1?"s":"")+" left":"nothing left to buy";
+  set('tobuyn',t);set('tobuy2n',"("+t+")");
+}
+function sumBuild(){
+  const d=sboxes.filter(b=>b.checked).length;
+  document.getElementById('done').textContent=d;
+  document.getElementById('donebar').style.width=(100*d/sboxes.length)+"%";
+}
+for(const b of pboxes){b.checked=!!inv[b.id];b.addEventListener('change',()=>{inv[b.id]=b.checked;store.set(INV,inv);sumInv();});}
+for(const b of sboxes){b.checked=!!bld[b.id];b.addEventListener('change',()=>{bld[b.id]=b.checked;store.set(BLD,bld);sumBuild();});}
+document.getElementById('resetInv').addEventListener('click',()=>{for(const b of pboxes){b.checked=false;delete inv[b.id];}store.set(INV,inv);sumInv();});
+document.getElementById('resetBuild').addEventListener('click',()=>{for(const b of sboxes){b.checked=false;delete bld[b.id];}store.set(BLD,bld);sumBuild();});
+document.getElementById('copyfw').addEventListener('click',async e=>{
+  try{await navigator.clipboard.writeText(document.getElementById('fw').textContent);e.target.textContent="Copied";}
+  catch(err){e.target.textContent="Select and copy";}
+  setTimeout(()=>e.target.textContent="Copy",1600);
+});
+const cboxes=[...document.querySelectorAll('ul.checks input')];
+function sumChecks(){document.getElementById('cdone').textContent=cboxes.filter(b=>b.checked).length;}
+for(const b of cboxes){b.checked=!!chk[b.id];b.addEventListener('change',()=>{chk[b.id]=b.checked;store.set(CHK,chk);sumChecks();});}
+document.getElementById('resetChecks').addEventListener('click',()=>{for(const b of cboxes){b.checked=false;delete chk[b.id];}store.set(CHK,chk);sumChecks();});
+const ex=document.getElementById('expandAll');
+ex.addEventListener('click',()=>{const ds=[...document.querySelectorAll('ul.steps details')],open=!ds.every(d=>d.open);for(const d of ds)d.open=open;ex.textContent=open?"Close all":"Open all";});
+sumInv();sumBuild();sumChecks();
+}
+</script>
+</body></html>

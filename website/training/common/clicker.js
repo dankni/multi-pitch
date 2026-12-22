@@ -357,12 +357,19 @@ function sessionInTheWay(){
     return session.editing || document.body.dataset.state !== "saving";
 }
 
+function clickerMarkCount(from){
+    return Object.values(app.toEntry(from)).flat().length + Object.values(from.falls || {}).reduce((sum, n) => sum + n, 0);
+}
+
 // `answer` is told whether it was taken, and again if that changes
 function takeClickerSession(code, answer, already){
     let found = readClickerSession(code);
     if(found === null){ return answer(false); }
     let kept = getLog(app.logKey).find(entry => entry.clicker === found.clicker);
-    let live = kept !== undefined && kept.live === true;
+    // re-opened on the clicker since: longer, with more in it
+    let reopened = kept !== undefined && kept.live !== true && app.timed
+        && found.finish - found.start > kept.finish - kept.start && clickerMarkCount(found) > clickerMarkCount(app.fromEntry(kept));
+    let live = kept !== undefined && (kept.live === true || reopened);
     let openHere = session !== null && session.clicker === found.clicker;
     // the clicker keeps it till the next, so it can come again
     if(!live && (kept || openHere)){
@@ -436,7 +443,8 @@ function sessionOverBluetooth(message){
     let there = clickerApps[message.a];
     if(there === undefined){ return answer(false); }
     let kept = getLog(there.log).find(entry => entry.clicker === id);
-    if(kept !== undefined && kept.live !== true){ return answer(true); }   // finished already
+    let longer = kept !== undefined && Number(code.split(".")[2]) * 60000 > kept.finish - kept.start;   // re-opened on the clicker
+    if(kept !== undefined && kept.live !== true && !longer){ return answer(true); }   // finished already
     let go = () => answer(true).then(() => trainingGo("/training/" + message.a + "/#clicker" + (live ? "live" : "") + "=" + code));
     // one under way is never worth a question
     if(live){ return !there.current || !leftRunning(there.current) ? go() : answer(false); }
