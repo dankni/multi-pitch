@@ -37,7 +37,8 @@ nav {
     touch-action: none;
     cursor: default;
 }
-.editor[data-tool="add"] #overlay {
+.editor[data-tool="add"] #overlay,
+.editor[data-tool="crop"] #overlay {
     cursor: crosshair;
 }
 .editor.panning #overlay {

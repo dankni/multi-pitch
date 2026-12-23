@@ -11,6 +11,9 @@ export const colors = {
     altBelay: "rgba(255, 239, 101, 0.95)",
 };
 
+// Opacity of a stretch of line marked as going behind the rock (`routeBehind` / `pathBehind`)
+export const behindAlpha = 0.35;
+
 export const allLayers = { infoBox: true, route: true, belays: true, descent: true, labels: true, alternatives: true };
 
 // Sizes for one draw, derived from the scale and the topo's belaySize
@@ -32,6 +35,49 @@ function sizes(topo, scale) {
 const isPoint = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 const hasText = (t) => t !== null && t !== undefined && t !== '';
 const isPath = (path) => Array.isArray(path) && path.length > 1 && path.every(isPoint);
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+// Halves a quadratic [start, control, end] at t = 0.5
+function splitCurve([a, c, b]) {
+    const ac = mid(a, c);
+    const cb = mid(c, b);
+    const m = mid(ac, cb);
+    return [[a, ac, m], [m, cb, b]];
+}
+
+function curveLength([a, c, b]) {
+    let length = 0;
+    let prev = a;
+    for (let i = 1; i <= 8; i++) {
+        const t = i / 8;
+        const u = 1 - t;
+        const p = [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+        length += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+        prev = p;
+    }
+    return length;
+}
+
+// The smoothed line as runs of curves, each run wholly in front of or behind the rock.
+// behind holds [from, to] point indexes; the line is cut where it passes closest to each point.
+function lineRuns(points, behind) {
+    const last = points.length - 2;
+    const pieces = [];
+    for (let i = 0; i <= last; i++) {
+        pieces.push([i ? mid(points[i - 1], points[i]) : points[0], points[i], i < last ? mid(points[i], points[i + 1]) : points[i + 1]]);
+    }
+    const ranges = (Array.isArray(behind) ? behind : []).filter((r) => Array.isArray(r) && Number.isInteger(r[0]) && Number.isInteger(r[1]));
+    const runs = [];
+    for (let j = 0; j <= last; j++) {
+        const curves = [j ? splitCurve(pieces[j])[1] : pieces[0]];
+        if (j < last) curves.push(splitCurve(pieces[j + 1])[0]);
+        const isBehind = ranges.some(([from, to]) => j >= Math.min(from, to) && j < Math.max(from, to));
+        const run = runs[runs.length - 1];
+        if (run && run.behind === isBehind) run.curves.push(...curves);
+        else runs.push({ behind: isBehind, curves });
+    }
+    return runs;
+}
 
 // Called through this object so tests can wrap them
 export const helpers = {
@@ -58,26 +104,31 @@ export const helpers = {
         context.fillText(msg, x, y);
     },
 
-    drawLine(context, arrayOfxy, dashed, arrowEnd, color, z) {
+    drawLine(context, arrayOfxy, dashed, arrowEnd, color, z, behind) {
         const s = z.s;
-        context.beginPath();
-        context.moveTo(s(arrayOfxy[0][0]), s(arrayOfxy[0][1]));
-        let i;
-        for (i = 0; i < arrayOfxy.length - 2; i++) {
-            context.quadraticCurveTo(s(arrayOfxy[i][0]),
-                s(arrayOfxy[i][1]),
-                s((arrayOfxy[i][0] + arrayOfxy[i + 1][0]) / 2),
-                s((arrayOfxy[i][1] + arrayOfxy[i + 1][1]) / 2));
-        }
-        context.quadraticCurveTo(s(arrayOfxy[i][0]), s(arrayOfxy[i][1]), s(arrayOfxy[i + 1][0]), s(arrayOfxy[i + 1][1]));
         context.strokeStyle = color;
         context.lineWidth = z.lineWidth;
         context.lineCap = 'round';
         context.setLineDash(dashed === true ? z.dashSpace : z.dotted);
-        context.stroke();
+        let dashOffset = 0; // carries the dash pattern on across runs
+        const runs = lineRuns(arrayOfxy, behind);
+        for (const run of runs) {
+            context.globalAlpha = run.behind ? behindAlpha : 1;
+            context.lineDashOffset = dashOffset;
+            context.beginPath();
+            context.moveTo(s(run.curves[0][0][0]), s(run.curves[0][0][1]));
+            for (const curve of run.curves) {
+                const [, c, e] = curve;
+                context.quadraticCurveTo(s(c[0]), s(c[1]), s(e[0]), s(e[1]));
+                dashOffset += s(curveLength(curve));
+            }
+            context.stroke();
+        }
         if (arrowEnd === true) {
             helpers.drawArrowhead(context, arrayOfxy[arrayOfxy.length - 2], arrayOfxy[arrayOfxy.length - 1], z.arrowSize, color, z);
         }
+        context.globalAlpha = 1;
+        context.lineDashOffset = 0;
     },
 
     drawArrowhead(context, from, to, radius, color, z) {
@@ -158,13 +209,13 @@ export function drawTopo(target, topo, images, { scale = 1, density = 1, layers 
     }
 
     if (layers.route && isPath(topo.route)) {
-        helpers.drawLine(ctx, topo.route, true, false, colors.line, z);
+        helpers.drawLine(ctx, topo.route, true, false, colors.line, z, topo.routeBehind);
     }
 
     if (layers.alternatives && Array.isArray(topo.alternatives)) {
         for (const alt of topo.alternatives) {
             if (!isPath(alt.route)) continue;
-            helpers.drawLine(ctx, alt.route, true, false, colors.altLine, z);
+            helpers.drawLine(ctx, alt.route, true, false, colors.altLine, z, alt.routeBehind);
             helpers.drawBelay(ctx, alt.route[0][0], alt.route[0][1], colors.altBelay, colors.altBelay, z);
             if (hasText(alt.reference)) {
                 helpers.annotate(ctx, alt.reference, s(alt.route[0][0] - 12), s(alt.route[0][1] + 12), "rgb(0,0,0)", z);
@@ -197,7 +248,7 @@ export function drawTopo(target, topo, images, { scale = 1, density = 1, layers 
                 helpers.annotate(ctx, d.label, s(d.labelPosition[0]), s(d.labelPosition[1]), colors.decentLine, z);
             }
             if (isPath(d.path)) {
-                helpers.drawLine(ctx, d.path, true, true, colors.decentLine, z);
+                helpers.drawLine(ctx, d.path, true, true, colors.decentLine, z, d.pathBehind);
             }
         }
     }

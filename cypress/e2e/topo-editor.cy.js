@@ -168,6 +168,63 @@ describe('Topo editor', function () {
         });
     });
 
+    it('marks a stretch of line as behind the rock, keeping it on its points as points come and go', () => {
+        newTopoFromPhoto();
+        cy.contains('label', 'Add points').click();
+        click(100, 100);
+        click(150, 80);
+        click(200, 60);
+        click(250, 40);
+        cy.contains('label', 'Select').click();
+        cy.contains('#items button', 'Behind').should('not.be.disabled');
+
+        click(150, 80);
+        cy.contains('#items button', 'Behind').click();
+        cy.contains('#items button', 'Behind').should('have.attr', 'aria-pressed', 'true');
+        click(250, 40);
+        topoJson().its('routeBehind').should('deep.equal', [[1, 3]]);
+        cy.contains('#items button', 'Behind').should('have.attr', 'aria-pressed', 'false');
+
+        click(100, 100);
+        cy.get('body').type('{del}');
+        topoJson().its('routeBehind').should('deep.equal', [[0, 2]]);
+        cy.get('#undo').click();
+        topoJson().its('routeBehind').should('deep.equal', [[1, 3]]);
+
+        cy.contains('#items button', '1–3').click();
+        topoJson().should('not.have.property', 'routeBehind');
+    });
+
+    it('crops the photo, downloads it under the image name and moves every point to match', () => {
+        newTopoFromPhoto();
+        cy.contains('label', 'Add points').click();
+        click(100, 100);
+        click(200, 150);
+        cy.window().then((win) => {
+            win.__saved = [];
+            cy.stub(win.HTMLAnchorElement.prototype, 'click').callsFake(function () { win.__saved.push(this.download); });
+        });
+        ratio().then((r) => {
+            topoJson().then((before) => {
+                cy.contains('label', 'Crop').click();
+                cy.get('#cropBar').should('have.attr', 'hidden');
+                pointer('pointerdown', 50, 60);
+                pointer('pointermove', 300, 250);
+                pointer('pointerup', 300, 250);
+                cy.get('#cropBar').should('not.have.attr', 'hidden');
+                cy.get('#applyCrop').click();
+                cy.window().its('__saved').should('deep.equal', ['belay-position-on-stoer-sea-stack.jpg']);
+                cy.get('#json').should((box) => {
+                    const after = JSON.parse(box.val());
+                    expect(after.route[0][0]).to.be.closeTo(before.route[0][0] - 50 * r, r + 1);
+                    expect(after.route[1][1]).to.be.closeTo(before.route[1][1] - 60 * r, r + 1);
+                });
+                cy.get('#undo').should('be.disabled');
+                cy.get('input[name="tool"][value="select"]').should('be.checked');
+            });
+        });
+    });
+
     it('places a new pitch\'s belay then its label, and types its grade', () => {
         newTopoFromPhoto();
         cy.contains('button', '+ Pitch').click();

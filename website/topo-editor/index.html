@@ -29,9 +29,16 @@
                 <div class="segmented" role="group" aria-label="Tool">
                     <label><input type="radio" name="tool" value="select" checked><span>Select</span></label>
                     <label><input type="radio" name="tool" value="add"><span>Add points</span></label>
+                    <label><input type="radio" name="tool" value="crop"><span>Crop</span></label>
                 </div>
                 <button type="button" id="undo" disabled>Undo</button>
                 <button type="button" id="redo" disabled>Redo</button>
+            </section>
+            <section class="bar" id="cropBar" hidden>
+                <span id="cropSize"></span>
+                <span class="spacer"></span>
+                <button type="button" id="cancelCrop">Cancel</button>
+                <button type="button" id="applyCrop">Crop and download</button>
             </section>
             <section class="bar">
                 <button type="button" id="zoomOut" aria-label="Zoom out">−</button>

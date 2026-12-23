@@ -29,7 +29,10 @@ let images = null;
 let localImage = null; // object URL of a picked file, drawn in place of topo.image
 let imageLoad = 0;
 let sel = null; // { kind: 'route'|'pitch'|'descent'|'alt', index, part: 'path'|'belay'|'label'|'anchor', point }
+let behindFrom = null; // the path point a Behind stretch starts at, waiting for its end to be clicked
 let tool = 'select';
+let crop = null; // { x0, y0, x1, y1 } in photo pixels, as dragged
+let cropDrag = false;
 let zoom = 1;
 let baseScale = 1;
 let undoStack = [];
@@ -85,6 +88,42 @@ function pathOf(s) {
     const item = itemOf(s.kind, s.index);
     if (!Array.isArray(item[pathKey(s.kind)])) item[pathKey(s.kind)] = [];
     return item[pathKey(s.kind)];
+}
+
+// Stretches drawn faded as behind the rock: [from, to] point indexes, kept as routeBehind / pathBehind
+const behindKey = (kind) => pathKey(kind) + 'Behind';
+
+function behindOf(s) {
+    const ranges = itemOf(s.kind, s.index)[behindKey(s.kind)];
+    return Array.isArray(ranges) ? ranges : [];
+}
+
+function setBehind(s, ranges) {
+    const item = itemOf(s.kind, s.index);
+    if (ranges.length) item[behindKey(s.kind)] = ranges;
+    else delete item[behindKey(s.kind)];
+}
+
+// Merges overlapping stretches and drops any shorter than one segment
+function tidyBehind(s, ranges) {
+    const max = pathOf(s).length - 1;
+    const out = [];
+    ranges
+        .map(([a, b]) => [clamp(Math.min(a, b), 0, max), clamp(Math.max(a, b), 0, max)])
+        .filter(([a, b]) => b > a)
+        .sort((x, y) => x[0] - y[0])
+        .forEach(([a, b]) => {
+            const prev = out[out.length - 1];
+            if (prev && a <= prev[1]) prev[1] = Math.max(prev[1], b);
+            else out.push([a, b]);
+        });
+    setBehind(s, out);
+}
+
+// Keeps stretches on the same points as one is inserted (by 1) or deleted (by -1) at `at`
+function shiftBehind(s, at, by) {
+    const moved = (i) => (by > 0 ? (i >= at ? i + 1 : i) : (i > at ? i - 1 : i));
+    tidyBehind(s, behindOf(s).map(([a, b]) => [moved(a), moved(b)]));
 }
 
 function getPoint(s) {
@@ -204,6 +243,7 @@ function restore(from, to) {
     const before = topo;
     ({ topo, sel } = JSON.parse(from.pop()));
     typingIn = null;
+    behindFrom = null;
     if (before.image !== topo.image || before.flag !== topo.flag) reloadImages();
     changed();
 }
@@ -237,6 +277,66 @@ function setTool(t) {
     tool = t;
     editor.dataset.tool = t;
     document.querySelector(`input[name="tool"][value="${t}"]`).checked = true;
+    if (t !== 'crop') crop = null;
+    renderCrop();
+    requestDraw();
+}
+
+/** CROP **/
+function cropRect() {
+    if (!crop) return null;
+    const x = Math.min(crop.x0, crop.x1);
+    const y = Math.min(crop.y0, crop.y1);
+    const w = Math.abs(crop.x1 - crop.x0);
+    const h = Math.abs(crop.y1 - crop.y0);
+    return w >= 2 && h >= 2 ? { x, y, w, h } : null;
+}
+
+function renderCrop() {
+    const r = cropRect();
+    $('cropBar').hidden = tool !== 'crop' || !r;
+    $('cropSize').textContent = r ? `${r.w} × ${r.h}` : '';
+}
+
+// Saves the cropped photo under topo.image's file name and moves every point to match.
+// The photo can't be put back by undo, so the undo history is cleared.
+async function applyCrop() {
+    const r = cropRect();
+    if (!r || !images || !images.img.width) return;
+    const cut = document.createElement('canvas');
+    cut.width = r.w;
+    cut.height = r.h;
+    cut.getContext('2d').drawImage(images.img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    const name = (topo.image || '').split('/').pop() || 'crag.jpg';
+    const png = /\.png$/i.test(name);
+    const blob = await new Promise((resolve) => cut.toBlob(resolve, png ? 'image/png' : 'image/jpeg', 0.92));
+    saveBlob(blob, name);
+    forgetLocalImage();
+    localImage = URL.createObjectURL(blob);
+
+    const move = (p) => (isPoint(p) ? [p[0] - r.x, p[1] - r.y] : p);
+    const movePath = (path) => (Array.isArray(path) ? path.map(move) : path);
+    topo.route = movePath(topo.route);
+    for (const p of topo.pitches) {
+        p.belayPosition = move(p.belayPosition);
+        p.labelPosition = move(p.labelPosition);
+    }
+    for (const d of topo.decent) {
+        d.anchor = move(d.anchor);
+        d.labelPosition = move(d.labelPosition);
+        d.path = movePath(d.path);
+    }
+    for (const a of topo.alternatives || []) a.route = movePath(a.route);
+
+    sel = null;
+    behindFrom = null;
+    undoStack = [];
+    redoStack = [];
+    typingIn = null;
+    images = null;
+    setTool('select');
+    await reloadImages();
+    changed();
 }
 
 /** EDIT ACTIONS **/
@@ -256,6 +356,7 @@ function addPoint(p) {
             const path = pathOf(s);
             const at = Number.isInteger(s.point) ? s.point + 1 : path.length;
             path.splice(at, 0, xy);
+            shiftBehind(s, at, 1);
             sel = { ...s, point: at };
         } else {
             setPoint(s, xy);
@@ -271,6 +372,7 @@ function deleteSelected() {
         commit(() => {
             const path = pathOf(sel);
             path.splice(sel.point, 1);
+            shiftBehind(sel, sel.point, -1);
             sel = { ...sel, point: path.length ? Math.max(0, sel.point - 1) : null };
         });
     } else if (partFilled(sel.kind, sel.index, sel.part)) {
@@ -373,6 +475,18 @@ function drawOverlay(s, density, w, h) {
         ctx.setLineDash([]);
     }
 
+    const r = cropRect();
+    if (r) {
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        ctx.rect(r.x * s, r.y * s, r.w * s, r.h * s);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fill('evenodd');
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(r.x * s, r.y * s, r.w * s, r.h * s);
+    }
+
     for (const hd of handles()) {
         const x = hd.x * s;
         const y = hd.y * s;
@@ -463,7 +577,26 @@ overlay.addEventListener('pointerdown', (e) => {
     }
     if (e.button !== 0) return;
     const p = toPhoto(e);
+    if (tool === 'crop') {
+        crop = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+        cropDrag = true;
+        renderCrop();
+        requestDraw();
+        return;
+    }
     const hit = hitHandle(p);
+    if (behindFrom) {
+        const from = behindFrom;
+        behindFrom = null;
+        if (hit && hit.part === 'path' && sameItem(from, hit) && hit.point !== from.point) {
+            commit(() => {
+                tidyBehind(from, [...behindOf(from), [from.point, hit.point]]);
+                sel = { kind: hit.kind, index: hit.index, part: 'path', point: hit.point };
+            });
+            return;
+        }
+        renderItems();
+    }
     if (hit) {
         select({ kind: hit.kind, index: hit.index, part: hit.part, point: hit.point });
         drag = { x: e.clientX, y: e.clientY, pushed: false };
@@ -477,6 +610,7 @@ overlay.addEventListener('pointerdown', (e) => {
     if (seg) {
         commit(() => {
             pathOf(seg).splice(seg.point, 0, [p.x, p.y]);
+            shiftBehind(seg, seg.point, 1);
             sel = seg;
         });
         drag = { x: e.clientX, y: e.clientY, pushed: true };
@@ -501,6 +635,14 @@ overlay.addEventListener('pointermove', (e) => {
         viewport.scrollTop = pan.top - (e.clientY - pan.y);
         return;
     }
+    if (cropDrag) {
+        const p = toPhoto(e);
+        crop.x1 = p.x;
+        crop.y1 = p.y;
+        renderCrop();
+        requestDraw();
+        return;
+    }
     if (drag && sel) {
         if (!drag.pushed) {
             if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return; // a click, not a drag
@@ -518,6 +660,7 @@ function endPointer(e) {
     if (pointers.size < 2) pinch = null;
     if (drag?.pushed) changed();
     drag = null;
+    cropDrag = false;
     pan = null;
     editor.classList.remove('panning');
 }
@@ -553,6 +696,9 @@ document.addEventListener('keydown', (e) => {
             deleteSelected();
             break;
         case 'Escape':
+            behindFrom = null;
+            crop = null;
+            renderCrop();
             select(null);
             break;
         case ' ':
@@ -599,6 +745,30 @@ function partButton(kind, index, part, text) {
     }, part === 'path' ? `${text} (${filled})` : text);
 }
 
+// Behind starts a faded stretch at the selected point; each stretch has its own remove button
+function behindRow(kind, index) {
+    const s = { kind, index };
+    const pointPicked = sameItem(sel, s) && sel.part === 'path' && Number.isInteger(sel.point);
+    const waiting = Boolean(sameItem(behindFrom, s));
+    return el('div', { class: 'bar' },
+        el('button', {
+            type: 'button',
+            class: 'part' + (waiting ? ' active' : ''),
+            'aria-pressed': String(waiting),
+            disabled: !pointPicked && !waiting,
+            onclick: () => {
+                behindFrom = waiting ? null : { ...sel };
+                renderItems();
+            },
+        }, 'Behind'),
+        ...behindOf(s).map(([a, b], i) => el('button', {
+            type: 'button',
+            class: 'danger',
+            'aria-label': `Remove behind ${a}–${b}`,
+            onclick: () => commit(() => setBehind(s, behindOf(s).filter((_, k) => k !== i))),
+        }, `${a}–${b} ✕`)));
+}
+
 function field(text, obj, key, id, multiline = false) {
     const input = el(multiline ? 'textarea' : 'input', {
         type: multiline ? null : 'text',
@@ -633,7 +803,8 @@ function renderItems() {
             el('div', { class: 'bar' },
                 partButton('route', 0, 'path', 'Line'),
                 el('span', { class: 'spacer' }),
-                el('button', { type: 'button', class: 'danger', disabled: !topo.route.length, onclick: () => commit(() => { topo.route = []; }) }, 'Clear'))),
+                el('button', { type: 'button', class: 'danger', disabled: !topo.route.length, onclick: () => commit(() => { topo.route = []; delete topo.routeBehind; }) }, 'Clear')),
+            behindRow('route', 0)),
 
         el('h2', {}, 'Pitches'),
         ...topo.pitches.map((p, i) => itemBox('pitch', i, `Pitch ${i + 1}`,
@@ -644,12 +815,14 @@ function renderItems() {
         el('h2', {}, 'Descent'),
         ...topo.decent.map((d, i) => itemBox('descent', i, `Descent ${i + 1}`,
             el('div', { class: 'bar' }, partButton('descent', i, 'anchor', 'Anchor'), partButton('descent', i, 'label', 'Label'), partButton('descent', i, 'path', 'Path')),
+            behindRow('descent', i),
             field('Label text', d, 'label', `descent${i}label`))),
         el('button', { type: 'button', onclick: () => addItem('descent') }, '+ Descent'),
 
         el('h2', {}, 'Alternatives'),
         ...(topo.alternatives || []).map((a, i) => itemBox('alt', i, `Alternative ${i + 1}`,
             el('div', { class: 'bar' }, partButton('alt', i, 'path', 'Line')),
+            behindRow('alt', i),
             el('div', { class: 'grid' },
                 field('Reference', a, 'reference', `alt${i}ref`),
                 field('Route name', a, 'routeName', `alt${i}name`),
@@ -682,6 +855,8 @@ for (const box of document.querySelectorAll('[data-layer]')) {
 for (const radio of document.querySelectorAll('input[name="tool"]')) {
     radio.addEventListener('change', () => setTool(radio.value));
 }
+$('applyCrop').addEventListener('click', applyCrop);
+$('cancelCrop').addEventListener('click', () => setTool('select'));
 $('undo').addEventListener('click', undo);
 $('redo').addEventListener('click', redo);
 $('zoomIn').addEventListener('click', () => setZoom(zoom * 1.5));
@@ -876,6 +1051,7 @@ async function reloadImages() {
 async function setTopo(t) {
     topo = normalise(t);
     sel = null;
+    behindFrom = null;
     undoStack = [];
     redoStack = [];
     typingIn = null;
