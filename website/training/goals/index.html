@@ -46,9 +46,11 @@
                         <option value="hours">Hours</option>
                         <option value="climbs">Climbs</option>
                         <option value="falls">Falls</option>
+                        <option value="count">Custom Count</option>
                     </select>
                     <input type="number" class="field goal-amount" id="goalAmount" min="1" step="1" inputmode="decimal" aria-label="How many" data-input="clearInvalidGoal" />
                 </div>
+                <input type="text" class="field" id="goalCountName" maxlength="40" aria-label="Name" placeholder="Name" data-input="clearInvalidGoal" />
                 <fieldset class="goal-apps" id="goalAppsField">
                     <legend>Apps that count</legend>
                     <div class="goal-checks" id="goalChecks"></div>
@@ -86,6 +88,19 @@
             </div>
         </div>
     </main>
+
+    <aside id="goalCount" class="overlay">
+        <h2 id="goalCountTitle"></h2>
+        <div class="stepper goal-stepper" role="group" aria-labelledby="goalCountTitle">
+            <button type="button" data-action="stepGoalCount" data-step="-1" aria-label="One less">&minus;</button>
+            <input type="number" class="field" id="goalCountValue" min="0" step="1" inputmode="numeric" aria-label="Count" data-change="typeGoalCount" />
+            <button type="button" data-action="stepGoalCount" data-step="1" aria-label="One more">+</button>
+        </div>
+        <p class="goal-yesterday" id="goalCountYesterday"></p>
+        <p class="button-row">
+            <button type="button" data-action="closeGoalCount">DONE</button>
+        </p>
+    </aside>
 
     <aside id="settings" class="overlay">
         <h2>Settings</h2>

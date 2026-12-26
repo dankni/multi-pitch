@@ -211,6 +211,19 @@
 .goal-amount {
     width: 96px;
 }
+#goalCountName {
+    align-self: center;
+}
+
+/* the count overlay: the month's count between a minus and a plus, the count at the end of yesterday under it */
+.goal-stepper {
+    justify-content: center;
+    gap: var(--s4);
+}
+.goal-yesterday {
+    text-align: center;
+    color: var(--ink-2);
+}
 .goal-apps {
     margin: 0;
     padding: var(--s2) var(--s3) var(--s3);

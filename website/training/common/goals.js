@@ -1,6 +1,7 @@
 /* Monthly goals, the goals page (/training/goals/), in the bottom nav once switched
    on on the Profile page: so many sessions, hours, climbs or falls a month, from
-   the 1st. Sessions and hours can be of chosen apps; climbs and falls of one kind
+   the 1st, or a custom count, named, counted up by hand by the day under
+   trainingGoalCounts, { id : { "yyyy-mm-dd" : n } }. Sessions and hours can be of chosen apps; climbs and falls of one kind
    (sport, boulder or trad), at a grade or harder. Read off the logs afresh as the page is drawn; neither Tindeq app counts
    (common/apps.js). Kept under trainingGoals by month, { "yyyy-mm" : [goal] }: a
    month with no list of its own is empty, or with Copy goals forwards on
@@ -8,6 +9,7 @@
    grades.js and charts.js. */
 var goalsKey = "trainingGoals";
 var goalsCopyKey = "trainingGoalsCopy";
+var goalCountsKey = "trainingGoalCounts";
 var monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 var monthsAhead = 3;
 var paceNames = { "on" : "On Track", "behind" : "A Bit Behind", "far" : "Very Behind" };
@@ -91,6 +93,23 @@ function changeGoals(month, change){
     keepGoals(goals);
 }
 
+function savedCounts(){
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(goalCountsKey)); } catch(err){ saved = null; }
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+}
+
+function keepCounts(counts){
+    localStorage.setItem(goalCountsKey, JSON.stringify(counts));
+    if(typeof syncSoon === "function"){ syncSoon(); }
+}
+
+// a custom count's days from the 1st of the month to the day given
+function countTo(goal, month, last){
+    let days = savedCounts()[goal.id] || {};
+    return Object.keys(days).filter(day => monthOf(day) === month && day <= last).reduce((sum, day) => sum + (Number(days[day]) || 0), 0);
+}
+
 function firstGoalMonth(){
     return Object.keys(savedGoals()).filter(month => /^\d{4}-\d{2}$/.test(month)).sort()[0] || null;
 }
@@ -124,6 +143,7 @@ function goalGrades(kind){
 }
 
 function goalDone(goal, month){
+    if(goal.type === "count"){ return countTo(goal, month, month + "-31"); }
     let from = month + "-01";
     let to = month + "-" + daysIn(month);
     let total = 0;
@@ -159,6 +179,7 @@ function goalPace(done, expected){
 }
 
 function goalName(goal){
+    if(goal.type === "count"){ return goal.amount + " " + (goal.name || ""); }
     if(goal.type === "hours"){ return goal.amount + (goal.amount === 1 ? " hour" : " hours"); }
     if(goal.type === "sessions"){ return plural(goal.amount, "session"); }
     let grade = goal.grade ? " ≥ " + goal.grade : "";
@@ -200,6 +221,7 @@ function goalRow(goal, month, index){
         <div class="goal-head">
             <span class="goal-name">${escapeHtml(goalName(goal))}${detail ? `<span class="goal-detail">${escapeHtml(detail)}</span>` : ""}</span>
             <span class="goal-done">${met ? "✓ Met" + (over > 0 ? `<span class="sr-only"> +${over}%</span>` : "") : `${done} / ${goal.amount}`}</span>
+            ${goal.type === "count" && month === monthOf(today()) ? `<button type="button" class="icon-button icon-plus" data-action="openGoalCount" data-id="${goal.id}" aria-label="Count ${escapeHtml(goal.name || "")}"></button>` : ""}
             <button type="button" class="icon-button demo-icon icon-wrench" data-action="openGoalForm" data-id="${goal.id}" aria-label="Edit the goal of ${escapeHtml(goalName(goal))}"></button>
         </div>
         <div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${goal.amount}" aria-valuenow="${done}"${pace ? ` aria-valuetext="${done} / ${goal.amount}, ${paceNames[pace]}"` : ""}><span style="width: ${share}%"></span>${
@@ -296,6 +318,8 @@ function openGoalForm(button){
     editingGoal = goal ? goal.id : null;
     document.getElementById("goalType").value = goal ? goal.type : "sessions";
     document.getElementById("goalAmount").value = goal ? goal.amount : "";
+    document.getElementById("goalCountName").value = goal && goal.name ? goal.name : "";
+    clearInvalidGoal(document.getElementById("goalCountName"));
     document.getElementById("goalKind-" + (goal && goal.kind ? goal.kind : "any")).checked = true;
     let apps = goal && Array.isArray(goal.apps) ? goal.apps : [];
     document.getElementById("goalChecks").innerHTML = goalApps().map(log =>
@@ -319,7 +343,7 @@ function goalKindPicked(){
     return document.querySelector("input[name=goalKind]:checked").value;
 }
 
-// apps for sessions and hours, a kind and a grade for climbs and falls
+// apps for sessions and hours, a kind and a grade for climbs and falls, a name for a count
 function showGoalForm(){
     let type = document.getElementById("goalType").value;
     let kind = goalKindPicked();
@@ -327,7 +351,8 @@ function showGoalForm(){
     amount.step = type === "hours" ? "0.5" : "1";
     amount.min = type === "hours" ? "0.5" : "1";
     let climbing = type === "climbs" || type === "falls";
-    document.getElementById("goalAppsField").hidden = climbing;
+    document.getElementById("goalAppsField").hidden = climbing || type === "count";
+    document.getElementById("goalCountName").hidden = type !== "count";
     document.getElementById("goalClimbFields").hidden = !climbing;
     let grade = document.getElementById("goalGrade");
     grade.hidden = kind === "";
@@ -363,7 +388,15 @@ function saveGoal(){
     // never one already used, however quickly two are set
     let id = Object.values(savedGoals()).flat().reduce((last, each) => Math.max(last, Number(each && each.id) + 1 || 0), Date.now());
     let goal = { "id" : editingGoal === null ? id : editingGoal, "type" : type, "amount" : amount };
-    if(type === "climbs" || type === "falls"){
+    if(type === "count"){
+        let name = document.getElementById("goalCountName");
+        if(name.value.trim() === ""){
+            markInvalidGoal(name);
+            name.focus();
+            return;
+        }
+        goal.name = name.value.trim();
+    } else if(type === "climbs" || type === "falls"){
         let kind = goalKindPicked();
         let grade = document.getElementById("goalGrade").value;
         if(kind){ goal.kind = kind; }
@@ -386,9 +419,68 @@ function removeGoal(){
     if(!goal){ return; }
     confirmToast("Remove the goal of " + goalName(goal) + "?", "REMOVE", () => {
         changeGoals(month, goals => goals.filter(each => each.id !== id));
+        // its counts too, once no month has it
+        let counts = savedCounts();
+        if(counts[id] && !Object.values(savedGoals()).flat().some(each => each && each.id === id)){
+            delete counts[id];
+            keepCounts(counts);
+        }
         closeGoalForm();
         drawGoals();
     });
+}
+
+/* A custom count, from its plus: today's added to or taken from */
+
+var countingGoal = null;
+
+function yesterday(){
+    let day = new Date(today() + "T12:00:00Z");
+    day.setUTCDate(day.getUTCDate() - 1);
+    return day.toISOString().slice(0, 10);
+}
+
+function openGoalCount(button){
+    let goal = monthGoals(monthOf(today())).find(each => each.id === Number(button.dataset.id));
+    if(!goal){ return; }
+    countingGoal = goal;
+    document.getElementById("goalCountTitle").innerText = goal.name || "";
+    drawGoalCount();
+    openOverlay("goalCount");
+}
+
+function closeGoalCount(){
+    closeOverlay("goalCount");
+}
+
+function drawGoalCount(){
+    let month = monthOf(today());
+    let total = countTo(countingGoal, month, today());
+    let field = document.getElementById("goalCountValue");
+    field.value = total;
+    document.getElementById("goalCountYesterday").innerText = countTo(countingGoal, month, yesterday()) + " yesterday";
+    document.querySelector("[data-action=stepGoalCount][data-step=\"-1\"]").disabled = total <= 0;
+}
+
+// today's count put so the month's comes to the total given
+function setGoalCount(total){
+    let month = monthOf(today());
+    let before = countTo(countingGoal, month, yesterday());
+    let counts = savedCounts();
+    let days = counts[countingGoal.id] || {};
+    days[today()] = Math.max(0, Math.round(total)) - before;
+    counts[countingGoal.id] = days;
+    keepCounts(counts);
+    drawGoalCount();
+    drawGoals();
+}
+
+function stepGoalCount(button){
+    setGoalCount(countTo(countingGoal, monthOf(today()), today()) + Number(button.dataset.step));
+}
+
+function typeGoalCount(field){
+    if(field.value !== "" && Number(field.value) >= 0){ setGoalCount(Number(field.value)); }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -400,5 +492,5 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     swipeMonths(document.querySelector(".goals"));
     // a sync, or another tab, changed them
-    window.addEventListener("storage", event => { if(event.key === goalsKey || event.key === goalsCopyKey || event.key === null){ drawGoals(); } });
+    window.addEventListener("storage", event => { if(event.key === goalsKey || event.key === goalsCopyKey || event.key === goalCountsKey || event.key === null){ drawGoals(); } });
 });

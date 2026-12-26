@@ -1167,11 +1167,11 @@ function hideToast(box){
 /* ================= Overlays =================
    Info behind the i, settings behind the cog. One at a time; CSS holds the page
    still behind whichever is open. */
-var overlays = ["about", "settings"];
+var overlays = ["about", "settings", "goalCount"];
 
 /* These two sit between the navs, which stay up, and close from the button that
    opened them, the page's name, the current page's in the bottom nav, or Escape. */
-var navPanels = { "about" : "openInfoBox", "settings" : "openSettings" };
+var navPanels = { "about" : "openInfoBox", "settings" : "openSettings", "goalCount" : "openGoalCount" };
 
 function showNavPanel(){
     let open = Object.keys(navPanels).filter(isOpen);

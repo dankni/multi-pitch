@@ -537,16 +537,16 @@ button:active {
 }
 /* Info, settings and the account sit between the navs, the top one pinned while they
    are up as the page behind is held wherever it was scrolled to. Over a summary too. */
-#about, #settings, #account {
+#about, #settings, #account, #goalCount {
     top: var(--nav-height);
     height: auto;
     bottom: 0;
     z-index: 5;
 }
-.has-bottom-nav #about, .has-bottom-nav #settings, .has-bottom-nav #account {
+.has-bottom-nav #about, .has-bottom-nav #settings, .has-bottom-nav #account, .has-bottom-nav #goalCount {
     bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
 }
-#settings > h2:first-child, #account > h2:first-child {
+#settings > h2:first-child, #account > h2:first-child, #goalCount > h2:first-child {
     margin-top: var(--s5);
 }
 .nav-panel body {
@@ -911,6 +911,19 @@ input[type="checkbox"].nice-radios:checked + label:before {
 .icon-bug:before { content: '\f188'; }
 .icon-share:before { content: '\f1e0'; }
 .icon-trash:before { content: '\f1f8'; }
+/* A plus, not in the font either */
+.icon-plus {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.13em;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.icon-button.icon-plus, .icon-button.icon-plus:hover, .icon-button.icon-plus:focus {
+    background-color: var(--link);
+}
 /* A phone buzzing, for the Vibration disabled setting - not in the font either */
 .icon-vibrate {
     display: inline-block;
@@ -1905,6 +1918,53 @@ details[open] .card-chevron {
 .field[aria-invalid="true"]:focus,
 .field-group:has(.field[aria-invalid="true"]):focus-within {
     outline-color: var(--danger-ink);
+}
+
+/* ================= Stepper =================
+   A number with a round minus and plus either side: the Tabata settings, a goal's count */
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+.stepper output, .stepper input {
+    min-width: 64px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--strong);
+    font-variant-numeric: tabular-nums;
+}
+/* Round and quiet, so the blue start button stays the thing to press */
+.stepper button {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--quiet);
+    color: var(--quiet-ink);
+    font-size: 28px;
+    line-height: 1;
+}
+.stepper button:hover {
+    background: var(--quiet-hover);
+}
+.stepper button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+.stepper button:disabled, .stepper button:disabled:hover {
+    background: var(--quiet);
+    opacity: 0.35;
+}
+/* typed in as well as stepped */
+.stepper input {
+    width: 4.5em;
+    -moz-appearance: textfield;
+    height: auto;
+    padding: var(--s1) var(--s2);
 }
 
 /* ================= Fields ================= */

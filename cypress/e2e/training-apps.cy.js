@@ -6323,6 +6323,46 @@ describe('Training apps', function () {
             cy.get('.goal-bar span').should(($bar) => expect($bar[0].getBoundingClientRect().width).to.be.greaterThan(4));
         });
 
+        it('counts a custom count by hand from its plus, today\'s on top of yesterday\'s', () => {
+            visitGoals((win) => {
+                win.localStorage.setItem('trainingGoals', JSON.stringify({ '2026-08': [{ id: 5, type: 'count', amount: 500, name: 'pull ups' }] }));
+                win.localStorage.setItem('trainingGoalsCopy', 'on');
+                win.localStorage.setItem('trainingGoalCounts', JSON.stringify({ 5: { '2026-08-31': 40, '2026-09-01': 200, '2026-09-12': 31 } }));
+            });
+            cy.get('.goal').should('contain', '500 pull ups').and('contain', '231 / 500');
+            cy.get('.goal .icon-plus').click();
+            cy.get('#goalCount').should('be.visible');
+            cy.get('#goalCountTitle').should('have.text', 'pull ups');
+            cy.get('#goalCountValue').should('have.value', '231');
+            cy.get('#goalCountYesterday').should('have.text', '231 yesterday');
+            for (let i = 0; i < 14; i++) { cy.get('[data-action=stepGoalCount][data-step="1"]').click(); }
+            cy.get('#goalCountValue').should('have.value', '245');
+            cy.get('#goalCountYesterday').should('have.text', '231 yesterday');
+            cy.get('[data-action=stepGoalCount][data-step="-1"]').click();
+            cy.get('#goalCountValue').should('have.value', '244').clear().type('250').blur();
+            cy.get('.goal').should('contain', '250 / 500');
+            cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('trainingGoalCounts'))[5]['2026-09-13']).to.equal(19));
+            cy.get('nav h1').click();
+            cy.get('#goalCount').should('not.be.visible');
+            cy.get('.goal .icon-plus').click();
+            cy.contains('#goalCount button', 'DONE').click();
+            cy.get('#goalCount').should('not.be.visible');
+            // last month's has no plus
+            cy.get('#goalBack').click();
+            cy.get('.goal').should('contain', '40 / 500').find('.icon-plus').should('not.exist');
+        });
+
+        it('sets a custom count with a name', () => {
+            visitGoals();
+            setGoal('count', 100, () => {
+                cy.get('#goalAppsField').should('not.be.visible');
+                cy.get('#goalClimbFields').should('not.be.visible');
+                cy.contains('button', 'SET GOAL').click();
+                cy.get('#goalCountName').should('have.attr', 'aria-invalid', 'true').type('Push ups');
+            });
+            cy.get('.goal').should('contain', '100 Push ups').and('contain', '0 / 100').find('.icon-plus').should('be.visible');
+        });
+
         it('turns weekly targets into this month\'s goals', () => {
             const targets = JSON.stringify([{ id: 1, type: 'sessions', amount: 2 }, { id: 2, type: 'hours', amount: 1.5 }]);
             cy.visit(appUrl + '/training/rings/', { onBeforeLoad: (win) => win.localStorage.setItem('trainingTargets', targets) });
