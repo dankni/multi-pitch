@@ -6201,6 +6201,7 @@ describe('Training apps', function () {
                 cy.viewport(360, 740);
                 cy.visit(maxPullUrl, { onBeforeLoad: pulls([Object.assign({ id: 1, date: '2026-09-10', left: 60, right: 58, bodyWeight: 74 }, asStudy)]) });
                 cy.get('#guideChart .range-row').should('have.length', 10);
+                cy.window().its('innerWidth').should('equal', 360);   // CI can still be laying out at 1280
                 cy.document().then((doc) => {
                     const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
                     const boxes = (selector) => [...doc.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
@@ -6208,11 +6209,7 @@ describe('Training apps', function () {
                     ticks.slice(1).forEach((box, i) => expect(overlap(box, ticks[i]), 'axis ' + i).to.equal(false));
                     const you = doc.querySelector('.range-you-label').getBoundingClientRect();
                     boxes('.range-name').forEach((box, i) => expect(overlap(box, you), 'name ' + i).to.equal(false));
-                    const win = doc.defaultView, rect = (sel) => { const el = doc.querySelector(sel); return el ? Math.round(el.getBoundingClientRect().left) + '-' + Math.round(el.getBoundingClientRect().right) : 'none'; };
-                    const why = JSON.stringify({ inner: win.innerWidth, client: doc.documentElement.clientWidth, scroll: doc.documentElement.scrollWidth, body: rect('body'), holder: rect('.holder'), bench: rect('#benchmark'), rows: rect('.range-rows'), you: rect('.range-you'), at: doc.querySelector('.range-you').getAttribute('style'),
-                        holderMax: win.getComputedStyle(doc.querySelector('.holder')).maxWidth, rowsPos: win.getComputedStyle(doc.querySelector('.range-rows')).position, fonts: doc.fonts.status,
-                        sheets: [...doc.styleSheets].map((sheet) => (sheet.href || 'inline').replace(/^.*training/, '') + ':' + (() => { try { return sheet.cssRules.length; } catch (e) { return 'x'; } })()) });
-                    expect(you.right, why).to.be.at.most(360);
+                    expect(you.right).to.be.at.most(360);
                     expect(doc.documentElement.scrollWidth).to.be.at.most(360);
                 });
                 cy.get('#guideTableButton').click();
