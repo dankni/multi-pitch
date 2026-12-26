@@ -54,6 +54,21 @@ describe('Training router', function () {
         cy.get('link[href$="/training/common/style.css"]').should('have.length', 1);
     });
 
+    // an app keeps fontello before style.css, which Logs has the other way round
+    it("keeps a page's own stylesheet after common/style.css, whatever came before", () => {
+        cy.visit(appUrl + '/training/rings/');
+        follow('/training/progress/');
+        cy.get('nav h1').should('have.text', 'Logs');
+        follow('/training/maxpull/');
+        cy.get('nav h1').should('have.text', 'Max Pull');
+        cy.document().then((doc) => {
+            let order = [...doc.querySelectorAll('link[rel="stylesheet"]')].map((link) => new URL(link.href).pathname);
+            expect(order.indexOf('/training/common/style.css')).to.be.lessThan(order.indexOf('/training/maxpull/style.css'));
+            expect(order.indexOf('/training/common/style.css')).to.be.lessThan(order.indexOf('/training/common/charts.css'));
+        });
+        cy.get('.pull-tile.pull-edge').should('have.css', 'flex-direction', 'row');
+    });
+
     it('goes back and forward', () => {
         cy.visit(appUrl + '/training/');
         cy.get('.bottom-nav a').contains('Logs').click();

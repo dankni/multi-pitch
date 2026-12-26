@@ -11,6 +11,9 @@
                   Hold = menu. Kept in flash as it goes; finished, it is shared by NFC or Bluetooth.
     Tabata, General timer: set in the menu, press = start, pause and resume.
   Compact: menu > Test, from the first screen, shows every input; hold the dial to leave it.
+  Menu > Firmware update, from the first screen: WiFi (the saved network, or a scan, then WPS or a
+    password typed on the dial), then www.multi-pitch.com/firmware/<board>.json; a newer version
+    goes into the spare slot and is kept once it has run a few seconds. Releases: npm run release-clicker.
 
   It is shared as a link on the NFC board, which the app opens as a finished session:
       /training/<app>/#clicker=<id>.<start, epoch seconds or 0>.<minutes long>.<minutes since>.<marks>
@@ -58,6 +61,12 @@
 #include <algorithm>
 #include "esp_sleep.h"
 #include "driver/gpio.h"
+#include <WiFi.h>
+#include "esp_wps.h"
+#include "esp_http_client.h"
+#include "esp_crt_bundle.h"
+#include "esp_ota_ops.h"
+#include "mbedtls/sha256.h"
 // ---------- Pins ----------
 #ifdef COMPACT           // the XIAO's pads, so the C3 and C6 share them
 #define PIN_BUZZER D0
@@ -88,6 +97,7 @@
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
+#define FW_VERSION       "1.0"        // bump for each release: npm run release-clicker reads it
 #ifdef COMPACT
 #define DIAL_REVERSE     1
 #else
@@ -165,6 +175,7 @@ char stateId[32] = "";
 volatile bool connected = false;
 volatile bool dirty     = true;
 volatile uint16_t connHandle = 0;
+volatile bool bleQuiet = false;   // not advertising while WiFi is on for an update
 SemaphoreHandle_t rxLock;
 std::string rxPending;      // written by the BLE task, read in loop()
 bool linked = false;        // the app has said hi, not just anything connected
@@ -188,10 +199,10 @@ bool tagOk = false;
 uint32_t tagTriedAt = 0;
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS };
+enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS, UPDATE };
 Screen screen = MAIN;
 
-enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_POWER, I_CLOSE };
+enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_UPDATE, I_POWER, I_CLOSE };
 std::vector<Item> menuItems;
 int  menuPos  = 0;           // in whichever list is up
 bool changing = false;       // the dial is on the menu item's value
@@ -737,7 +748,7 @@ class ServerCB : public NimBLEServerCallbacks {
   void onDisconnect(NimBLEServer* s, NimBLEConnInfo& info, int reason) override {
     connected = false;
     dirty = true;
-    NimBLEDevice::startAdvertising();
+    if (!bleQuiet) NimBLEDevice::startAdvertising();
   }
 };
 
@@ -1451,6 +1462,7 @@ Line menuLine(int i) {
     case I_GRADE:   return { "Grade", graded ? pickedGrade() : "n/a", false };
     case I_TIME:    return { "Time", clockText(countdownS), false };
     case I_TEST:    return { "Test", "", false };
+    case I_UPDATE:  return { "Firmware update", "v" FW_VERSION, false };
     case I_POWER:   return { "Power Off", "", false };
     case I_CLOSE:   return { "Close menu", "", false };
   }
@@ -1588,6 +1600,451 @@ void drawTest() {
 }
 #endif
 
+// =====================================================================
+//  Firmware update over WiFi, from the first screen's menu: the saved
+//  network, or a scan and WPS or a password typed with the dial, then
+//  FW_HOST's <board>.json for the latest version (npm run release-clicker)
+// =====================================================================
+
+#define FW_HOST "https://www.multi-pitch.com/firmware/"
+#ifndef COMPACT
+#define FW_BOARD "clicker"
+#elif defined(CONFIG_IDF_TARGET_ESP32C6)
+#define FW_BOARD "compact-c6"
+#else
+#define FW_BOARD "compact"
+#endif
+#define UPDATE_MIN_BATT   30          // percent, unless charging
+#define JOIN_MS           15000
+#define WPS_MS            120000
+#define UPDATE_TIMEOUT_MS 180000
+
+void draw();
+
+// A new version is only kept once it has run a few seconds (markGood), else the next start goes back
+extern "C" bool verifyRollbackLater() { return true; }
+
+void markGood() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  esp_ota_mark_app_valid_cancel_rollback();
+}
+
+enum Upd { U_JOIN, U_SCAN, U_NETS, U_WPS, U_KEYS, U_CHECK, U_ASK, U_LOAD, U_DONE };
+Upd upd = U_DONE;
+struct Net { std::string ssid; int rssi; bool open, wps; };
+std::vector<Net> nets;               // strongest first
+Net chosen;
+std::string password, savedSsid, savedPass;
+enum Join { J_SAVED, J_OPEN, J_PASS, J_WPS };
+Join joining = J_SAVED;
+uint32_t joinAt = 0, wpsAt = 0;
+bool wpsOn = false;
+volatile int wpsEvent = 0;           // 1 got the network, 2 didn't; set by WiFi's task
+network_event_handle_t wifiEvents = 0;
+std::string newVersion, newBin, newSha, updMsg;
+size_t newSize = 0;
+int loadPct = 0;
+bool restarting = false;
+
+// The password's keys: a set's characters, then the next set, delete and done
+const char* const KEY_SETS[] = { "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789", " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~" };
+const char* const SET_NAMES[] = { "abc", "ABC", "123", "#+=" };
+enum { K_SET = -1, K_DEL = -2, K_OK = -3 };
+int keySet = 0, keyPos = 0;
+
+int wheelSize() { return strlen(KEY_SETS[keySet]) + 3; }
+
+int keyAt(int i) {
+  int n = strlen(KEY_SETS[keySet]);
+  return i < n ? (uint8_t)KEY_SETS[keySet][i] : i == n ? K_SET : i == n + 1 ? K_DEL : K_OK;
+}
+
+std::string keyLabel(int i) {
+  int k = keyAt(i);
+  if (k == K_SET) return SET_NAMES[(keySet + 1) % 4];
+  if (k == K_DEL) return "Del";
+  if (k == K_OK)  return "OK";
+  if (k == ' ')   return "Spc";
+  return std::string(1, (char)k);
+}
+
+// by the dial it stays on the set key, so pressing again goes on round
+void nextSet(bool stay) {
+  keySet = (keySet + 1) % 4;
+  keyPos = stay ? strlen(KEY_SETS[keySet]) : 0;
+}
+
+bool newer(const char* a, const char* b) {
+  int a1 = 0, a2 = 0, b1 = 0, b2 = 0;
+  sscanf(a, "%d.%d", &a1, &a2);
+  sscanf(b, "%d.%d", &b1, &b2);
+  return a1 != b1 ? a1 > b1 : a2 > b2;
+}
+
+void loadWifi() {
+  Preferences prefs;
+  prefs.begin("clicker");
+  savedSsid = prefs.getString("wSsid", "").c_str();
+  savedPass = prefs.getString("wPass", "").c_str();
+  prefs.end();
+}
+
+void saveWifi(const std::string& ssid, const std::string& pass) {
+  if (ssid == savedSsid && pass == savedPass) return;
+  Preferences prefs;
+  prefs.begin("clicker");
+  prefs.putString("wSsid", ssid.c_str());
+  prefs.putString("wPass", pass.c_str());
+  prefs.end();
+  savedSsid = ssid;
+  savedPass = pass;
+}
+
+void onWifiEvent(arduino_event_id_t event, arduino_event_info_t) {
+  if (event == ARDUINO_EVENT_WPS_ER_SUCCESS) wpsEvent = 1;
+  else if (event == ARDUINO_EVENT_WPS_ER_FAILED || event == ARDUINO_EVENT_WPS_ER_TIMEOUT || event == ARDUINO_EVENT_WPS_ER_PBC_OVERLAP) wpsEvent = 2;
+}
+
+void joinWifi(const std::string& ssid, const std::string& pass, Join how) {
+  WiFi.disconnect();
+  WiFi.begin(ssid.c_str(), pass.empty() ? nullptr : pass.c_str());
+  joining = how;
+  joinAt = millis();
+  upd = U_JOIN;
+}
+
+void startScan() {
+  WiFi.disconnect();
+  WiFi.scanDelete();
+  WiFi.scanNetworks(true);
+  upd = U_SCAN;
+}
+
+void stopWps() {
+  if (wpsOn) esp_wifi_wps_disable();
+  wpsOn = false;
+}
+
+void openKeys() {
+  if (password.empty() && chosen.ssid == savedSsid) password = savedPass;   // to put right
+  keySet = 0;
+  keyPos = 0;
+  upd = U_KEYS;
+}
+
+void startWps() {
+  WiFi.disconnect();
+  esp_wps_config_t cfg;
+  memset(&cfg, 0, sizeof(cfg));
+  cfg.wps_type = WPS_TYPE_PBC;
+  snprintf(cfg.factory_info.manufacturer, sizeof(cfg.factory_info.manufacturer), "multi-pitch.com");
+  snprintf(cfg.factory_info.model_number, sizeof(cfg.factory_info.model_number), "%s", FW_BOARD);
+  snprintf(cfg.factory_info.model_name, sizeof(cfg.factory_info.model_name), DEVICE_NAME);
+  snprintf(cfg.factory_info.device_name, sizeof(cfg.factory_info.device_name), DEVICE_NAME);
+  wpsEvent = 0;
+  wpsOn = esp_wifi_wps_enable(&cfg) == ESP_OK;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  bool started = wpsOn && esp_wifi_wps_start() == ESP_OK;
+#else
+  bool started = wpsOn && esp_wifi_wps_start(0) == ESP_OK;
+#endif
+  if (!started) { stopWps(); openKeys(); return; }
+  wpsAt = millis();
+  upd = U_WPS;
+}
+
+void pickNet(int i) {
+  chosen = nets[i];
+  password.clear();
+  if (chosen.open) joinWifi(chosen.ssid, "", J_OPEN);
+  else if (chosen.wps) startWps();
+  else openKeys();
+}
+
+void keysDone() {
+  if (password.size() < 8) { showToast("Too short"); return; }   // WPA2's least
+  joinWifi(chosen.ssid, password, J_PASS);
+}
+
+void keyPress() {
+  int k = keyAt(keyPos);
+  if (k == K_OK) keysDone();
+  else if (k == K_DEL) { if (!password.empty()) password.pop_back(); }
+  else if (k == K_SET) nextSet(true);
+  else if (password.size() < 63) password += (char)k;
+}
+
+void startUpdate() {
+  screen = MAIN;
+  if (HAS_BATTERY && battPercent() < UPDATE_MIN_BATT && !charging) { showToast("Battery low"); return; }
+  screen = UPDATE;
+  restarting = false;
+  bleQuiet = true;
+  NimBLEDevice::stopAdvertising();
+  if (connected) server->disconnect(connHandle);
+  WiFi.persistent(false);              // kept in our own prefs instead
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(false);
+  wifiEvents = WiFi.onEvent(onWifiEvent);
+  loadWifi();
+  password.clear();
+  chosen = { savedSsid, 0, savedPass.empty(), false };
+  if (savedSsid.empty()) startScan();
+  else joinWifi(savedSsid, savedPass, J_SAVED);
+}
+
+void endUpdate() {
+  stopWps();
+  WiFi.scanDelete();
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  WiFi.removeEvent(wifiEvents);
+  nets.clear();
+  password.clear();
+  savedPass.clear();
+  bleQuiet = false;
+  NimBLEDevice::startAdvertising();
+  screen = MAIN;
+}
+
+void updateDone(const char* msg) {
+  stopWps();
+  WiFi.disconnect();
+  updMsg = msg;
+  upd = U_DONE;
+}
+
+esp_http_client_handle_t openUrl(const std::string& url, int64_t& len) {
+  esp_http_client_config_t cfg = {};
+  cfg.url = url.c_str();
+  cfg.crt_bundle_attach = esp_crt_bundle_attach;   // checks the site's certificate
+  cfg.timeout_ms = 15000;
+  esp_http_client_handle_t c = esp_http_client_init(&cfg);
+  if (!c) return nullptr;
+  if (esp_http_client_open(c, 0) == ESP_OK) {
+    len = esp_http_client_fetch_headers(c);
+    if (esp_http_client_get_status_code(c) == 200) return c;
+  }
+  esp_http_client_cleanup(c);
+  return nullptr;
+}
+
+void closeUrl(esp_http_client_handle_t c) {
+  esp_http_client_close(c);
+  esp_http_client_cleanup(c);
+}
+
+void checkVersion() {
+  upd = U_CHECK;
+  draw();
+  int64_t len = 0;
+  esp_http_client_handle_t c = openUrl(FW_HOST FW_BOARD ".json", len);
+  if (!c) { updateDone("Failed"); return; }
+  std::string body;
+  char buf[256];
+  int n;
+  while (body.size() < 2048 && (n = esp_http_client_read(c, buf, sizeof(buf))) > 0) body.append(buf, n);
+  closeUrl(c);
+  JsonDocument j;
+  if (deserializeJson(j, body) || !j["version"].is<const char*>()) { updateDone("Failed"); return; }
+  newVersion = j["version"].as<const char*>();
+  newBin = j["bin"] | "";
+  newSha = j["sha256"] | "";
+  newSize = j["size"] | 0;
+  if (!newer(newVersion.c_str(), FW_VERSION)) { updateDone("Up to date"); return; }
+  if (newBin.empty() || newSha.size() != 64 || newSize == 0) { updateDone("Failed"); return; }
+  confirmPos = 0;
+  upd = U_ASK;
+}
+
+// Into the spare slot, checked against the JSON's size and SHA-256, then started from
+void installUpdate() {
+  upd = U_LOAD;
+  loadPct = 0;
+  draw();
+  const esp_partition_t* part = esp_ota_get_next_update_partition(nullptr);
+  if (!part || newSize > part->size) { updateDone("Too big"); return; }
+  int64_t len = 0;
+  esp_http_client_handle_t c = openUrl(FW_HOST + newBin, len);
+  if (!c) { updateDone("Failed"); return; }
+  esp_ota_handle_t ota = 0;
+  if (len != (int64_t)newSize || esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &ota) != ESP_OK) { closeUrl(c); updateDone("Failed"); return; }
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  mbedtls_sha256_starts(&sha, 0);
+  std::vector<uint8_t> buf(4096);
+  size_t got = 0;
+  bool ok = true;
+  while (ok && got < newSize) {
+    int n = esp_http_client_read(c, (char*)buf.data(), buf.size());
+    if (n <= 0) { ok = false; break; }
+    ok = esp_ota_write(ota, buf.data(), n) == ESP_OK;
+    mbedtls_sha256_update(&sha, buf.data(), n);
+    got += n;
+    int pct = got * 100 / newSize;
+    if (pct != loadPct) { loadPct = pct; draw(); }
+    delay(1);
+  }
+  closeUrl(c);
+  uint8_t sum[32];
+  mbedtls_sha256_finish(&sha, sum);
+  mbedtls_sha256_free(&sha);
+  char hex[65];
+  for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", sum[i]);
+  if (!ok || got != newSize || newSha != hex) { esp_ota_abort(ota); updateDone("Failed"); return; }
+  if (esp_ota_end(ota) != ESP_OK || esp_ota_set_boot_partition(part) != ESP_OK) { updateDone("Failed"); return; }
+  restarting = true;
+  updateDone("Restarting");
+  draw();
+  saveLocal();
+  delay(1000);
+  esp_restart();
+}
+
+void pollUpdate() {
+  if (upd == U_JOIN) {
+    wl_status_t s = WiFi.status();
+    if (s == WL_CONNECTED) {
+      if (joining == J_WPS) saveWifi(WiFi.SSID().c_str(), WiFi.psk().c_str());
+      else if (joining != J_SAVED) saveWifi(chosen.ssid, password);
+      checkVersion();
+      return;
+    }
+    // a failure left over from the last try can show for a moment
+    uint32_t ms = millis() - joinAt;
+    if (ms < JOIN_MS && (ms < 1500 || (s != WL_CONNECT_FAILED && s != WL_NO_SSID_AVAIL))) return;
+    WiFi.disconnect();
+    if (joining == J_SAVED) startScan();
+    else if (joining == J_PASS) { showToast(s == WL_NO_SSID_AVAIL ? "Not found" : "Wrong password"); upd = U_KEYS; }
+    else { showToast("Not connected"); startScan(); }
+  } else if (upd == U_SCAN) {
+    int n = WiFi.scanComplete();
+    if (n == WIFI_SCAN_RUNNING) return;
+    nets.clear();
+    for (int i = 0; i < n; i++) {
+      std::string ssid = WiFi.SSID(i).c_str();
+      if (ssid.empty()) continue;
+      wifi_ap_record_t* ap = (wifi_ap_record_t*)WiFi.getScanInfoByIndex(i);
+      Net net = { ssid, WiFi.RSSI(i), WiFi.encryptionType(i) == WIFI_AUTH_OPEN, ap && ap->wps };
+      auto had = std::find_if(nets.begin(), nets.end(), [&](const Net& m) { return m.ssid == ssid; });
+      if (had == nets.end()) nets.push_back(net);
+      else if (net.rssi > had->rssi) *had = net;
+    }
+    WiFi.scanDelete();
+    std::sort(nets.begin(), nets.end(), [](const Net& a, const Net& b) { return a.rssi > b.rssi; });
+    menuPos = 0;
+    upd = U_NETS;
+  } else if (upd == U_WPS) {
+    if (wpsEvent == 1) {
+      stopWps();
+      WiFi.begin();                                      // with the network WPS was given
+      joining = J_WPS;
+      joinAt = millis();
+      upd = U_JOIN;
+    } else if (wpsEvent == 2 || millis() - wpsAt > WPS_MS) {
+      stopWps();
+      openKeys();
+    }
+  }
+}
+
+void updStep(int dir) {
+  int n = nets.size() + 1;
+  if (upd == U_NETS) menuPos = (menuPos + dir + n) % n;
+  else if (upd == U_KEYS) keyPos = (keyPos + dir + wheelSize()) % wheelSize();
+  else if (upd == U_WPS) { stopWps(); openKeys(); }
+  else if (upd == U_ASK) confirmPos = 1 - confirmPos;
+}
+
+void updPress() {
+  switch (upd) {
+    case U_NETS: if (menuPos == (int)nets.size()) startScan(); else pickNet(menuPos); break;
+    case U_WPS:  stopWps(); openKeys(); break;
+    case U_KEYS: keyPress(); break;
+    case U_ASK:  if (confirmPos == 1) installUpdate(); else endUpdate(); break;
+    case U_DONE: if (!restarting) endUpdate(); break;
+    default: break;
+  }
+}
+
+Line netLine(int i) {
+  if (i == (int)nets.size()) return { "Scan again", "", false };
+  return { nets[i].ssid, "", false };
+}
+
+// What's typed so far, and the keys on a wheel: the one picked large, those either side small
+void drawKeys() {
+  drawHeader(chosen.ssid.substr(0, 15).c_str());
+  oled.setTextSize(1);
+  oled.setTextColor(SSD1306_WHITE);
+  std::string shown = password.size() > 20 ? password.substr(password.size() - 20) : password;
+  oled.setCursor(2, 13);
+  oled.print(shown.c_str());
+  if (millis() / 500 % 2) oled.print("_");
+  oled.drawFastHLine(0, 24, 128, SSD1306_WHITE);
+
+  std::string label = keyLabel(keyPos);
+  int w = label.size() * 12 + 6, left = 64 - w / 2;
+  oled.fillRoundRect(left, 31, w, 22, 3, SSD1306_WHITE);
+  oled.setTextColor(SSD1306_BLACK);
+  oled.setTextSize(2);
+  oled.setCursor(left + 4, 35);
+  oled.print(label.c_str());
+  oled.setTextColor(SSD1306_WHITE);
+  oled.setTextSize(1);
+  int n = wheelSize();
+  for (int side = -1; side <= 1; side += 2) {
+    int x = side < 0 ? left - 6 : left + w + 6;
+    for (int i = 1; i < n; i++) {
+      std::string l = keyLabel(((keyPos + side * i) % n + n) % n);
+      int lw = l.size() * 6 - 1;
+      if (side < 0) x -= lw;
+      if (x < 0 || x + lw > 128) break;
+      oled.setCursor(x, 39);
+      oled.print(l.c_str());
+      x += side < 0 ? -6 : lw + 6;
+    }
+  }
+}
+
+void drawUpdate() {
+  if (upd == U_NETS) { drawList("WiFi", nets.size() + 1, menuPos, netLine); return; }
+  if (upd == U_KEYS) { drawKeys(); return; }
+  drawHeader(upd == U_JOIN || upd == U_WPS ? chosen.ssid.substr(0, 15).c_str() : "Firmware update");
+  oled.setTextColor(SSD1306_WHITE);
+  switch (upd) {
+    case U_JOIN:  centred("Connecting", 28, 1); break;
+    case U_SCAN:  centred("Scanning", 28, 1); break;
+    case U_CHECK: centred("Checking", 28, 1); break;
+    case U_WPS: {
+      int32_t left = std::max<int32_t>(0, WPS_MS - (millis() - wpsAt));
+      centred("WPS", 14, 1);
+      centred(std::to_string((left + 999) / 1000).c_str(), 28, 3);
+      break;
+    }
+    case U_ASK: {
+      std::string q = "Install v" + newVersion + "?";
+      centred(q.c_str(), 17, 1);
+      drawButton("No", 14, 34, confirmPos == 0);
+      drawButton("Yes", 72, 34, confirmPos == 1);
+      break;
+    }
+    case U_LOAD:
+      centred(("v" + newVersion).c_str(), 14, 1);
+      oled.drawRect(14, 28, 100, 10, SSD1306_WHITE);
+      oled.fillRect(16, 30, loadPct * 96 / 100, 6, SSD1306_WHITE);
+      centred((std::to_string(loadPct) + "%").c_str(), 44, 1);
+      break;
+    case U_DONE:
+      centred(updMsg.c_str(), 24, 1);
+      if (!restarting) drawButton("OK", 43, 46, true);
+      break;
+    default: break;
+  }
+}
+
 void draw() {
   oled.clearDisplay();
   if (screen == TEST) {
@@ -1603,6 +2060,7 @@ void draw() {
   else if (screen == SYSTEMS) drawList("Grade type", KINDS_OF[kind].count, menuPos, systemLine);
   else if (screen == HISTORY) drawList("Undo", marks.size() + 1, menuPos, historyLine);
   else if (screen == STATS)   drawStats();
+  else if (screen == UPDATE)  drawUpdate();
   else                        drawAsk();
   oled.display();
 }
@@ -1641,6 +2099,7 @@ void powerOff(const char* why = "Bye") {
 }
 
 void sleepNow() {
+  markGood();                          // a wake is a restart, which would go back to the last version
 #ifdef COMPACT
   bool counting = toShare && !clockSet(startAt) && minutesSince() < SHARE_FOR_MIN;
   esp_sleep_enable_timer_wakeup((counting ? SHARE_EVERY_S : CHECK_EVERY_S) * 1000000ULL);
@@ -1915,9 +2374,12 @@ void openMenu() {
     if (!marks.empty()) menuItems.push_back(I_UNDO);
     if (strcmp(stage(), "running") == 0) menuItems.push_back(I_FINISH);
   }
+  else {
 #ifdef COMPACT
-  else menuItems.push_back(I_TEST);
+    menuItems.push_back(I_TEST);
 #endif
+    menuItems.push_back(I_UPDATE);
+  }
   menuItems.push_back(I_POWER);
   menuItems.push_back(I_CLOSE);
   menuPos = 0;
@@ -2022,6 +2484,7 @@ void pickItem() {
       changing = !changing;
       if (!changing) saveSettings();
       break;
+    case I_UPDATE:  startUpdate(); break;
     case I_POWER:   screen = MAIN; powerOff(); break;
     case I_CLOSE:   screen = MAIN; break;
     case I_TEST:
@@ -2049,7 +2512,8 @@ int listCount() {
 }
 
 void onStep(int dir) {
-  if (screen == MAIN) {
+  if (screen == UPDATE) updStep(dir);
+  else if (screen == MAIN) {
     switch (view()) {
       case V_LADDER: moveLadder(dir); break;
       case V_HOME:   homePos = (homePos + dir + APP_COUNT) % APP_COUNT; break;
@@ -2084,6 +2548,7 @@ void onShortPress() {
       }
       break;
     case STATS:   ask(Q_CLEAR); break;
+    case UPDATE:  updPress(); break;
     case MENU:    pickItem(); break;
     case KINDS:   pickKind(menuPos); screen = MAIN; break;
     case SYSTEMS: pickSystem(menuPos); screen = MAIN; break;
@@ -2106,6 +2571,7 @@ void onShortPress() {
 
 void closeMenus() {
   if (changing) saveSettings();
+  if (screen == UPDATE) endUpdate();
   changing = false;
   screen = MAIN;
 }
@@ -2116,8 +2582,11 @@ void onLongPress() {
 }
 
 #ifdef COMPACT
-void pressFlash() { if (screen == RESUME) return; if (screen == MAIN) mark(FLASH); else closeMenus(); }
-void pressFall()  { if (screen == RESUME) return; if (screen == MAIN) mark(FALL);  else closeMenus(); }
+// typing a password: Flash the next set, Fall delete, Tick done
+bool typing() { return screen == UPDATE && upd == U_KEYS; }
+void pressFlash() { if (screen == RESUME) return; if (typing()) nextSet(false); else if (screen == MAIN) mark(FLASH); else closeMenus(); }
+void pressFall()  { if (screen == RESUME) return; if (typing()) { if (!password.empty()) password.pop_back(); } else if (screen == MAIN) mark(FALL); else closeMenus(); }
+void pressTick()  { if (typing()) keysDone(); else onShortPress(); }
 #endif
 
 // Dial button: short press vs long press, with debounce
@@ -2153,7 +2622,7 @@ void pollButton() {
 #ifdef COMPACT
 struct Button { uint8_t pin; const char* name; void (*act)(); bool down; uint32_t changeAt; };
 Button buttons[] = {
-  { PIN_TICK,  "Tick",  onShortPress, false, 0 },
+  { PIN_TICK,  "Tick",  pressTick,    false, 0 },
   { PIN_FLASH, "Flash", pressFlash,   false, 0 },
   { PIN_FALL,  "Fall",  pressFall,    false, 0 },
 };
@@ -2373,8 +2842,12 @@ void loop() {
   else if (!btnDown) btnArmed = true;
 #endif
 
+  if (screen == UPDATE) pollUpdate();
+  if (millis() > 5000) markGood();
+
   // Menus close themselves if left alone, but for a timer being set
-  if (screen != MAIN && screen != RESUME && timerApp == NO_APP && millis() - lastInput > (screen == TEST ? TEST_TIMEOUT_MS : MENU_TIMEOUT_MS)) {
+  uint32_t menuMs = screen == TEST ? TEST_TIMEOUT_MS : screen == UPDATE ? UPDATE_TIMEOUT_MS : MENU_TIMEOUT_MS;
+  if (screen != MAIN && screen != RESUME && timerApp == NO_APP && millis() - lastInput > menuMs) {
     closeMenus();
     dirty = true;
   }

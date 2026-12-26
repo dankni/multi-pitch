@@ -21,7 +21,7 @@ var kinds = {
 };
 
 var trace = [];        // [{ at, kg }] for the last few seconds off the Progressor
-var peaks = { "left" : 0, "right" : 0, "hang" : 0 };   // the most pulled on each since connecting
+var peaks = { "left" : 0, "right" : 0, "hang" : 0 };   // the most pulled on each since connecting, zeroing or another day or edge
 var traceFrame = null;
 var shown = "";        // the boxes as last loaded or saved, to tell what is unsaved
 var chartEdge;         // the edge charted, once more than one is logged
@@ -122,6 +122,7 @@ function writeBoxes(entry){
 function showDay(){
     writeBoxes(dayEntry(pullDate(), pullEdge()) || {});
     shown = boxes();
+    clearGauge();
 }
 
 function setPullDate(){
@@ -243,22 +244,29 @@ function switchGauge(input){
     input.checked ? progressor.connect() : progressor.disconnect();
 }
 
+function clearGauge(){
+    trace = [];
+    peaks = { "left" : 0, "right" : 0, "hang" : 0 };
+    drawGauge();
+}
+
+// what was read before is off the old zero
 function tareGauge(){
     progressor.tare();
+    clearGauge();
     toast("Zeroed");
 }
 
 function showGauge(){
+    let label = document.getElementById("gaugeStatusText");
+    if(label === null){ return; }   // a disconnect landing after leaving the page
     let status = progressor.status;
     let text = gaugeWords[status];
     if(status === "off" && progressor.error !== ""){ text = "Couldn't connect: " + progressor.error; }
-    document.getElementById("gaugeStatusText").innerText = text;
+    label.innerText = text;
     document.getElementById("gaugeSwitch").checked = status !== "off";
     document.getElementById("gauge").hidden = !progressor.connected;
-    if(!progressor.connected){
-        trace = [];
-        peaks = { "left" : 0, "right" : 0, "hang" : 0 };
-    }
+    if(!progressor.connected){ clearGauge(); }
     drawGauge();
 }
 
@@ -269,14 +277,13 @@ function weighed(kg){
     trace.push({ "at" : now, "kg" : kg });
     while(trace.length > 0 && trace[0].at < now - traceSeconds * 1000){ trace.shift(); }
     let arm = pullArm();
-    if(kg > peaks[arm]){
-        peaks[arm] = kg;
-        let best = Math.round(kg * 10) / 10;
-        let id = arm === "left" ? "pullLeft" : "pullRight";
-        if(best > (readKg(id) || 0)){
-            writeKg(id, best);
-            keepDraft();
-        }
+    peaks[arm] = Math.max(peaks[arm], kg);
+    // against the box, not the peak, so a box cleared or another edge's fills again
+    let best = Math.round(kg * 10) / 10;
+    let id = arm === "left" ? "pullLeft" : "pullRight";
+    if(best > (readKg(id) || 0)){
+        writeKg(id, best);
+        keepDraft();
     }
     if(traceFrame === null){
         traceFrame = requestAnimationFrame(() => {

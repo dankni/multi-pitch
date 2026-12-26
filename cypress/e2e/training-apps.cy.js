@@ -2589,11 +2589,12 @@ describe('Training apps', function () {
             cy.get('#progressorDetail').should('have.text', 'Progressor_1234 · battery 3.95 V · reading 7.3 kg');
 
             cy.get('#tare').click();
-            cy.window().its('written').should('deep.equal', [100, 111, 101, 100]);
+            // tared stopped, then started again
+            cy.window().its('written').should('deep.equal', [100, 111, 101, 102, 100, 101]);
 
             // a disconnect asked for: stop measuring first, and no warning
             cy.get('#disconnect').click();
-            cy.window().its('written').should('deep.equal', [100, 111, 101, 100, 102]);
+            cy.window().its('written').should('deep.equal', [100, 111, 101, 102, 100, 101, 102]);
             cy.get('#progressorStatusText').should('have.text', 'Not connected');
             cy.get('#settingsConnect').should('be.visible');
             cy.tick(100);
@@ -5939,6 +5940,8 @@ describe('Training apps', function () {
             cy.get('#pullHistory .bar.pull-right').should('have.length', 2);
             cy.get('#pullHistory .bar.pull-hang').should('have.length', 2);
             cy.get('#pullHistory .tick-right').should('exist');
+            // each bar's figure over it
+            cy.get('#pullHistory .count').should('contain', '82').and('contain', '36');
             cy.get('#chartEdges').should('not.be.visible');
             // another day shows what it has
             cy.get('#primaryButton').click();
@@ -5978,6 +5981,8 @@ describe('Training apps', function () {
             cy.get('#chartEdges label').then((labels) => expect([...labels].map((label) => label.innerText)).to.deep.equal(['No edge', '15mm', '20mm']));
             cy.get('#chartEdge-20').should('be.checked');
             cy.get('#pullHistory .bar.pull-left').should('have.length', 2);
+            // no hang logged, so no axis for it
+            cy.get('#pullHistory .tick-right').should('not.exist');
             cy.get('#chartEdge-15').check({ force: true });
             cy.get('#pullHistory .bar.pull-left').should('have.length', 1);
             cy.get('#chartEdge-none').check({ force: true });
@@ -6073,6 +6078,36 @@ describe('Training apps', function () {
             cy.window().then((win) => expect(win.localStorage.getItem('maxPullArm')).to.equal('right'));
             cy.get('#gaugeSwitch').uncheck({ force: true });
             cy.get('#gauge').should('not.be.visible');
+        });
+
+        it('zeroes the Progressor stopped, then reads on', () => {
+            cy.visit(maxPullUrl, { onBeforeLoad: fakeProgressor });
+            cy.get('#primaryButton').click();
+            cy.get('#gaugeSwitch').check({ force: true });
+            cy.get('#gaugeStatusText').should('have.text', 'Tindeq connected');
+            cy.window().then((win) => {
+                win.sendKg(30);
+                win.written = [];
+            });
+            cy.get('#gauge button').click();
+            // stop, tare, start
+            cy.window().its('written').should('deep.equal', [102, 100, 101]);
+            cy.get('#gaugePeak').should('have.text', '0.0');
+            cy.window().then((win) => win.sendKg(32));
+            cy.get('#pullLeft').should('have.value', '32');
+        });
+
+        it('fills a box cleared, or another edge, below the most pulled', () => {
+            cy.visit(maxPullUrl, { onBeforeLoad: fakeProgressor });
+            cy.get('#primaryButton').click();
+            cy.get('#gaugeSwitch').check({ force: true });
+            cy.get('#gaugeStatusText').should('have.text', 'Tindeq connected');
+            cy.window().then((win) => win.sendKg(60));
+            cy.get('#pullLeft').should('have.value', '60').clear();
+            cy.window().then((win) => win.sendKg(45));
+            cy.get('#pullLeft').should('have.value', '45');
+            cy.tick(50);
+            cy.get('#gaugePeak').should('have.text', '60.0');
         });
 
         it('hides the Tindeq Arcade until "tindeq" is typed, unless it has been played', () => {

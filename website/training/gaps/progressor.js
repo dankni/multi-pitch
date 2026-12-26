@@ -53,9 +53,13 @@ var progressor = (function(){
         self.onChange();
     }
 
+    // One write at a time: another while one is under way is refused, and a lost start never streams
+    let writing = Promise.resolve();
     function send(code){
         if(control === null || code === undefined){ return Promise.resolve(); }
-        return control.writeValue(new Uint8Array([code])).catch(err => console.log("Progressor:", err.message));
+        let point = control;
+        writing = writing.then(() => point.writeValue(new Uint8Array([code]))).catch(err => console.log("Progressor:", err.message));
+        return writing;
     }
 
     function received(event){
@@ -142,8 +146,12 @@ var progressor = (function(){
         stop().then(() => device.gatt.disconnect());
     }
 
+    // A Progressor is tared stopped, as Tindeq's client does it, then started again
     function tare(){
-        return send(meter.command.tare);
+        if(!measuring || meter.command.stop === undefined){ return send(meter.command.tare); }
+        send(meter.command.stop);
+        send(meter.command.tare);
+        return send(meter.command.start);
     }
 
     function start(){

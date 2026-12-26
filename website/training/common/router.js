@@ -146,10 +146,12 @@
         });
     }
 
-    // The new page's stylesheets, in its order among those already here, not applied yet
+    // The new page's stylesheets, not applied yet, each after all those before it on that page:
+    // the ones kept from earlier pages can be in another order
     function addStyles(doc, url){
         let wanted = [...doc.querySelectorAll('link[rel="stylesheet"]')].map(link => new URL(link.getAttribute("href"), url).href);
-        let here = [...document.querySelectorAll('link[rel="stylesheet"]')];
+        // not another page's still loading, which that page takes away again if it is overtaken
+        let here = [...document.querySelectorAll('link[rel="stylesheet"]')].filter(link => !link.dataset.adding);
         let after = null;
         let added = [];
         wanted.forEach(href => {
@@ -159,19 +161,23 @@
                 link.rel = "stylesheet";
                 link.media = "print";
                 link.href = href;
+                link.dataset.adding = "";
                 if(after !== null){ after.after(link); }
                 else if(here.length > 0){ here[0].before(link); }
                 else { document.head.appendChild(link); }
                 added.push(link);
             }
-            after = link;
+            if(after === null || after.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING){ after = link; }
         });
         let loaded = added.map(link => new Promise(resolve => { link.onload = link.onerror = resolve; }));
         return Promise.all(loaded).then(() => ({ wanted, added, here }));
     }
 
     function swapStyles({ wanted, added, here }){
-        added.forEach(link => link.media = "all");
+        added.forEach(link => {
+            link.media = "all";
+            delete link.dataset.adding;
+        });
         here.filter(link => !wanted.includes(link.href)).forEach(link => link.remove());
     }
 

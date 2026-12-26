@@ -120,31 +120,40 @@ function columnChart(groups, ariaLabel, width){
    series : [{ key, name, cls, axis }] */
 function groupedBarChart(groups, series, ariaLabel, width){
     const height = 200;
-    const top = 16, bottom = 22, left = 30;
-    let sides = ["left", "right"].filter(side => series.some(each => each.axis === side));
+    const top = 30, bottom = 22, left = 30;   // room over the tallest bar for its figure on end
+    let logged = each => groups.some(group => Number(group.values[each.key]) > 0);
+    let sides = ["left", "right"].filter(side => series.some(each => each.axis === side && logged(each)));
+    if(sides.length === 0){ sides = [series[0].axis]; }
     let right = sides.includes("right") ? 30 : 4;
     let plotWidth = width - left - right, plotHeight = height - top - bottom;
 
+    // each axis from a step under its least, not 0, so days close together can be told apart
     let scales = {};
     sides.forEach(side => {
-        let most = 0;
+        let values = [];
         groups.forEach(group => series.filter(each => each.axis === side).forEach(each => {
-            most = Math.max(most, Number(group.values[each.key]) || 0);
+            let value = Number(group.values[each.key]) || 0;
+            if(value > 0){ values.push(value); }
         }));
-        let step = niceStep(most / 4);
-        scales[side] = { "step" : step, "ceiling" : Math.max(step, Math.ceil(most / step) * step) };
+        let most = Math.max(0, ...values), least = Math.min(most, ...values);
+        let step = niceStep(most > least ? (most - least) / 3 : most / 4);
+        let floor = Math.max(0, (Math.floor(least / step) - 1) * step);
+        scales[side] = { "step" : step, "floor" : floor, "ceiling" : Math.max(floor + step, Math.ceil(most / step) * step) };
     });
-    let yOf = (side, value) => top + plotHeight - (value / scales[side].ceiling) * plotHeight;
+    let yOf = (side, value) => {
+        let { floor, ceiling } = scales[side];
+        return top + plotHeight - ((Math.max(value, floor) - floor) / (ceiling - floor)) * plotHeight;
+    };
 
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(ariaLabel)}">`;
     // the grid is the first axis's; the other's ticks sit at their own heights
     sides.forEach((side, index) => {
-        let { step, ceiling } = scales[side];
+        let { step, floor, ceiling } = scales[side];
         let cls = series.find(each => each.axis === side).cls;
-        for(let tick = 0; tick <= ceiling; tick += step){
+        for(let tick = floor; tick <= ceiling; tick += step){
             let y = yOf(side, tick);
             if(index === 0){
-                svg += `<line class="${tick === 0 ? "axis" : "grid"}" x1="${left}" x2="${width - right}" y1="${y}" y2="${y}" />`;
+                svg += `<line class="${tick === floor ? "axis" : "grid"}" x1="${left}" x2="${width - right}" y1="${y}" y2="${y}" />`;
             }
             svg += side === "left"
                 ? `<text class="tick" x="${left - 6}" y="${y + 4}" text-anchor="end">${tick}</text>`
@@ -166,7 +175,15 @@ function groupedBarChart(groups, series, ariaLabel, width){
             let value = Number(group.values[each.key]) || 0;
             if(value <= 0){ return; }
             let y = yOf(each.axis, value);
-            svg += `<path class="bar ${each.cls}" d="${columnPath(start + at * (barWidth + gap), y, barWidth, yOf(each.axis, 0) - y)}" />`;
+            let x = start + at * (barWidth + gap);
+            svg += `<path class="bar ${each.cls}" d="${columnPath(x, y, barWidth, yOf(each.axis, 0) - y)}" />`;
+            // its figure on top: across if it fits over the bar, else on end, else none
+            let text = String(value), centre = x + barWidth / 2;
+            if(text.length * 6 <= barWidth + gap){
+                svg += `<text class="count" x="${centre}" y="${y - 4}" text-anchor="middle">${text}</text>`;
+            } else if(barWidth + gap >= 10){
+                svg += `<text class="count" transform="translate(${centre + 4},${y - 3}) rotate(-90)" text-anchor="start">${text}</text>`;
+            }
         });
         if(index % labelEvery === 0){
             svg += `<text class="label" x="${start + groupWidth / 2}" y="${height - bottom + 15}" text-anchor="middle">${escapeHtml(group.label)}</text>`;
