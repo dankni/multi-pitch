@@ -1,0 +1,96 @@
+/* Benchmark, under Max Pull's chart: the rough guide, drawn by charts.css's rangeRows().
+   How to do the test and its notes are folds under the i. */
+.bench {
+    margin-top: var(--s5);
+    padding-bottom: var(--s6);
+}
+.bench h2 {
+    margin: 0 0 var(--s3);
+    font-size: var(--t-lg);
+    font-weight: 600;
+}
+.bench .panel {
+    box-sizing: border-box;
+    padding: var(--s4);
+}
+.bench-figure {
+    margin: 0 0 var(--s3);
+}
+.bench-note {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    margin: var(--s2) 0;
+}
+
+.bench-table {
+    margin-top: var(--s3);
+}
+.bench-scroll {
+    overflow-x: auto;
+}
+/* the full width of a phone: headings wrap, figures never do */
+.bench-data {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--t-sm);
+    white-space: nowrap;
+}
+.bench-data thead th {
+    white-space: normal;
+    vertical-align: bottom;
+}
+.bench-data caption {
+    text-align: left;
+    color: var(--ink-2);
+    padding-bottom: var(--s1);
+}
+.bench-data th, .bench-data td {
+    padding: var(--s1);
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+}
+.bench-data th[scope="row"], .bench-data thead th:first-child {
+    text-align: left;
+}
+
+.bench-steps {
+    margin: 0;
+    padding-left: var(--s5);
+    list-style: lower-alpha;
+}
+.bench-steps li {
+    margin-bottom: var(--s2);
+}
+.bench-safety {
+    margin: var(--s3) 0;
+}
+.bench-card .card-body > button {
+    display: block;
+    margin: var(--s4) auto var(--s3);
+}
+.bench h2 {
+    text-transform: none;
+    text-align: left;
+}
+.bench-card, .bench-note {
+    text-align: left;
+}
+
+/* under the cog */
+#benchWeight {
+    width: 80px;
+    text-align: right;
+}
+
+/* the rough guide's result in words, above its chart */
+.bench-guide-summary:not(:empty) {
+    margin: 0 0 var(--s3);
+}
+.bench-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s1) var(--s4);
+    margin-top: var(--s3);
+    font-size: var(--t-sm);
+}

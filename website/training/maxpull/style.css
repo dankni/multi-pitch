@@ -3,7 +3,7 @@
 .pull-left  { --c: var(--arm-left); }
 .pull-right { --c: var(--arm-right); }
 .pull-hang  { --c: var(--confirm-ink); }
-.pull-edge  { --c: var(--hold-grey); }
+.pull-edge, .pull-how { --c: var(--hold-grey); }
 
 .pull-session > .pull-mode {
     margin-top: var(--s4);
@@ -80,7 +80,14 @@
     width: 2.5em;
     padding: 0;
 }
-.pull-tile .field {
+.pull-tile select.field {
+    width: auto;
+    max-width: 60%;
+    font-size: var(--t-md);
+    font-weight: 500;
+    text-align: left;
+}
+.pull-tile input.field {
     width: 84px;
     font-size: var(--t-lg);
     font-weight: 700;
@@ -134,9 +141,16 @@
 }
 /* Idle is START and the chart; running is DISCARD at the top, the readings and SAVE closing them, as every app does */
 [data-state="running"] #primaryButton,
+[data-state="running"] .bench,
 [data-state="running"] .pull-history,
-body:not([data-state="running"]) .pull-session {
+body:not([data-state="running"]) .pull-session,
+#saveSession {
     display: none;
+}
+/* the save panel's title, note and rating, as the readings are put in; FINISH & SAVE saves them */
+[data-state="running"] #endingDiv {
+    display: block;
+    margin-bottom: var(--s5);
 }
 .pull-history #chartEdges {
     margin-bottom: var(--s3);

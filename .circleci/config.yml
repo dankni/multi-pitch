@@ -38,6 +38,9 @@ jobs:
           name: Build the climb pages, sitemap, blog and content pages
           command: npm run generate-pages
       - run:
+          name: Unit tests
+          command: npm run test:unit
+      - run:
           name: Run Tests
           command: npm run test
       - store_artifacts:

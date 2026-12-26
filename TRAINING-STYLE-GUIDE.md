@@ -522,6 +522,11 @@ not a second bar.
   11px labels stay 11px on a phone. A ResizeObserver on the chart redraws it whenever that
   width changes.
 
+Max Pull's rough guide is `rangeRows()` in common/charts.js: each grade on one scale, a bar
+from its low to its high in the primary blue and a tick in pink (`--range-expected`, apart from either arm) at the middle, with a single line
+across every row for the user. An extended grade is only starred, drawn the same,
+and the figures are a table opened under it by a link, centred beside About this data as a legend's items are.
+
 On a screen 1024px or wider, progress and sessions sit side by side, top aligned. The two
 columns match the two columns of app cards above them, and both use `--wide`. With no
 progress to show, the sessions table goes back to the middle at text-column width. The app

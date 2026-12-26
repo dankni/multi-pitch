@@ -6142,6 +6142,132 @@ describe('Training apps', function () {
             cy.tick(6000);
             cy.get('.toast.warn').should('be.visible').and('contain', "This browser can't connect to a Tindeq Progressor.");
         });
+
+        describe('Benchmark', function () {
+            const pulls = (log) => (win) => win.localStorage.setItem('maxPullLog', JSON.stringify(log));
+            const asStudy = { edge: 23, grip: 'half-crimp' };
+
+            it('gives a rough guide under the chart from the stronger hand, its extended grades starred, and hides in a session', () => {
+                cy.visit(maxPullUrl, { onBeforeLoad: pulls([
+                    Object.assign({ id: 1, date: '2026-09-01', left: 40, right: 40, bodyWeight: 80 }, asStudy),
+                    Object.assign({ id: 2, date: '2026-09-10', left: 51.7, right: 50.7, bodyWeight: 74 }, asStudy)
+                ]) });
+                cy.get('#benchmark h2').should('have.length', 1).and('have.text', 'Rough guide benchmarks');
+                cy.get('#guideSummary').should('be.empty');
+                cy.get('#guideChart .range-row').then((rows) => expect([...rows].map((row) => row.querySelector('.range-name').textContent))
+                    .to.deep.equal(['5c*', '6a*', '6b*', '6c', '7a', '7b', '7c', '8a', '8b*', '8c*']));
+                cy.get('#guideChart .range-row.extended').should('have.length', 5);
+                cy.get('#guideChart .range-you').should('contain', '70%').and('contain', '51.7 kg');
+                cy.get('#guideTable tbody tr').should('have.length', 10).eq(4).should('contain', '71%').and('contain', '56–86%').and('contain', '53 kg');
+                cy.get('#guideLegend .legend-item').then((items) => expect([...items].map((i) => i.textContent.trim())).to.deep.equal(['Typical range', 'Expected']));
+                cy.get('.bench-credit').should('not.exist');
+                // the two links one line, centred together
+                cy.get('.bench-links .link-button').should((links) => {
+                    const [table, about] = [...links].map((link) => link.getBoundingClientRect());
+                    const box = links[0].parentElement.getBoundingClientRect();
+                    expect(Math.abs(table.top - about.top)).to.be.below(2);
+                    expect(Math.abs((table.left - box.left) - (box.right - about.right))).to.be.below(2);
+                });
+                cy.get('#guideTable').should('not.be.visible');
+                cy.get('#guideTableButton').click().should('have.attr', 'aria-expanded', 'true');
+                cy.get('#guideTable').should('be.visible');
+                cy.get('#guideTableButton').click();
+                cy.get('#guideTable').should('not.be.visible');
+                cy.contains('#benchmark .link-button', 'About this data').click();
+                cy.get('#about').should('have.class', 'open');
+                cy.get('#aboutMaxPull').should('have.attr', 'open');
+                cy.get('nav .icon-info').click();
+                cy.get('#primaryButton').click();
+                cy.get('#benchmark').should('not.be.visible');
+            });
+
+            it('asks for body weight under the cog, never guessing one', () => {
+                cy.visit(maxPullUrl, { onBeforeLoad: pulls([
+                    { id: 1, date: '2026-09-01', left: 40, right: 41 }
+                ]) });
+                cy.get('#guideChart .range-row').should('have.length', 10);
+                cy.get('#guideChart .range-you').should('not.exist');
+                cy.get('#guideSummary .link-button').should('have.text', 'Add your body weight').click();
+                cy.get('#settings').should('have.class', 'open');
+                cy.get('#benchWeight').should('be.focused').type('82');
+                cy.window().then((win) => expect(win.localStorage.getItem('maxPullBodyWeight')).to.equal('82'));
+                cy.get('nav .icon-cog').click();
+                cy.get('#guideSummary').should('be.empty');
+                cy.get('#guideChart .range-you').should('contain', '50%');
+                cy.get('#guideTable thead').should('contain', 'At 82 kg');
+            });
+
+            it('keeps its labels apart at 360px', () => {
+                cy.viewport(360, 740);
+                cy.visit(maxPullUrl, { onBeforeLoad: pulls([Object.assign({ id: 1, date: '2026-09-10', left: 60, right: 58, bodyWeight: 74 }, asStudy)]) });
+                cy.get('#guideChart .range-row').should('have.length', 10);
+                cy.document().then((doc) => {
+                    const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+                    const boxes = (selector) => [...doc.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
+                    const ticks = boxes('.range-ticks span');
+                    ticks.slice(1).forEach((box, i) => expect(overlap(box, ticks[i]), 'axis ' + i).to.equal(false));
+                    const you = doc.querySelector('.range-you-label').getBoundingClientRect();
+                    boxes('.range-name').forEach((box, i) => expect(overlap(box, you), 'name ' + i).to.equal(false));
+                    expect(you.right).to.be.at.most(360);
+                    expect(doc.documentElement.scrollWidth).to.be.at.most(360);
+                });
+                cy.get('#guideTableButton').click();
+                cy.get('#guideTable thead').should('contain', 'At 74 kg');
+                cy.get('.bench-scroll').should((scroll) => expect(scroll[0].scrollWidth).to.be.at.most(scroll[0].clientWidth));
+            });
+
+            it('starts the test from the info panel on 23 mm', () => {
+                cy.visit(maxPullUrl);
+                cy.get('nav .icon-info').click();
+                cy.contains('#about summary', 'About these figures').should('not.exist');
+                cy.get('#about a[href="https://doi.org/10.1080/02640414.2024.2449316"]').should('contain', 'Berta et al. (2025)');
+                cy.contains('#about summary', 'How the rough guide is calculated').should('exist');
+                cy.contains('#about summary', 'How to do the test').click();
+                cy.contains('#about button', 'START TEST').click();
+                cy.get('#about').should('not.have.class', 'open');
+                cy.get('#benchmark').should('not.be.visible');
+                cy.get('#pullEdge').should('have.value', '23');
+                cy.get('#pullPosition').should('not.exist');
+                cy.get('label[for="pullMode-manual"]').should('have.text', '2 arms');
+                cy.get('label[for="pullMode-loadcell"]').should('have.text', '1 arm');
+                cy.get('#pullLeft').should('be.visible');
+                // edge just above grip, grip open or a crimp, and no measurement: a reading is its peak
+                cy.get('.pull-edge + .pull-how #pullGrip').should('exist');
+                cy.get('#pullGrip option').then((options) => expect([...options].map((o) => o.textContent)).to.deep.equal(['Not recorded', 'Half crimp', 'Open', 'Full crimp']));
+                cy.get('#pullMeasure').should('not.exist');
+            });
+
+            it('saves a title, note and rating with the day, as every app does, and opens them again to edit', () => {
+                cy.visit(maxPullUrl);
+                cy.get('#endingDiv').should('not.be.visible');
+                cy.get('#primaryButton').click();
+                cy.get('#sessionComment').should('be.visible').and('have.attr', 'placeholder', 'Anything worth remembering?');
+                cy.get('#saveSession').should('not.be.visible');
+                cy.get('#pullLeft').type('50');
+                cy.get('#sessionTitle').type('Beastmaker');
+                cy.get('#sessionComment').type('  20mm, open  ');
+                cy.get('#rate4').click();
+                cy.reload();
+                cy.get('#sessionComment').should('have.value', '20mm, open');
+                cy.get('#rate4').should('have.attr', 'aria-pressed', 'true');
+                cy.get('#savePull').click();
+                cy.window().then((win) => {
+                    const entry = JSON.parse(win.localStorage.getItem('maxPullLog'))[0];
+                    expect([entry.title, entry.comment, entry.rating]).to.deep.equal(['Beastmaker', '20mm, open', 4]);
+                });
+                cy.get('#endingDiv').should('not.be.visible');
+                cy.get('#primaryButton').click();
+                cy.get('#sessionTitle').should('have.value', 'Beastmaker');
+                cy.get('#sessionComment').should('have.value', '20mm, open');
+                cy.get('#rate4').should('have.attr', 'aria-pressed', 'true');
+            });
+
+            it('shows a three-finger drag saved before as open', () => {
+                cy.visit(maxPullUrl, { onBeforeLoad: pulls([{ id: 1, date: '2026-09-13', left: 50, grip: 'drag' }]) });
+                cy.get('#primaryButton').click();
+                cy.get('#pullGrip').should('have.value', 'open');
+            });
+        });
     });
 
     describe('Goals', function () {

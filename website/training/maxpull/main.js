@@ -104,8 +104,20 @@ function dayEntry(date, edge){
     return getLog(app.logKey).find(entry => entry && entry.date === date && edgeOf(entry) === edge) || null;
 }
 
+// how the pull was done; "" (Not recorded) is left out of the entry
+var howFields = { "grip" : "pullGrip" };
+
+function readings(){
+    let values = { "left" : readKg("pullLeft"), "right" : readKg("pullRight"), "hang" : readKg("pullHang"), "bodyWeight" : readKg("pullWeight") };
+    Object.keys(howFields).forEach(key => { values[key] = document.getElementById(howFields[key]).value || null; });
+    values.comment = sessionComment.trim() || null;
+    values.title = titleToSave() || null;
+    values.rating = sessionRating || null;
+    return values;
+}
+
 function boxes(){
-    return ["pullLeft", "pullRight", "pullHang"].map(readKg).join();
+    return JSON.stringify(readings());
 }
 
 function unsaved(){
@@ -116,11 +128,19 @@ function writeBoxes(entry){
     writeKg("pullLeft", entry.left);
     writeKg("pullRight", entry.right);
     writeKg("pullHang", entry.hang);
+    writeKg("pullWeight", entry.bodyWeight);
+    Object.keys(howFields).forEach(key => { document.getElementById(howFields[key]).value = entry[key] || ""; });
+    setSessionComment(entry.comment);
+    setSessionTitle(entry.title);
+    setStar(entry.rating || 0);
+    // three-finger drag was its own grip once: it is open
+    if(entry.grip === "drag"){ document.getElementById("pullGrip").value = "open"; }
 }
 
 // The boxes show the day's saved readings on the edge, to add to or put right
+// a new reading takes the body weight kept on the Benchmark page; a saved one keeps its own, or none
 function showDay(){
-    writeBoxes(dayEntry(pullDate(), pullEdge()) || {});
+    writeBoxes(dayEntry(pullDate(), pullEdge()) || { "bodyWeight" : benchDeviceWeight() });
     shown = boxes();
     clearGauge();
 }
@@ -139,7 +159,7 @@ function running(){
 function keepDraft(){
     if(!running()){ return; }
     localStorage.setItem(draftKey, JSON.stringify({ "date" : pullDate(), "edge" : pullEdge(), "editing" : editing,
-        "left" : readKg("pullLeft"), "right" : readKg("pullRight"), "hang" : readKg("pullHang") }));
+        ...readings() }));
 }
 
 function showEditing(){
@@ -196,6 +216,7 @@ function editPull(id){
 
 function endPull(){
     editing = null;
+    resetSavePanel();
     showEditing();
     localStorage.removeItem(draftKey);
     peaks = { "left" : 0, "right" : 0, "hang" : 0 };
@@ -205,8 +226,8 @@ function endPull(){
 }
 
 function savePull(){
-    let values = { "left" : readKg("pullLeft"), "right" : readKg("pullRight"), "hang" : readKg("pullHang") };
-    if(Object.values(values).every(value => value === null)){ return; }
+    let values = readings();
+    if([values.left, values.right, values.hang].every(value => value === null)){ return; }
     let edge = pullEdge();
     let entry = dayEntry(pullDate(), edge);
     let saved = { "id" : entry === null ? Date.now() : entry.id, "date" : pullDate() };
@@ -225,6 +246,11 @@ function savePull(){
     keepNoteToast();
     drawSessionLog();
     endPull();
+}
+
+// the save panel calls this as its title, note and rating change
+function storeFinished(){
+    keepDraft();
 }
 
 function discardPull(){
@@ -353,6 +379,7 @@ function drawChartEdges(log){
 }
 
 function drawHistory(){
+    drawBenchmark();
     let holder = document.getElementById("pullHistory");
     let log = getLog(app.logKey).filter(entry => entry && typeof entry.date === "string")
         .sort((a, b) => a.date.localeCompare(b.date));
@@ -371,6 +398,16 @@ function drawHistory(){
         + chartLegend(series);
 }
 
+// The Benchmark's Start test: a session on the study's edge
+function startBenchTest(){
+    closeOverlay("about");
+    if(!running()){ startPull(); }
+    document.getElementById("pullEdge").value = 23;
+    setPullEdge();
+    keepDraft();
+    window.scrollTo(0, 0);
+}
+
 /* The activity log */
 
 function describePull(entry){
@@ -382,7 +419,6 @@ function describePull(entry){
 
 var logView = {
     "key" : app.logKey,
-    "unrated" : true,
     "order" : (a, b) => b.date.localeCompare(a.date),
     "onEdit" : editPull,
     "describe" : describePull,

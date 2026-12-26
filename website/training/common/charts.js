@@ -217,6 +217,36 @@ function barRows(rows){
     }).join("");
 }
 
+/* A range a row on one scale, Max Pull's rough guide: a bar from low to high, a mark
+   at the middle, dashed where extended, and one line across every row for the user.
+
+   rows : [{ name, band: [low, middle, high], extended, label }]
+   you  : { value, label } or null
+   scale: { min, max, step } */
+function rangeRows(rows, you, scale){
+    let at = value => Math.max(0, Math.min(1, (value - scale.min) / (scale.max - scale.min)));
+    let pct = value => (at(value) * 100).toFixed(1) + "%";
+    let html = `<div class="range-rows">`;
+    if(you){
+        let where = at(you.value);
+        let side = where > 0.75 ? " end" : where < 0.25 ? " start" : "";
+        html += `<div class="range-you${side}" style="--at: ${where.toFixed(4)}" aria-hidden="true"><span class="range-you-label">${escapeHtml(you.label)}</span></div>`;
+    }
+    rows.forEach(row => {
+        let [low, middle, high] = row.band;
+        html += `<div class="range-row${row.extended ? " extended" : ""}" role="img" aria-label="${escapeHtml(row.label)}">`
+            + `<span class="range-name">${escapeHtml(row.name)}</span><span class="range-track">`
+            + `<span class="range-wide" style="left: ${pct(low)}; width: calc(${pct(high)} - ${pct(low)})"></span>`
+            + `<span class="range-median" style="left: ${pct(middle)}"></span>`
+            + `</span></div>`;
+    });
+    html += `<div class="range-axis" aria-hidden="true"><span></span><span class="range-ticks">`;
+    for(let tick = scale.min; tick <= scale.max; tick += scale.step){
+        html += `<span style="left: ${pct(tick)}">${tick}</span>`;
+    }
+    return html + `</span></div></div>`;
+}
+
 function chartLegend(items){
     if(items.length === 0){ return ""; }
     return `<p class="legend">` + items.map(item =>

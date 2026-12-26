@@ -155,3 +155,100 @@ button.bar-row:focus-visible {
 .bar-share {
     color: var(--ink-2);
 }
+
+/* rangeRows(): grade | range on a shared grid, the user's line across them all */
+.range-rows {
+    --range: var(--primary);
+    --range-expected: var(--hold-pink);   /* apart from either arm and the user's line */
+    --range-name: 3.5rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--range-name) 1fr;
+    column-gap: var(--s3);
+    padding-top: 26px;
+    font-size: var(--t-sm);
+}
+.range-rows > .range-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: 32px;
+}
+.range-name {
+    font-weight: 600;
+}
+.range-track {
+    position: relative;
+    height: 24px;
+}
+.range-wide, .range-median {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    box-sizing: border-box;
+}
+.range-wide {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--range);
+}
+.range-median {
+    width: 3px;
+    height: 22px;
+    margin-left: -1.5px;
+    border-radius: 1px;
+    background: var(--range-expected);
+}
+.range-axis {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    height: 18px;
+}
+.range-ticks { position: relative; }
+.range-ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+}
+/* the user's line, over every row from the top to the axis */
+.range-you {
+    position: absolute;
+    top: 0;
+    bottom: 18px;
+    left: calc(var(--range-name) + var(--s3) + (100% - var(--range-name) - var(--s3)) * var(--at));
+    border-left: 2px solid var(--strong);
+    pointer-events: none;
+    z-index: 1;
+}
+.range-you-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(-50%);
+    padding: 1px var(--s2);
+    white-space: nowrap;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    color: var(--strong);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+}
+.range-you.start .range-you-label { transform: translateX(-2px); }
+.range-you.end .range-you-label { transform: translateX(calc(-100% + 2px)); }
+
+/* their keys */
+.swatch.band {
+    --c: var(--primary);
+    height: 4px;
+}
+.swatch.median {
+    width: 3px;
+    height: 14px;
+    border: 0;
+    border-radius: 1px;
+    background: var(--hold-pink);
+}

@@ -20,12 +20,15 @@
 	<link href="/training/common/style.css" rel="stylesheet" />
 	<link href="/training/common/charts.css" rel="stylesheet" />
 	<link href="/training/maxpull/style.css" rel="stylesheet" />
+	<link href="/training/maxpull/benchmark/style.css" rel="stylesheet" />
 	<script src="/training/common/router.js"></script>
 	<script src="/training/common/functions.js" ></script>
 	<script src="/training/common/bottom-nav.js" defer></script>
 	<script src="/training/common/grades.js" ></script>
 	<script src="/training/common/charts.js" ></script>
 	<script src="/training/gaps/progressor.js" ></script>
+	<script src="/training/maxpull/benchmark/calc.js" ></script>
+	<script src="/training/maxpull/benchmark/main.js" ></script>
 	<script src="/training/maxpull/main.js" ></script>
     <title>Max Pull</title>
   </head>
@@ -42,9 +45,9 @@
 		<div class="pull-session">
 			<div class="picker pull-mode" role="radiogroup" aria-label="Reading">
 				<input type="radio" name="pullMode" class="nice-radios" id="pullMode-manual" value="manual" data-change="setPullMode" />
-				<label for="pullMode-manual">Manual</label>
+				<label for="pullMode-manual">2 arms</label>
 				<input type="radio" name="pullMode" class="nice-radios" id="pullMode-loadcell" value="loadcell" data-change="setPullMode" />
-				<label for="pullMode-loadcell">Load cell</label>
+				<label for="pullMode-loadcell">1 arm</label>
 			</div>
 
 			<div class="watch-line gauge-line-switch">
@@ -58,13 +61,6 @@
 			<div class="pull-bar panel session-bar">
 				<input type="date" class="field" id="pullDate" data-change="setPullDate" aria-label="Day" />
 				<div class="pull-tiles">
-					<label class="route pull-tile pull-edge">
-						<span class="pull-name">Edge</span>
-						<span class="field-group">
-							<input type="number" class="field" id="pullEdge" min="0" step="1" inputmode="numeric" data-change="setPullEdge" />
-							<span class="unit">mm</span>
-						</span>
-					</label>
 					<!-- load cell: the arm picked takes the readings, the other is greyed out; its field picks it -->
 					<input type="radio" name="pullArm" class="pull-radio" id="pullArm-left" value="left" data-change="setPullArm" />
 					<label class="route pull-tile pull-left pull-arm" for="pullArm-left">
@@ -89,6 +85,30 @@
 							<span class="unit">kg</span>
 						</span>
 					</label>
+					<label class="route pull-tile pull-edge">
+						<span class="pull-name">Edge</span>
+						<span class="field-group">
+							<input type="number" class="field" id="pullEdge" min="0" step="1" inputmode="numeric" data-change="setPullEdge" />
+							<span class="unit">mm</span>
+						</span>
+					</label>
+					<!-- how it was done, for the Benchmark: left on Not recorded, nothing is saved -->
+					<label class="route pull-tile pull-how">
+						<span class="pull-name">Grip</span>
+						<select class="field" id="pullGrip" data-change="keepDraft">
+							<option value="">Not recorded</option>
+							<option value="half-crimp">Half crimp</option>
+							<option value="open">Open</option>
+							<option value="full-crimp">Full crimp</option>
+						</select>
+					</label>
+					<label class="route pull-tile pull-how">
+						<span class="pull-name">Body weight</span>
+						<span class="field-group">
+							<input type="number" class="field" id="pullWeight" min="0" step="0.1" inputmode="decimal" data-input="keepDraft" />
+							<span class="unit">kg</span>
+						</span>
+					</label>
 				</div>
 			</div>
 
@@ -102,6 +122,7 @@
 				<button type="button" class="quiet" data-action="tareGauge">Zero it</button>
 			</section>
 
+			<div id="endingDiv" class="ending"></div>
 			<button id="savePull" data-action="savePull"><i class="demo-icon icon-ok"></i>FINISH &amp; SAVE</button>
 		</div>
 
@@ -110,18 +131,34 @@
 			<div class="picker" id="chartEdges" role="radiogroup" aria-label="Edge" hidden></div>
 			<div id="pullHistory"></div>
 		</figure>
+
+		<div class="bench" id="benchmark">
+			<figure class="panel bench-figure" id="guideFigure">
+				<h2>Rough guide benchmarks</h2>
+				<p class="bench-guide-summary" id="guideSummary" aria-live="polite"></p>
+				<div id="guideChart"></div>
+				<div id="guideLegend"></div>
+				<!-- two links centred on one line, as a legend is; the table opens under them -->
+				<div class="bench-links">
+					<button type="button" class="link-button" id="guideTableButton" aria-expanded="false" aria-controls="guideTable" data-action="toggleBenchTable">Figures as a table</button>
+					<button type="button" class="link-button" data-action="openBenchAbout">About this data</button>
+				</div>
+				<div class="bench-table" id="guideTable" hidden></div>
+			</figure>
+		</div>
 	</div>
 
 	<aside id="about" class="overlay">
 		<section class="card-group folds">
-			<details class="card" open>
+			<details class="card" id="aboutMaxPull" open>
 				<summary class="card-head">
 					<span class="card-icon" data-page-icon></span>
 					<h3 class="card-label">Max Pull</h3>
 					<svg class="card-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
 				</summary>
 				<div class="card-body">
-					<p>Track the max pull per arm using a load cell like the Tindeq. Manual mode tracks weighted hangs up to your maximum.</p>
+					<p>Track the max pull per arm using a load cell like the Tindeq or simply some household scales. 2 arm mode tracks weighted hangs, up to your maximum.</p>
+					<p>Rough guide benchmarks are made up but inspired by <a href="https://doi.org/10.1080/02640414.2024.2449316" target="_blank" rel="noopener">Berta et al. (2025)</a> and <a href="https://latticetraining.com/" target="_blank" rel="noopener">Lattice Training</a>. The testing method, edge width, edge radius, edge fixing (i.e. hanging or solid), grip technique, grading system along with many other factors impact what the right scale is. Even a self reported highest redpoint grade can mean a very different thing to different climbers.</p>
 				</div>
 			</details>
 		</section>
@@ -142,6 +179,39 @@
 			</details>
 		</section>
 		<section class="card-group folds">
+			<details class="card bench-card">
+				<summary class="card-head">
+					<span class="card-icon"><i class="demo-icon icon-play"></i></span>
+					<h3 class="card-label">How to do the test</h3>
+					<svg class="card-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+				</summary>
+				<div class="card-body">
+					<p class="bench-safety"><strong>Safety:</strong> Warm up before testing, don&#39;t test when injured, stop at any sharp pain.</p>
+					<p><strong>Warm up:</strong> about 15 minutes of easy climbing or mobility, then a few hangs building towards your max. Rest 3 to 5 minutes.</p>
+					<p><strong>Edge:</strong> 20 to 30 mm. Use the same edge and grip each time.</p>
+					<ol class="bench-steps">
+						<li><strong>Scales:</strong> stand on bathroom scales under a fixed edge and note your weight. Pull down with one arm straight overhead, feet staying on the scales. Your pull is your weight minus the lowest reading.</li>
+						<li><strong>Load cell</strong> (like the Tindeq): hang the edge from a solid anchor with the load cell between them. Stand under it and pull down with one arm straight overhead, building up over about 5 seconds. The app records the peak.</li>
+					</ol>
+					<p>Two tries a hand, with 2 minutes&#39; rest between.</p>
+					<button type="button" data-action="startBenchTest"><i class="demo-icon icon-play"></i>START TEST</button>
+						</div>
+			</details>
+		</section>
+		<section class="card-group folds">
+			<details class="card bench-card">
+				<summary class="card-head">
+					<span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 12L14 4"/><path d="M2 8h12" stroke-dasharray="2 2"/></svg></span>
+					<h3 class="card-label">How the rough guide is calculated</h3>
+					<svg class="card-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+				</summary>
+				<div class="card-body">
+					<p>These figures are our own estimate, not measured results. No study we found has tested a hanging edge, so we took the midpoint between two sources: Berta et al. (2025), who measured peak force on a fixed edge, and Lattice Training's published averages for a 7-second one-arm lift. We then fitted a straight line through the midpoints from 6b+ to 8a. The typical range is 15 points either side, based on how much climbers varied in Berta et al. Finger strength explains only about half of the difference in climbing grade, so treat the result as a rough guide. Your real grade could easily be three or four steps higher or lower.</p>
+					<p>Grades marked * extend the same line beyond the range where we had both sources, so they are less certain.</p>
+				</div>
+			</details>
+		</section>
+		<section class="card-group folds">
 			<details class="card" open>
 				<summary class="card-head">
 					<span class="card-icon"><i class="demo-icon icon-menu"></i></span>
@@ -158,6 +228,13 @@
 
 	<aside id="settings" class="overlay">
 		<h2>Settings</h2>
+		<fieldset class="setting-group">
+			<legend>Body weight</legend>
+			<div class="field-group">
+				<input type="number" class="field" id="benchWeight" min="0" step="0.1" inputmode="decimal" data-input="setBenchWeight" aria-label="Body weight in kg" />
+				<span class="unit">kg</span>
+			</div>
+		</fieldset>
 		<label class="switch-label">
 			<input type="checkbox" data-change="toggleDarkMode" id="darkMode"/>
 			<span class="label-content">
