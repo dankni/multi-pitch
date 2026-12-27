@@ -308,9 +308,9 @@ function tradColumns(present){
     return tradLadder.filter(grade => tradAlways.includes(grade) || present.includes(grade));
 }
 
-// HD and MS share a UIAA grade with the one below, so are charted as it
+// HD and the like share a grade with the one below in other systems, so are charted as it
 function tradChartGrade(grade){
-    return gradeChoice("trad") === "uiaa" ? { "HD" : "D", "MS" : "HVD" }[grade] || grade : grade;
+    return tradStep(gradeChoice("trad"), grade);
 }
 
 // Each kind of climb a chart is drawn for: its columns, a grade as charted, its grade colours and what one is called

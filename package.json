@@ -16,6 +16,7 @@
     "generate-webp": "node generateWebP.js",
     "generate-pages": "npm run generate-climbs && npm run generate-sitemap && npm run generate-blog && npm run generate-content",
     "generate-all": "npm run generate-pages && npm run generate-webp",
+    "generate-clicker-grades": "node hardware/clicker/generateGrades.js",
     "release-clicker": "node hardware/clicker/release.js",
     "start": "npx serve ./website -l 9000",
     "test": "cypress run --headless",

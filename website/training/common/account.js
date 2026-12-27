@@ -349,15 +349,16 @@ var accountPanel = `<aside id="account" class="overlay open">
             </div>
         </details>
     </section>
-    <section class="card-group">
-        <div class="card">
-            <div class="card-head">
+    <section class="card-group folds">
+        <details class="card" id="gradesDetails">
+            <summary class="card-head">
                 <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 13.5V10M8 13.5V6.5M13 13.5V2.5"/></svg></span>
                 <h3 class="card-label">Preferred Grades</h3>
-            </div>
+                ${foldChevron}
+            </summary>
             <!-- from common/grades.js -->
             <div class="card-body" id="preferredGrades"></div>
-        </div>
+        </details>
     </section>
     <!-- the goals page (common/goals.js) in the bottom nav -->
     <section class="card-group">

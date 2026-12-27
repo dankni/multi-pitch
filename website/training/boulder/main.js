@@ -9,7 +9,7 @@
    below V0 while low grades are split out. With Font picked it is Font's own
    ladder, plus grades and all, and a session keeps the one it was logged on
    (session.boulderScale, "v" or "font") - so it reopens as it was tapped. */
-var vRows = [{ "v" : "VB", "font" : "f3", "brit" : "3c" }].concat(boulderGradeTable).map(row => Object.assign({ "key" : row.v }, row));
+var vRows = gradeConversions.boulder.map(row => ({ "key" : row.v, "v" : row.v, "font" : row.font[0], "brit" : row.british }));
 var fontRows = fontBoulderTable.map(row => ({ "key" : row.font, "font" : row.font, "v" : row.v,
     "brit" : vRows.find(each => each.v === row.v).brit, "system" : "font" }));
 var grades = vRows.concat(fontRows, sportGradeRows());
@@ -102,7 +102,7 @@ var app = {
         "font"    : { "main" : "font", "also" : ["v", "brit"] },
         "british" : { "main" : "brit", "also" : ["v", "font"] },
         // the sport climbs' own, whichever is picked
-        "yds"     : { "main" : "yds",  "also" : ["french"] }
+        "sportYds" : { "main" : "yds",  "also" : ["french"] }
     },
     "newSession" : () => Object.assign(ladderSession(), { "boulderScale" : systemScale() }),
     // boulders and sport climbs together, for the longest session in common/records.js

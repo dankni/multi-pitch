@@ -91,6 +91,17 @@ describe('Load the website page', function () {
         cy.get('.card').should('have.length.greaterThan', 0);
     });
 
+    it('names the grade filter in the system picked, by the master conversions', () => {
+        const shown = { BAS: ['Diff', 'E1'], UIAA: ['II', 'VI'], YDS: ['5.3', '5.10a'], FS: ['3a', '6a'], N: ['3', '6-'], ALP: ['PD-', 'TD'] };
+        cy.visit(appUrl);
+        cy.get('#cardHolder .card').should('exist');
+        cy.window().then((win) => Object.keys(shown).forEach((system) => {
+            win.localStorage.setItem('gradePreference', system);
+            win.showVal('grade');
+            expect(['grade1', 'grade2'].map((id) => win.document.getElementById(id).textContent)).to.deep.equal(shown[system]);
+        }));
+    });
+
     it('toggles dark mode, persists it across pages and switches back', () => {
         // the default follows the OS preference, so pin the starting point
         // to make the test deterministic on any machine

@@ -18,28 +18,8 @@ var ukc = (function(){
     const monthNumbers = { "jan" : "01", "feb" : "02", "mar" : "03", "apr" : "04", "may" : "05", "jun" : "06",
                            "jul" : "07", "aug" : "08", "sep" : "09", "oct" : "10", "nov" : "11", "dec" : "12" };
 
-    // UIAA to British, roughly, for a trad route in the Alps or the Dolomites
-    const uiaaToBritish = {
-        "III" : "D", "III+" : "VD", "IV-" : "VD", "IV" : "S", "IV+" : "HS",
-        "V-" : "HS", "V" : "VS", "V+" : "HVS", "VI-" : "HVS", "VI" : "E1", "VI+" : "E2",
-        "VII-" : "E2", "VII" : "E3", "VII+" : "E4", "VIII-" : "E5", "VIII" : "E5",
-        "VIII+" : "E6", "IX-" : "E7", "IX" : "E7", "IX+" : "E8", "X-" : "E9", "X" : "E9"
-    };
-    // and to French, for a sport route graded UIAA
-    const uiaaToFrench = {
-        "III" : "3", "III+" : "3+", "IV-" : "4a", "IV" : "4b", "IV+" : "4c",
-        "V-" : "5a", "V" : "5b", "V+" : "5c", "VI-" : "6a", "VI" : "6a+", "VI+" : "6b",
-        "VII-" : "6b+", "VII" : "6c", "VII+" : "7a", "VIII-" : "7a+", "VIII" : "7b",
-        "VIII+" : "7b+", "IX-" : "7c", "IX" : "7c+", "IX+" : "8a", "X-" : "8a+", "X" : "8b"
-    };
-
-    // Font to V: the gym session's table, and the half grades it has no row for
-    const fontToV = {
-        "3" : "V0", "4" : "V0", "4+" : "V0", "5" : "V1", "5+" : "V2",
-        "6A" : "V3", "6A+" : "V3", "6B" : "V4", "6B+" : "V4", "6C" : "V5", "6C+" : "V5",
-        "7A" : "V6", "7A+" : "V7", "7B" : "V8", "7B+" : "V8", "7C" : "V9", "7C+" : "V10",
-        "8A" : "V11", "8A+" : "V12", "8B" : "V13", "8B+" : "V14", "8C" : "V15", "8C+" : "V16", "9A" : "V17"
-    };
+    // UIAA to French, for a sport route graded UIAA
+    const uiaaToFrench = Object.fromEntries(gradeConversions.sport.flatMap(row => (row.names.uiaa || []).map(uiaa => [uiaa, row.french])));
 
     // Quoted fields, "" inside them and line breaks in the notes - the export has all three
     function parseCsv(text){
@@ -82,7 +62,7 @@ var ukc = (function(){
         let word = String(text).trim().split(/\s+/)[0].toUpperCase();
         let british = word === "MOD" ? "M" : word;
         if(tradLadder.includes(british)){ return british; }
-        return uiaaToBritish[word] || null;
+        return britishFrom("uiaa", word);
     }
 
     // "5c" as 5+, "6a+" as it is - the sport ladder counts 4, 4+, 5 and 5+ below 6a
@@ -100,7 +80,7 @@ var ukc = (function(){
 
     /* The nearest V: "f6A" or "6A" as V3, "f6B/+" as V4 (the lower), "V3-4" or "V3+"
        as V3, VB as V0, and a British tech grade - lower case, where Font has a
-       capital - by the gym table in common/grades.js, "5c" as V5; null for anything else */
+       capital - by the gym table in common/grade-conversions.js, "5c" as V5; null for anything else */
     function boulderGrade(text){
         let word = String(text).trim().replace(/^font\s+/i, "f").split(/\s+/)[0].replace(/[?*]+$/, "");
         let tech = /^([3-7])[abc]$/.exec(word);
@@ -113,7 +93,8 @@ var ukc = (function(){
         if(upper === "VB" || upper === "VB+" || upper === "V0-"){ return "V0"; }
         let v = /^V(\d{1,2})[+-]?(?:[-/]V?\d{1,2})?$/.exec(upper);
         if(v){ return Number(v[1]) <= 17 ? "V" + Number(v[1]) : null; }
-        return fontToV[upper.replace(/^F(ONT)?/, "").split("/")[0]] || null;
+        let nearest = boulderV("f" + upper.replace(/^F(ONT)?/, "").split("/")[0]);
+        return nearest === "VB" ? "V0" : nearest || null;
     }
 
     const gradeOf = { "trad" : tradGrade, "sport" : sportGrade, "bouldering" : boulderGrade };
@@ -188,14 +169,10 @@ var ukc = (function(){
         return allClimbs().filter(climb => !merged.has(climb.date) || !(isRoute(climb) || has(merged.get(climb.date).boulders)));
     }
 
-    // French to British the way UIAA goes both ways above, and the sport ladder's 4 to 5+ below 6a
-    const frenchToBritish = Object.assign({ "4" : "S", "4+" : "HS", "5" : "VS", "5+" : "HVS" },
-        Object.fromEntries(Object.entries(uiaaToFrench).map(([uiaa, french]) => [french, uiaaToBritish[uiaa]])));
-
     // A route as trad, at its grade or the nearest British one; null where there is none
     function asTrad(climb){
         if(tradLadder.includes(climb.grade)){ return climb.grade; }
-        return frenchToBritish[climb.grade] || null;
+        return britishFromSport(climb.grade);
     }
 
     // A day's climbs' note as UKC has it: the hardest climb's name and notes

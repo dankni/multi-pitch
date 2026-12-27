@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clickerGrades, header } from './generateGrades.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '../../website/firmware');
@@ -20,6 +21,8 @@ for (const b of boards) if (!allBoards.includes(b)) throw new Error(`No board ${
 const source = fs.readFileSync(path.join(here, 'src/main.cpp'), 'utf8');
 const version = source.match(/#define FW_VERSION\s+"([\d.]+)"/)?.[1];
 if (!version) throw new Error('No FW_VERSION in src/main.cpp');
+
+fs.writeFileSync(header, clickerGrades());
 
 // pio is only on the PATH from PlatformIO's own terminal
 function findPio() {

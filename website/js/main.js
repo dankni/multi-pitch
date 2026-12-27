@@ -8,6 +8,7 @@ import { loadWeather, weatherUpToDateCheck, updateWeatherOnHP, generateWeatherSc
 import { climbCard, getRouteTopo } from "/components/climbCard.js";
 import { returnClimbURL } from "./modules/convertNameToURL.js";
 import { openLightBox } from "./modules/lightbox.js";
+import "/training/common/grade-conversions.js";
 import { drawTopo, fitScale, loadTopoImages, helpers as topoHelpers } from "./modules/topoDraw.js";
 
 /**
@@ -33,13 +34,16 @@ if ("connection" in navigator) {
 if ("geolocation" in navigator) {
     geoLocationSupport = true;
 }
+// each climb's dataGrade, 1 to 7, is one of the graded rows with a name for this site: Diff to E1
+const siteGrades = globalThis.gradeConversions.trad.filter(row => row.site);
+const gradeMapping = (title, name) => Object.assign({ title }, ...siteGrades.map((row, i) => ({ [i + 1]: name(row) })));
 const gradeMappings = {
-    'BAS': {1: 'Diff', 2: 'VDiff', 3: 'Sev', 4: 'HS', 5: 'VS', 6: 'HVS', 7: 'E1','title':'British Adjectival System'},
-    'UIAA':{1: 'II', 2: 'III', 3: 'IV', 4: 'IV+', 5: 'V', 6: 'VI', 7: 'VI+', 'title':'Union Internationale des Associations d\'Alpinisme'},
-    'YDS':{1: '5.3', 2: '5.4', 3: '5.6', 4: '5.7', 5: '5.8', 6: '5.9', 7: '5:10a','title':'Yosemite Decimal System'},
-    'FS':{1: '2', 2: '3', 3: '4', 4: '4+', 5: '5+', 6: '6a', 7: '6a+', 'title': 'French Sport'},
-    'N':{1: '2', 2: '3', 3: '4', 4: '4+', 5: '5', 6: '5+', 7: '6', 'title': 'Norwegian'},
-    'ALP':{1: 'PD-', 2: 'PD', 3: 'PD+', 4: 'AD-', 5: 'AD', 6: 'D', 7: 'TD', 'title': 'French Alpine Grades'}
+    'BAS': gradeMapping('British Adjectival System', row => row.site),
+    'UIAA': gradeMapping('Union Internationale des Associations d\'Alpinisme', row => row.names.uiaa[0]),
+    'YDS': gradeMapping('Yosemite Decimal System', row => row.names.yds[0]),
+    'FS': gradeMapping('French Sport', row => row.names.french[0]),
+    'N': gradeMapping('Norwegian', row => row.names.norwegian[0]),
+    'ALP': gradeMapping('French Alpine Grades', row => row.alpine)
 };
 if (!"content" in document.createElement("template") && document.getElementById('ie-warn')) {
     // browser does not support <template> element

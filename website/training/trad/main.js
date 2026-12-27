@@ -9,11 +9,11 @@
    panel. Unmerged, they are separate sessions. */
 
 /* British grades as a UK crag gives them - the half steps UK guides barely use
-   are left off - and roughly the UIAA equivalent, which follows the table ukc.js
-   reads UIAA grades back with. Only ever displayed: a session stores the British. */
-var grades = tradLadder.filter(grade => !["HD", "MS", "MVS"].includes(grade)).map(grade => ({ "key" : grade, "brit" : grade, "uiaa" : tradUiaa[grade] })).concat(
+   are left off - and roughly the equivalents. Only ever displayed: a session stores the British. */
+var grades = gradeConversions.trad.filter(row => !row.halfStep).map(row => row.british).map(grade => Object.assign({ "key" : grade, "brit" : grade },
+    Object.fromEntries(Object.keys(tradSystems).map(system => [system, tradName(system, grade)])))).concat(
     sportGradeRows(),
-    [{ "v" : "VB", "font" : "f3" }].concat(boulderGradeTable).map(row => ({ "key" : row.v, "v" : row.v, "font" : row.font, "system" : "hueco" })),
+    vBoulderOrder.map(v => ({ "key" : v, "v" : v, "font" : boulderFont(v), "system" : "hueco" })),
     fontBoulderTable.map(row => ({ "key" : row.font, "v" : row.v, "font" : row.font, "system" : "font" })));
 
 /* Boulders are tapped in V. A session off the clicker can have them in Font, plus
@@ -51,10 +51,14 @@ var app = {
     "systems" : {
         "british" : { "main" : "brit", "also" : ["uiaa"] },
         "uiaa"    : { "main" : "uiaa", "also" : ["brit"] },
-        // the boulders' own, whichever is picked
+        "french"  : { "main" : "french", "also" : ["brit"] },
+        "yds"     : { "main" : "yds", "also" : ["brit"] },
+        "saxon"   : { "main" : "saxon", "also" : ["brit"] },
+        "australian" : { "main" : "australian", "also" : ["brit"] },
+        // the boulders' and sport climbs' own, whichever is picked
         "hueco"   : { "main" : "v",    "also" : ["font"] },
         "font"    : { "main" : "font", "also" : ["v"] },
-        "yds"     : { "main" : "yds",  "also" : ["french"] }
+        "sportYds" : { "main" : "yds", "also" : ["french"] }
     },
     // merged with the day in UKC unless switched off - ukcOff saved only then
     "newSession" : () => Object.assign(ladderSession(), { "ukcOff" : false }),

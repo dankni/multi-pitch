@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "bin": "clicker-1.0.bin",
-  "size": 1607408,
-  "sha256": "4ba482aaeb002700cfe037ad01636f9f0c8f85f8f4d4c665680dbcb32c340a63"
+  "version": "1.1",
+  "bin": "clicker-1.1.bin",
+  "size": 1607488,
+  "sha256": "57465699de1db0609f87648ab24537b7a6b56913685c33b618674e199665ab53"
 }

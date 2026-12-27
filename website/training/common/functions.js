@@ -1339,7 +1339,7 @@ function tagFeedbackLinks(){
    or straight away on every page when signed in, so every page syncs. */
 var accountRefreshKey = "accountRefresh";
 var accountLoading = null;
-var accountFiles = ["grades.js", "ukc.js", "gilford-routes.js", "dansloft-routes.js", "charts.js", "apps.js", "aws4fetch.js", "backup.js", "account.js"];
+var accountFiles = ["grade-conversions.js", "grades.js", "ukc.js", "gilford-routes.js", "dansloft-routes.js", "charts.js", "apps.js", "aws4fetch.js", "backup.js", "account.js"];
 
 function loadAccount(){
     // once, kept through page changes, so a sync can outlast the page that started it
@@ -1347,7 +1347,7 @@ function loadAccount(){
     if(accountLoading === null){
         accountLoading = new Promise(resolve => {
             // the UKC import, and what it reads, on a page without it
-            let wanted = [["grades.js", typeof tradLadder], ["ukc.js", typeof ukc], ["gilford-routes.js", typeof getRoute], ["dansloft-routes.js", typeof loftBoulderGrade],
+            let wanted = [["grade-conversions.js", typeof gradeConversions], ["grades.js", typeof tradLadder], ["ukc.js", typeof ukc], ["gilford-routes.js", typeof getRoute], ["dansloft-routes.js", typeof loftBoulderGrade],
                 ["charts.js", typeof entryClimbs], ["apps.js", typeof trainingLogs]];
             let files = wanted.filter(([, type]) => type === "undefined").map(([file]) => file);
             files.concat(["aws4fetch.js", "backup.js", "account.js"]).forEach(file => {

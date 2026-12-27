@@ -2923,12 +2923,12 @@ describe('Training apps', function () {
                     climb.name === 'Goin Back' ? Object.assign({}, climb, { notes: 'Pumpy' }) : climb).concat(
                     [{ date: '2026-08-31', grade: '6a', type: 'sport', name: 'Sunny Side', crag: 'Moorhill Quarry', notes: '' }]) };
                 visitWith({ ukcLogbook: busier, tradLog: [{ id: 1, date: '2026-08-31', climbs: ['VS'], rating: 3, minutes: 240 }] });
-                // UKC's three routes from 31 Aug over the session's one - its sport 6a as HVS,
+                // UKC's three routes from 31 Aug over the session's one - its sport 6a as E1,
                 // since UKC labels them loosely - and its one from 6 Aug
                 cy.get('#tradTotal').should('have.text', '4 trad climbs, 0 before');
                 cy.get('#allLogs .log-entry').should('have.length', 2);
                 cy.get('#allLogs .log-entry').first().should('contain', 'Outside').and('contain', '3 trad climbs')
-                    .and('contain', 'hardest HVS').and('contain', '4h 00m').and('not.contain', 'merged with UKC');
+                    .and('contain', 'hardest E1').and('contain', '4h 00m').and('not.contain', 'merged with UKC');
                 // the session has no note of its own, so it shows UKC's
                 cy.get('#allLogs .log-entry').first().find('summary').click();
                 cy.get('#allLogs .log-entry').first().find('.log-note').should('be.visible').and('contain', 'Goin Back: Pumpy');
@@ -4403,6 +4403,9 @@ describe('Training apps', function () {
             cy.get('#goalGrade').should('have.value', 'f6B');
             cy.get('.goal').eq(0).should('contain', '≥ f6B').and('have.class', 'met');
             openProfile();
+            cy.get('#preferredGrades').should('not.be.visible');
+            cy.get('#gradesDetails summary').click();
+            cy.get('#preferredGrades').scrollIntoView().should('be.visible');
             cy.get('#boulderChartGrades-font').should('be.checked');
             cy.get('#boulderChartGrades-hueco').check({ force: true });
             cy.get('#sportChartGrades-yds').check({ force: true });
@@ -4419,6 +4422,28 @@ describe('Training apps', function () {
             cy.visit(appUrl + '/training/trad/');
             cy.get('#system-uiaa').should('be.checked');
             cy.window().then((win) => expect([win.shownName('6b'), win.shownName('VS'), win.shownName('V4')]).to.deep.equal(['5.10d', 'V', 'V4']));
+        });
+
+        it('names trad grades in every system within the ranges of the conversion table on Logs', () => {
+            cy.visit(appUrl + '/training/trad/', { onBeforeLoad: (win) => win.localStorage.setItem('tradLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['HVD', 'E2'] }])) });
+            cy.window().then((win) => {
+                const uiaa = ['II', 'III', 'III+', 'IV-', 'IV', 'IV+', 'V-', 'V', 'V+', 'VI-', 'VI', 'VI+', 'VII-', 'VII', 'VII+', 'VIII-', 'VIII', 'VIII+', 'IX-', 'IX', 'IX+', 'X-', 'X', 'X+', 'XI-', 'XI', 'XI+', 'XII-'];
+                const yds = ['5.3', '5.4', '5.5', '5.6', '5.7', '5.8', '5.9'].concat(['5.10', '5.11', '5.12', '5.13', '5.14', '5.15'].flatMap((each) => ['a', 'b', 'c', 'd'].map((letter) => each + letter)));
+                const french = ['3a', '3b', '3c', '4a', '4b', '4c', '5a', '5b', '5c'].concat(['6', '7', '8', '9'].flatMap((each) => ['a', 'a+', 'b', 'b+', 'c', 'c+'].map((letter) => each + letter)));
+                win.routeGradeTable.forEach((row) => [['uiaa', uiaa], ['yds', yds], ['french', french]].forEach(([system, order]) => {
+                    const range = [].concat(row[system]).map((grade) => order.indexOf(grade));
+                    expect(order.indexOf(win.tradName(system, row.uk)), row.uk + ' ' + system).to.be.within(range[0], range[range.length - 1]);
+                }));
+            });
+            cy.get('#primaryButton').click();
+            [['french', '6b'], ['yds', '5.10c'], ['saxon', 'VIIIb'], ['australian', '20']].forEach(([system, name]) => {
+                cy.get('#system-' + system).check({ force: true });
+                cy.get('#row-E2 .route-grade').should('have.text', name);
+                cy.get('#row-E2 .route-colour').should('have.text', 'E2');
+            });
+            cy.visit(appUrl + '/training/progress/');
+            cy.get('#tradChart title').contains('20: 1').should('exist');
+            cy.get('#tradChart title').contains('10: 1').should('exist');   // HVD, as VD
         });
     });
 });

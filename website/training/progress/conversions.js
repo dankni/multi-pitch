@@ -1,5 +1,5 @@
 /* The grade conversions on the info panel: bouldering and routes from
-   common/grades.js, a radio to switch between them. The grades the charts count
+   common/grade-conversions.js, a radio to switch between them. The grades the charts count
    wear the colour a chart gives them (gradeBands, from common/grades.js): the V grades,
    and the British ones. */
 (function(){
@@ -46,7 +46,7 @@
             <tbody>${routeGradeTable.map((grade, index) => `<tr${hidden(index)}>
                 <td>${swatch(gradeBands.trad(grade.uk))}${grade.uk}<small>${span(grade.tech)}</small></td>
                 <td>${span(grade.uiaa)}</td><td>${span(grade.french)}</td>
-                <td>${span(grade.yds)}</td><td>${span(grade.nordic)}</td>
+                <td>${span(grade.yds)}</td><td>${span(grade.norwegian)}</td>
             </tr>`).join("")}</tbody>
         </table>` + showMore;
     }
