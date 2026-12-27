@@ -120,6 +120,62 @@ var sportLadder = ["4", "4+", "5", "5+", "6a", "6a+", "6b", "6b+", "6c", "6c+",
     "7a", "7a+", "7b", "7b+", "7c", "7c+", "8a", "8a+", "8b", "8b+", "8c", "8c+",
     "9a", "9a+", "9b", "9b+", "9c"];
 
+/* The system each kind of grade is shown in, picked on the Profile page. Only ever
+   how a grade reads: a climb is kept in the one it was logged in. */
+
+// British to UIAA, roughly, for the Outside app's tiles too
+var tradUiaa = { "M" : "II", "D" : "III", "VD" : "III+", "HVD" : "IV-", "S" : "IV", "HS" : "IV+", "MVS" : "V-", "VS" : "V", "HVS" : "V+",
+    "E1" : "VI", "E2" : "VI+", "E3" : "VII", "E4" : "VII+", "E5" : "VIII", "E6" : "VIII+", "E7" : "IX", "E8" : "IX+", "E9" : "X", "E10" : "X+", "E11" : "XI-" };
+
+// French to YDS: a grade each from 6a up, in line with routeGradeTable
+var sportYds = { "4" : "5.6", "4a" : "5.5", "4b" : "5.6", "4c" : "5.7", "4+" : "5.7", "5" : "5.8", "5a" : "5.8", "5b" : "5.8", "5c" : "5.9", "5+" : "5.9",
+    "6a" : "5.10b", "6a+" : "5.10c", "6b" : "5.10d", "6b+" : "5.11a", "6c" : "5.11b", "6c+" : "5.11c", "7a" : "5.11d", "7a+" : "5.12a",
+    "7b" : "5.12b", "7b+" : "5.12c", "7c" : "5.12d", "7c+" : "5.13a", "8a" : "5.13b", "8a+" : "5.13c", "8b" : "5.13d", "8b+" : "5.14a",
+    "8c" : "5.14b", "8c+" : "5.14c", "9a" : "5.14d", "9a+" : "5.15a", "9b" : "5.15b", "9b+" : "5.15c", "9c" : "5.15d" };
+
+// standard is the one until another is picked
+var gradeChoices = {
+    "boulder" : { "key" : "progressBoulderGrades", "title" : "Bouldering", "standard" : "hueco", "systems" : { "font" : "Font", "hueco" : "Hueco (V)" } },
+    "sport"   : { "key" : "sportGradeSystem", "title" : "Sport", "standard" : "french", "systems" : { "french" : "French", "yds" : "YDS" } },
+    "trad"    : { "key" : "tradGradeSystem", "title" : "Trad", "standard" : "british", "systems" : { "british" : "British", "uiaa" : "UIAA" } }
+};
+
+function gradeChoice(kind){
+    let { key, systems, standard } = gradeChoices[kind];
+    let saved = localStorage.getItem(key);
+    return systems[saved] ? saved : standard;
+}
+
+function keepGradeChoice(kind, system){
+    try { localStorage.setItem(gradeChoices[kind].key, system); } catch(err){ /* only a preference */ }
+    if(typeof syncSoon === "function"){ syncSoon(); }
+}
+
+// A route's grade in the system picked; a boulder's is converted by boulderChartGrade()
+function gradeName(kind, grade){
+    if(kind === "sport" && gradeChoice("sport") === "yds"){ return sportYds[grade] || grade; }
+    if(kind === "trad" && gradeChoice("trad") === "uiaa"){ return tradUiaa[grade] || grade; }
+    return grade;
+}
+
+// Rows for a ladder's app.grades, none in French, which needs no other name
+function sportGradeRows(){
+    return gradeChoice("sport") === "yds" ? gymSportOrder.map(grade => ({ "key" : grade, "french" : grade, "yds" : sportYds[grade], "system" : "yds" })) : [];
+}
+
+// data-change names what the page does with the pick
+function gradePicker(kind, legend, change){
+    let { systems } = gradeChoices[kind];
+    let picked = gradeChoice(kind);
+    return `<fieldset class="setting-group">
+        <legend>${legend}</legend>
+        <div class="picker" role="radiogroup" aria-label="${legend}">${Object.keys(systems).map(system => `
+            <input type="radio" name="${kind}ChartGrades" class="nice-radios" id="${kind}ChartGrades-${system}" value="${system}" data-kind="${kind}" data-change="${change}"${system === picked ? " checked" : ""} />
+            <label for="${kind}ChartGrades-${system}">${systems[system]}</label>`).join("")}
+        </div>
+    </fieldset>`;
+}
+
 // A grade's colour band. Trad is banded on its own terms, not lined up with sport.
 var gradeBands = (function(){
     const bands = [

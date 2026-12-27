@@ -15,7 +15,7 @@ var backupFormat = "multi-pitch training apps";
 var backupLogs = ["boulderLog", "gilfordLog", "enduranceLog", "lapTimerLog", "loftLog", "rockRingsLog", "tradLog", "noHangsLog", "tabataLog", "gapsLog", "dansLoftLog", "maxPullLog"];
 
 // stored as the apps wrote them, strings and all
-var backupSettings = ["boulderGradeSystem", "boulderSplitLow", "boulderPlusGrades", "boulderBoulderworld", "tradGradeSystem", "boulderTrackFalls", "tradTrackFalls", "gilfordTrackFalls", "dansLoftTrackFalls", "enduranceWall", "enduranceRest",
+var backupSettings = ["boulderGradeSystem", "boulderSplitLow", "boulderPlusGrades", "boulderBoulderworld", "tradGradeSystem", "sportGradeSystem", "boulderTrackFalls", "tradTrackFalls", "gilfordTrackFalls", "dansLoftTrackFalls", "enduranceWall", "enduranceRest",
     "enduranceGrade", "enduranceStyle", "lapTimerGrade", "colours", "tradMode", "difficulty", "gapsMaxPull", "gapsClimber", "tabataSettings", "tabataOneSecond", "tabataRepeaterMode", "tabataRepeaters", "tabataRoutines",
     "preventSleep", "overviewRange", "progressHidden", "progressBoulderGrades", "seenSettings", "trainingLastApp", "trainingHiddenApps", "trainingRemovedApps", "trainingTheme", "dansLoftDraft", "maxPullMode", "maxPullArm", "maxPullEdge", "trainingGoals", "trainingGoalCounts", "trainingGoalsOn", "trainingGoalsCopy"];
 

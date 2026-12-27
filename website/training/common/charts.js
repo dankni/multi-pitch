@@ -53,9 +53,11 @@ function columnChart(groups, ariaLabel, width){
     }
 
     let slot = plotWidth / groups.length;
-    // a grade label needs about 20px; short of that - a lot of grades on a
+    // a grade label needs about 20px, 5.10a more; short of that - a lot of grades on a
     // phone - every other one is shown, or every third...
-    let labelEvery = Math.max(1, Math.ceil(groups.length / Math.floor(plotWidth / 20)));
+    let longest = Math.max(0, ...groups.map(group => group.label.length));
+    let labelWidth = longest > 4 ? longest * 7 : 20;
+    let labelEvery = Math.max(1, Math.ceil(groups.length / Math.floor(plotWidth / labelWidth)));
     let barWidth = Math.min(40, slot * 0.66);
 
     if(groups.some(group => group.falls > 0)){
@@ -284,13 +286,11 @@ function fontColumns(present){
     return fontBoulderOrder.slice(present.includes("f3") ? 0 : 1, hardest + 1);
 }
 
-/* Boulders are charted in Font or V, as picked on the progress page, whichever
+/* Boulders are charted in Font or V, as picked (gradeChoices in grades.js), whichever
    they were logged in: a V grade as Font is the first Font grade that counts as
    it, so the two only roughly agree */
-var boulderChartKey = "progressBoulderGrades";
-
 function boulderChartFont(){
-    return localStorage.getItem(boulderChartKey) === "font";
+    return gradeChoice("boulder") === "font";
 }
 
 function boulderChartGrade(grade){
@@ -308,12 +308,17 @@ function tradColumns(present){
     return tradLadder.filter(grade => tradAlways.includes(grade) || present.includes(grade));
 }
 
+// HD and MS share a UIAA grade with the one below, so are charted as it
+function tradChartGrade(grade){
+    return gradeChoice("trad") === "uiaa" ? { "HD" : "D", "MS" : "HVD" }[grade] || grade : grade;
+}
+
 // Each kind of climb a chart is drawn for: its columns, a grade as charted, its grade colours and what one is called
 var sameGrade = grade => grade;
 var climbKinds = {
     "sport"   : { "columns" : sportColumns,   "shown" : sameGrade,         "band" : gradeBands.sport,   "noun" : "climb",      "title" : "Sport" },
     "boulder" : { "columns" : boulderColumns, "shown" : boulderChartGrade, "band" : gradeBands.boulder, "noun" : "boulder",    "title" : "Bouldering" },
-    "trad"    : { "columns" : tradColumns,    "shown" : sameGrade,         "band" : gradeBands.trad,    "noun" : "trad climb", "title" : "Trad" }
+    "trad"    : { "columns" : tradColumns,    "shown" : tradChartGrade,    "band" : gradeBands.trad,    "noun" : "trad climb", "title" : "Trad" }
 };
 
 /* The climbs in one saved session, as [{ kind, grade, dog, flash }] with each grade as it was

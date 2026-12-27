@@ -1724,6 +1724,9 @@ nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon
 .overlay .card-body p {
     margin: 0 0 var(--s4);
 }
+.card-body > .setting-group:first-child {
+    margin-top: 0;
+}
 .overlay .card-body p:last-of-type {
     margin-bottom: 0;
 }

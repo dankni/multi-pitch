@@ -27,7 +27,7 @@
         let sport = list(entry.sport), boulders = list(entry.boulders);
         let hardest = climbs.reduce((max, grade) => Math.max(max, ukc.tradLadder.indexOf(grade)), -1);
         let hardestSport = sport.reduce((max, grade) => Math.max(max, sportOrder.indexOf(grade)), -1);
-        let grades = [hardest === -1 ? "" : ukc.tradLadder[hardest], hardestSport === -1 ? "" : sportOrder[hardestSport], hardestV(boulders)].filter(grade => grade !== "");
+        let grades = [hardest === -1 ? "" : gradeName("trad", ukc.tradLadder[hardest]), hardestSport === -1 ? "" : gradeName("sport", sportOrder[hardestSport]), hardestV(boulders)].filter(grade => grade !== "");
         return { "title" : [climbs.length > 0 || sport.length + boulders.length === 0 ? plural(climbs.length, "trad climb") : "",
                             sport.length > 0 ? plural(sport.length, "sport climb") : "",
                             boulders.length > 0 ? plural(boulders.length, "boulder") : ""].filter(part => part !== "").join(", "),
@@ -56,7 +56,7 @@
         let hardestSport = sport.reduce((max, grade) => Math.max(max, sportOrder.indexOf(grade)), -1);
         let title = [boulders.length > 0 || sport.length === 0 ? plural(boulders.length, "boulder") : "",
                      sport.length > 0 ? plural(sport.length, "sport climb") : ""];
-        let hardest = [hardestV(boulders), hardestSport === -1 ? "" : sportOrder[hardestSport]].filter(grade => grade !== "");
+        let hardest = [hardestV(boulders), hardestSport === -1 ? "" : gradeName("sport", sportOrder[hardestSport])].filter(grade => grade !== "");
         return { "title" : title.filter(part => part !== "").join(", "),
                  "detail" : joinDetail([hardest.length > 0 ? "hardest " + hardest.join(" · ") : "", sessionLength(entry)]) };
     }
@@ -151,7 +151,7 @@
                 "comment" : named && hardest.notes ? hardest.name + ": " + hardest.notes : "",
                 "rating" : 0,
                 "title" : ukc.summary(climbs),
-                "detail" : [named ? "hardest " + hardest.name + " (" + hardest.grade + ")" : "",
+                "detail" : [named ? "hardest " + hardest.name + " (" + gradeName(hardest.type, hardest.grade) + ")" : "",
                             [...new Set(climbs.map(climb => climb.crag).filter(crag => crag))].join(", ")]
                     .filter(part => part !== "").join(" · ")
             };

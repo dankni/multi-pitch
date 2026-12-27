@@ -129,17 +129,20 @@ function countingLogs(goal){
     return Array.isArray(goal.apps) && goal.apps.length > 0 ? logs.filter(log => goal.apps.includes(log.key)) : logs;
 }
 
-// A grade's place on the ladder the goal's grade is from: a boulder in Font or V, whichever it was logged in
-function gradeRank(kind, grade, like){
-    if(kind === "sport"){ return sportLadder.indexOf(grade); }
-    if(kind === "trad"){ return tradLadder.indexOf(grade); }
-    return fontBoulderOrder.includes(like) ? fontBoulderOrder.indexOf(boulderFont(grade)) : vBoulderOrder.indexOf(boulderV(grade));
+function gradeLadder(kind){
+    if(kind === "sport"){ return sportLadder; }
+    if(kind === "trad"){ return tradLadder; }
+    return boulderChartFont() ? fontBoulderOrder : vBoulderOrder;
+}
+
+// A grade's place on the ladder picked, a goal's and a climb's alike, so a goal counts what it says it does
+function gradeRank(kind, grade){
+    return gradeLadder(kind).indexOf(climbKinds[kind].shown(grade));
 }
 
 function goalGrades(kind){
-    if(kind === "sport"){ return sportLadder; }
-    if(kind === "trad"){ return tradLadder; }
-    return (boulderChartFont() ? fontBoulderOrder : vBoulderOrder).slice(1);
+    if(kind === "boulder"){ return gradeLadder(kind).slice(1); }
+    return gradeLadder(kind).filter(grade => climbKinds[kind].shown(grade) === grade);
 }
 
 function goalDone(goal, month){
@@ -152,8 +155,8 @@ function goalDone(goal, month){
         else if(goal.type === "hours"){ total += sessionMinutes(log, entry) / 60; }
         else if(goal.type === "climbs" && !goal.kind){ total += sessionClimbs(log, entry); }
         else {
-            let least = goal.kind && goal.grade ? gradeRank(goal.kind, goal.grade, goal.grade) : -1;
-            let counts = climb => !goal.kind || (climb.kind === goal.kind && (least === -1 || gradeRank(goal.kind, climb.grade, goal.grade) >= least));
+            let least = goal.kind && goal.grade ? gradeRank(goal.kind, goal.grade) : -1;
+            let counts = climb => !goal.kind || (climb.kind === goal.kind && (least === -1 || gradeRank(goal.kind, climb.grade) >= least));
             if(goal.type === "falls"){
                 // as marked in the session, so not UKC's
                 total += entryFalls(log.key, entry).filter(counts).reduce((sum, fall) => sum + fall.count, 0);
@@ -182,7 +185,7 @@ function goalName(goal){
     if(goal.type === "count"){ return goal.amount + " " + (goal.name || ""); }
     if(goal.type === "hours"){ return goal.amount + (goal.amount === 1 ? " hour" : " hours"); }
     if(goal.type === "sessions"){ return plural(goal.amount, "session"); }
-    let grade = goal.grade ? " ≥ " + goal.grade : "";
+    let grade = goal.kind && goal.grade ? " ≥ " + gradeName(goal.kind, climbKinds[goal.kind].shown(goal.grade)) : "";
     if(goal.type === "falls"){
         return plural(goal.amount, "fall") + ({ "boulder" : " on boulders", "sport" : " on sport", "trad" : " on trad" }[goal.kind] || "") + grade;
     }
@@ -325,7 +328,7 @@ function openGoalForm(button){
     document.getElementById("goalChecks").innerHTML = goalApps().map(log =>
         `<label class="goal-check"><input type="checkbox" value="${log.key}"${apps.includes(log.key) ? " checked" : ""} /> ${escapeHtml(log.name)}</label>`).join("");
     showGoalForm();
-    document.getElementById("goalGrade").value = goal && goal.grade ? goal.grade : "";
+    document.getElementById("goalGrade").value = goal && goal.kind && goal.grade ? climbKinds[goal.kind].shown(goal.grade) : "";
     document.getElementById("removeGoalButton").hidden = editingGoal === null;
     document.getElementById("saveGoalButton").innerText = editingGoal === null ? "SET GOAL" : "SAVE CHANGES";
     document.getElementById("goalForm").hidden = false;
@@ -356,10 +359,21 @@ function showGoalForm(){
     document.getElementById("goalClimbFields").hidden = !climbing;
     let grade = document.getElementById("goalGrade");
     grade.hidden = kind === "";
-    if(kind !== "" && grade.dataset.kind !== kind){
-        grade.dataset.kind = kind;
-        grade.innerHTML = `<option value="">Any grade</option>` + goalGrades(kind).map(name => `<option value="${name}">${name}</option>`).join("");
+    let list = kind === "" ? "" : kind + " " + gradeChoice(kind);
+    if(kind !== "" && grade.dataset.list !== list){
+        // a boulder's stays picked as Font or V is changed
+        let picked = (grade.dataset.list || "").split(" ")[0] === kind ? climbKinds[kind].shown(grade.value) : "";
+        grade.dataset.list = list;
+        grade.innerHTML = `<option value="">Any grade</option>` + goalGrades(kind).map(name => `<option value="${name}">${gradeName(kind, name)}</option>`).join("");
+        grade.value = goalGrades(kind).includes(picked) ? picked : "";
     }
+}
+
+// Font or V, the same setting as the progress page's and Profile's
+function setGoalGrades(input){
+    keepGradeChoice(input.dataset.kind, input.value);
+    showGoalForm();
+    drawGoals();
 }
 
 function selectAllGoalApps(){
@@ -486,6 +500,7 @@ function typeGoalCount(field){
 document.addEventListener("DOMContentLoaded", () => {
     if(document.getElementById("goalList") === null){ return; }
     document.getElementById("goalsCopy").checked = copyForwards();
+    document.getElementById("boulderGradesSetting").innerHTML = gradePicker("boulder", "Bouldering grades", "setGoalGrades");
     drawGoals();
     document.getElementById("goalList").addEventListener("animationend", event => {
         if(event.animationName === "goal-grow" && event.target.closest(".goal.met")){ popConfetti(event.target.parentElement); }

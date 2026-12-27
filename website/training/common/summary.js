@@ -57,8 +57,8 @@ function climbFigures(width){
         let count = (list, grade) => list.filter(each => each === grade).length;
         let fallsAt = grade => falls.filter(fall => shown(fall.grade) === grade).reduce((sum, fall) => sum + fall.count, 0);
         let groups = columns(current.concat(previous, falls.map(fall => shown(fall.grade)))).map(grade => ({
-            "label" : grade,
-            "title" : `${grade}: ${count(current, grade)}` + (count(flashes, grade) > 0 ? `, ${count(flashes, grade)} flashed` : "")
+            "label" : gradeName(kind, grade),
+            "title" : `${gradeName(kind, grade)}: ${count(current, grade)}` + (count(flashes, grade) > 0 ? `, ${count(flashes, grade)} flashed` : "")
                 + (count(dogs, grade) > 0 ? `, ${count(dogs, grade)} dogged` : "")
                 + (fallsAt(grade) > 0 ? `, ${plural(fallsAt(grade), "fall")}` : "")
                 + (last === null ? "" : `, ${count(previous, grade)} last session`),

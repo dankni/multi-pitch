@@ -11,27 +11,8 @@
 /* British grades as a UK crag gives them - the half steps UK guides barely use
    are left off - and roughly the UIAA equivalent, which follows the table ukc.js
    reads UIAA grades back with. Only ever displayed: a session stores the British. */
-var grades = [
-    { "brit" : "M",   "uiaa" : "II" },
-    { "brit" : "D",   "uiaa" : "III" },
-    { "brit" : "VD",  "uiaa" : "III+" },
-    { "brit" : "HVD", "uiaa" : "IV-" },
-    { "brit" : "S",   "uiaa" : "IV" },
-    { "brit" : "HS",  "uiaa" : "IV+" },
-    { "brit" : "VS",  "uiaa" : "V" },
-    { "brit" : "HVS", "uiaa" : "V+" },
-    { "brit" : "E1",  "uiaa" : "VI" },
-    { "brit" : "E2",  "uiaa" : "VI+" },
-    { "brit" : "E3",  "uiaa" : "VII" },
-    { "brit" : "E4",  "uiaa" : "VII+" },
-    { "brit" : "E5",  "uiaa" : "VIII" },
-    { "brit" : "E6",  "uiaa" : "VIII+" },
-    { "brit" : "E7",  "uiaa" : "IX" },
-    { "brit" : "E8",  "uiaa" : "IX+" },
-    { "brit" : "E9",  "uiaa" : "X" },
-    { "brit" : "E10", "uiaa" : "X+" },
-    { "brit" : "E11", "uiaa" : "XI-" }
-].map(row => Object.assign({ "key" : row.brit }, row)).concat(
+var grades = tradLadder.filter(grade => !["HD", "MS", "MVS"].includes(grade)).map(grade => ({ "key" : grade, "brit" : grade, "uiaa" : tradUiaa[grade] })).concat(
+    sportGradeRows(),
     [{ "v" : "VB", "font" : "f3" }].concat(boulderGradeTable).map(row => ({ "key" : row.v, "v" : row.v, "font" : row.font, "system" : "hueco" })),
     fontBoulderTable.map(row => ({ "key" : row.font, "v" : row.v, "font" : row.font, "system" : "font" })));
 
@@ -72,7 +53,8 @@ var app = {
         "uiaa"    : { "main" : "uiaa", "also" : ["brit"] },
         // the boulders' own, whichever is picked
         "hueco"   : { "main" : "v",    "also" : ["font"] },
-        "font"    : { "main" : "font", "also" : ["v"] }
+        "font"    : { "main" : "font", "also" : ["v"] },
+        "yds"     : { "main" : "yds",  "also" : ["french"] }
     },
     // merged with the day in UKC unless switched off - ukcOff saved only then
     "newSession" : () => Object.assign(ladderSession(), { "ukcOff" : false }),
@@ -157,7 +139,7 @@ function ukcDays(){
             "summary" : ukc.summary(climbs),
             "rating" : 0,
             "comment" : ukc.note(climbs),
-            "hardest" : named ? `hardest ${hardest.name} (${hardest.grade})` : "",
+            "hardest" : named ? `hardest ${hardest.name} (${gradeName(hardest.type, hardest.grade)})` : "",
             "crags" : [...new Set(climbs.map(climb => climb.crag).filter(crag => crag))].join(", ")
         };
     });

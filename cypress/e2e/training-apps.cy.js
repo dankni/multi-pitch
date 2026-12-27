@@ -4387,5 +4387,38 @@ describe('Training apps', function () {
             cy.get('#boulderChart title').contains('f6B: 1').should('exist');
             cy.window().then((win) => expect(win.localStorage.getItem('progressBoulderGrades')).to.equal('font'));
         });
+
+        it('names goals in the grades picked on the goals and Profile pages, counting the same climbs', () => {
+            const goals = JSON.stringify({ '2026-09': [{ id: 1, type: 'climbs', amount: 2, kind: 'boulder', grade: 'V4' },
+                { id: 2, type: 'climbs', amount: 1, kind: 'sport', grade: '6b' }, { id: 3, type: 'climbs', amount: 1, kind: 'trad', grade: 'VS' }] });
+            cy.visit(appUrl + '/training/goals/', { onBeforeLoad: (win) => {
+                win.localStorage.setItem('trainingGoals', goals);
+                win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['V4', 'V3', 'V5'], sport: ['6b', '6a'] }]));
+            } });
+            cy.get('.goal').eq(0).should('contain', '≥ V4').and('have.class', 'met');
+            cy.get('.goal').eq(0).find('.icon-wrench').click();
+            cy.get('#goalGrade').should('have.value', 'V4');
+            cy.get('nav .icon-cog').click();
+            cy.get('#boulderChartGrades-font').check({ force: true });
+            cy.get('#goalGrade').should('have.value', 'f6B');
+            cy.get('.goal').eq(0).should('contain', '≥ f6B').and('have.class', 'met');
+            openProfile();
+            cy.get('#boulderChartGrades-font').should('be.checked');
+            cy.get('#boulderChartGrades-hueco').check({ force: true });
+            cy.get('#sportChartGrades-yds').check({ force: true });
+            cy.get('#tradChartGrades-uiaa').check({ force: true });
+            cy.window().then((win) => expect(win.localStorage.getItem('boulderGradeSystem')).to.equal('hueco'));
+            cy.get('.bottom-nav .goals-item').click();
+            cy.get('.goal').eq(0).should('contain', '≥ V4');
+            cy.get('.goal').eq(1).should('contain', '≥ 5.10d').and('have.class', 'met');
+            cy.get('.goal').eq(2).should('contain', '≥ V').and('contain', '0 / 1');
+            cy.visit(appUrl + '/training/progress/');
+            cy.get('#sportChart title').contains('5.10d: 1').should('exist');
+            cy.visit(appUrl + '/training/boulder/');
+            cy.window().then((win) => expect(win.shownName('6b')).to.equal('5.10d'));
+            cy.visit(appUrl + '/training/trad/');
+            cy.get('#system-uiaa').should('be.checked');
+            cy.window().then((win) => expect([win.shownName('6b'), win.shownName('VS'), win.shownName('V4')]).to.deep.equal(['5.10d', 'V', 'V4']));
+        });
     });
 });

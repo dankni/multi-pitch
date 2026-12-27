@@ -137,7 +137,7 @@
        before when there is one */
 
     // falls, flashes and dogs are left to the session summary
-    function drawGrades(climbs, range, columns, bandOf, noun, totalId){
+    function drawGrades(kind, climbs, range, columns, bandOf, noun, totalId){
         let windows = windowsFor(range);
         let current = climbs.filter(climb => within(climb.date, windows.current));
         let previous = windows.previous ? climbs.filter(climb => within(climb.date, windows.previous)) : [];
@@ -156,8 +156,8 @@
         let groups = grades.map(grade => {
             let now = countOf(current, grade);
             let before = windows.previous ? countOf(previous, grade) : null;
-            let title = grade + ": " + withBefore(now, before);
-            return { "label" : grade, "title" : title, "value" : now, "cls" : bandOf(grade).cls, "before" : before };
+            let title = gradeName(kind, grade) + ": " + withBefore(now, before);
+            return { "label" : gradeName(kind, grade), "title" : title, "value" : now, "cls" : bandOf(grade).cls, "before" : before };
         });
 
         let summary = withBefore(plural(current.length, noun), windows.previous ? previous.length : null);
@@ -216,11 +216,11 @@
         foldGrades(logs, range);
         chartWidth = Math.round(chartColumn().clientWidth) || 520;
         document.getElementById("sportChart").innerHTML =
-            drawGrades(sportClimbs(logs), range, sportColumns, sportBand, "climb", "sportTotal");
+            drawGrades("sport", sportClimbs(logs), range, sportColumns, sportBand, "climb", "sportTotal");
         document.getElementById("boulderChart").innerHTML =
-            drawGrades(boulderClimbs(logs), range, boulderColumns, boulderBand, "boulder", "boulderTotal");
+            drawGrades("boulder", boulderClimbs(logs), range, boulderColumns, boulderBand, "boulder", "boulderTotal");
         document.getElementById("tradChart").innerHTML =
-            drawGrades(tradClimbs(logs), range, tradColumns, tradBand, "trad climb", "tradTotal");
+            drawGrades("trad", tradClimbs(logs), range, tradColumns, tradBand, "trad climb", "tradTotal");
         // the time and climbs bars, from sessions.js once it has loaded
         if(typeof window.drawProgressBars === "function"){ window.drawProgressBars(); }
     }

@@ -12,7 +12,7 @@
 var vRows = [{ "v" : "VB", "font" : "f3", "brit" : "3c" }].concat(boulderGradeTable).map(row => Object.assign({ "key" : row.v }, row));
 var fontRows = fontBoulderTable.map(row => ({ "key" : row.font, "font" : row.font, "v" : row.v,
     "brit" : vRows.find(each => each.v === row.v).brit, "system" : "font" }));
-var grades = vRows.concat(fontRows);
+var grades = vRows.concat(fontRows, sportGradeRows());
 // both ladders, each Font grade after the V grade it counts as, to find the hardest by
 var boulderOrder = vBoulderOrder.flatMap(v => [v, ...fontRows.filter(row => row.v === v).map(row => row.key)]);
 
@@ -100,7 +100,9 @@ var app = {
     "systems" : {
         "hueco"   : { "main" : "v",    "also" : ["font", "brit"] },
         "font"    : { "main" : "font", "also" : ["v", "brit"] },
-        "british" : { "main" : "brit", "also" : ["v", "font"] }
+        "british" : { "main" : "brit", "also" : ["v", "font"] },
+        // the sport climbs' own, whichever is picked
+        "yds"     : { "main" : "yds",  "also" : ["french"] }
     },
     "newSession" : () => Object.assign(ladderSession(), { "boulderScale" : systemScale() }),
     // boulders and sport climbs together, for the longest session in common/records.js
@@ -116,6 +118,8 @@ var app = {
         session.boulderScale = systemScale();
         session.shown = boulderStarts();
     },
+    // the system may have been changed on the Profile page since
+    "onOpen" : () => { if(boulderScale() !== systemScale()){ app.onSystem(); } },
     "toEntry" : ladderEntry,
     "hasClimbs" : ladderHasClimbs,
     "draw" : drawLadder,

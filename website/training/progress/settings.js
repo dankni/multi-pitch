@@ -32,13 +32,12 @@
         showProgressParts();
     };
 
-    // Font or V on the bouldering chart - see common/charts.js
+    // Font or V on the bouldering chart - the goals page's and Profile's too
     window.setBoulderChartGrades = function(input){
-        try { localStorage.setItem(boulderChartKey, input.value); } catch(err){ /* only a preference */ }
+        keepGradeChoice("boulder", input.value);
         if(typeof window.redrawProgressCharts === "function"){ window.redrawProgressCharts(); }
     };
-    let grades = document.getElementById("boulderChartGrades-" + (boulderChartFont() ? "font" : "hueco"));
-    if(grades){ grades.checked = true; }
+    document.getElementById("boulderGradesSetting").innerHTML = gradePicker("boulder", "Bouldering grades", "setBoulderChartGrades");
 
     showProgressParts();
 })();
