@@ -14,6 +14,7 @@
     "generate-blog": "node generateBlogPages.js",
     "generate-content": "node generateContentPages.js",
     "generate-webp": "node generateWebP.js",
+    "generate-maps": "node generateMaps.js",
     "generate-pages": "npm run generate-climbs && npm run generate-sitemap && npm run generate-blog && npm run generate-content",
     "generate-all": "npm run generate-pages && npm run generate-webp",
     "generate-clicker-grades": "node hardware/clicker/generateGrades.js",

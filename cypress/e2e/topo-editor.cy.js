@@ -83,6 +83,30 @@ describe('Topo editor', function () {
         });
     });
 
+    it('sizes the info box and its text', () => {
+        cy.clearLocalStorage();
+        cy.visit(appUrl + '/topo-editor/?id=7');
+        cy.get('#canvas[data-success="true"]');
+        topoJson().its('topoData').should('not.have.property', 'bannerSize');
+        cy.get('[data-topo="bannerSize"]').should('have.value', '100');
+        cy.window().then((win) => {
+            const proto = win.CanvasRenderingContext2D.prototype;
+            const fillText = proto.fillText;
+            win.__fonts = [];
+            proto.fillText = function (text, ...at) {
+                if (text === 'multi-pitch.com') win.__fonts.push(parseFloat(this.font));
+                return fillText.call(this, text, ...at);
+            };
+        });
+        cy.get('#c1').uncheck({ force: true }).check({ force: true });
+        cy.window().its('__fonts').should('have.length.at.least', 1);
+        cy.get('[data-topo="bannerSize"]').invoke('val', '50').trigger('input');
+        topoJson().its('topoData.bannerSize').should('equal', 50);
+        cy.window().its('__fonts').should((fonts) => {
+            expect(fonts.at(-1)).to.be.closeTo(fonts[0] / 2, 0.1);
+        });
+    });
+
     it('downloads the pre-drawn topo images at the README widths, named from the climb', () => {
         cy.clearLocalStorage();
         cy.visit(appUrl + '/topo-editor/?id=7');

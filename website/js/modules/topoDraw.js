@@ -179,10 +179,11 @@ export function drawTopo(target, topo, images, { scale = 1, density = 1, layers 
 
     const imgWidth = s(img.width);
     const imgHeight = s(img.height);
-    const flagWidth = s(100);
-    const flagLeftMargin = s(80);
+    const b = (n) => s(n) * (topo.bannerSize || 100) / 100; // the info box and all in it
+    const flagWidth = b(100);
+    const flagLeftMargin = b(80);
     const flagHeight = flag.width ? flagWidth * (flag.height / flag.width) : 0;
-    const boxHeight = s(100);
+    const boxHeight = b(100);
     target.style.width = imgWidth + "px";
     target.style.height = imgHeight + "px";
     target.width = Math.round(imgWidth * density); // a fraction would be truncated
@@ -200,12 +201,12 @@ export function drawTopo(target, topo, images, { scale = 1, density = 1, layers 
             ctx.drawImage(flag, flagLeftMargin, (imgHeight - boxHeight + ((boxHeight - flagHeight) / 2)), flagWidth, flagHeight);
         }
         if (logo.width) {
-            ctx.drawImage(logo, (imgWidth - s(520)), (imgHeight - s(90)), s(75), s(75));
+            ctx.drawImage(logo, (imgWidth - b(520)), (imgHeight - b(90)), b(75), b(75));
         }
-        ctx.font = s(55) + "px sans-serif";
+        ctx.font = b(55) + "px sans-serif";
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(topo.title || '', flagLeftMargin * 2 + flagWidth, imgHeight - s(35));
-        ctx.fillText('multi-pitch.com', (imgWidth - s(420)), imgHeight - s(35));
+        ctx.fillText(topo.title || '', flagLeftMargin * 2 + flagWidth, imgHeight - b(35));
+        ctx.fillText('multi-pitch.com', (imgWidth - b(420)), imgHeight - b(35));
     }
 
     if (layers.route && isPath(topo.route)) {

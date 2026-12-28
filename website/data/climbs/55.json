@@ -1,0 +1,216 @@
+{
+    "climbData": {
+        "cliff": "Sierra de Toix",
+        "status": "publish",
+        "id": 55,
+        "country": "Spain",
+        "county": "Costa Blanca",
+        "routeName": "Espolón Limaban",
+        "length": 180,
+        "pitches": 6,
+        "dataGrade": 4,
+        "tradGrade": "HS",
+        "techGrade": "4b",
+        "gradeSys": "UIAA",
+        "originalGrade": "V",
+        "geoLocation": "38.63583291,0.01160317",
+        "approachTime": 5,
+        "approachDifficulty": 1,
+        "lastUpdate": "2026-12-28T08:38:31.525Z",
+        "timeZone": "Europe/Madrid",
+        "rock": "Limestone",
+        "intro": "Espolón Limaban is half sport, half trad. Despite the heavy bolting of the first 2 pitches, it is a worthwhile climb, even for those who prefer trad. The route has a short walk in and straightforward single abseil off (60m). The second pitch has unique climbing on the steep flake, albeit bolted. It offers an unusual combination of being a little steep and physical, on good handholds, but also delicate and technical to progress along the flake from one solid position to another. The 4th proper pitch has lovely trad climbing, in a beautiful position above Altea with mountains and sea around.",
+        "approach": "<strong>Approach:</strong><br />Park either in the road leading up (<a href=\"https://www.google.com/maps/place/38.63669465,0.011372660437\" target=\"blank\">38.63669465,0.011372660437</a>) and follow this straight to the crag with the climb on the left. Otherwise there are parking bays nearby (<a href=\"https://www.google.com/maps/place/38.636475155,0.010084693589\" target=\"blank\">38.636475155,0.010084693589</a>), and a path across scrubland can be taken direct to the crag in around 5mins as well.<br /><br /><strong>Descent:</strong><br />To descend, scramble back to a bolted abseil, there are a few meters of downclimbing to reach it. The abseil station allows a single long 60m abseil which will take climbers down to high ground and an easy scramble back to the base of the climb. There was an interim abseil station before the ground, presumably for 50m ropes.",
+        "pitchInfo": "<strong class=\"pitch-title\">Pitch 1 –<span class=\"length\">32m</span> <span class=\"pitchGrade UIAA\">V-</span></strong><br />The first pitch starts above the mini orange cave/hole just right of the arete (edge). The route moves up and left to the top of the block on the left side, then straight up to the tree. The climbing is spoiled by considerable polish on the limestone rock.<br /><br /><strong class=\"pitch-title\">Pitch 2 –<span class=\"length\">30m</span> <span class=\"pitchGrade UIAA\">V</span></strong><br />Pitch two goes up to the ledge below the large leftward trending flake. Once at the flake, commit onto it, trending up and left until the flake starts to end and it goes straight up to a 4 bolt belay. The pitch is fully bolted but can take extra or alternative traditional protection, especially larger cams.<br /><br /><strong class=\"pitch-title\">Pitch 3 –<span class=\"length\">40m</span> <span class=\"pitchGrade UIAA\">IV</span></strong><br />Pitch 3 goes straight up from the belay to a large ledge.<br /><br /><strong class=\"pitch-title\">Pitch 4 –<span class=\"length\">15m</span> <span class=\"pitchGrade UIAA\">II</span></strong><br />Walk left to build a belay at the bottom of the arete (edge).<br /><br /><strong class=\"pitch-title\">Pitch 5 & 6 –<span class=\"length\">~60m</span> <span class=\"pitchGrade UIAA\">IV</span></strong><br />The final one or two pitches go up the arete (edge). This has lovely traditional climbing. There is the option to make an interim traditional anchor on a large ledge that gets evening shade, otherwise climb all the way to the summit ledge which has a bolted belay.",
+        "incline": "Vertical",
+        "face": "SW",
+        "abseil": true,
+        "traverse": true,
+        "polished": true,
+        "weatherData": {
+            "rainyDays": [
+                4,
+                3,
+                4,
+                4,
+                4,
+                2,
+                1,
+                1,
+                3,
+                4,
+                4,
+                4
+            ],
+            "tempH": [
+                15,
+                16,
+                18,
+                19,
+                23,
+                27,
+                29,
+                29,
+                27,
+                24,
+                18,
+                16
+            ],
+            "tempL": [
+                6,
+                6,
+                8,
+                10,
+                13,
+                17,
+                20,
+                21,
+                18,
+                14,
+                9,
+                7
+            ]
+        },
+        "mapImg": {
+            "url": "img/topos/toix/maps/",
+            "alt": "Location of Espolón Limaban on Sierra de Toix, Costa Blanca"
+        },
+        "topo": {
+            "url": "img/topos/toix/espolon-limaban-route-on-sierra-de-toix-multi-pitch.jpg",
+            "alt": "Route topo of Espolón Limaban climb on Sierra de Toix, Costa Blanca",
+            "atributionURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "attributionText": "our own image",
+            "dataFile": 0
+        },
+        "references": [
+            {
+                "url": "https://txastimendiak.wordpress.com/2025/12/05/sierra-de-toix-via-espolon-limaban/",
+                "text": "Climb Info: Good Spanish language topo"
+            },
+            {
+                "url": "https://montanamediterranea.blogspot.com/2014/11/espolon-limaban-extension-en-toix.html",
+                "text": "Climb Info: Good Spanish topo with different pitches and abseil position shown"
+            },
+            {
+                "url": "https://www.wikiloc.com/rock-climbing-trails/cresta-del-toix-via-espolon-de-limaban-17437493",
+                "text": "Climb Info: Clear descent image"
+            }
+        ],
+        "guideBooks": [
+            {
+                "isbn": 9781873341954,
+                "title": "Costa Blanca",
+                "type": "guidebook",
+                "pg": 292,
+                "description": "Rockfax only covers the first 2 pitches and has the route marked as a top 50.",
+                "imgURL": "img/guidebooks/costa-blanca.jpg",
+                "link": "https://amzn.to/2Emt6Wb",
+                "rrp": 29.95
+            },
+            {
+                "isbn": 9788412230642,
+                "title": "Escaladas en Alacant / Selección de itinerarios",
+                "type": "guidebook",
+                "pg": 216,
+                "description": "Recommends the full route but only has a topo of 3 pitches.",
+                "imgURL": "img/guidebooks/Escaladas-en-Alacant.jpg",
+                "link": "https://www.climbing-guide.eu/climbing-guidebook-escaladas-en-alacant-seleccion-de-itinerarios-20004/",
+                "rrp": 35
+            }
+        ]
+    },
+    "topoData": {
+        "image": "/img/topos/toix/crag.jpg",
+        "flag": "/img/flags/es.png",
+        "title": "Sierra de Toix > Espolón Limaban | UIAA V - 180m",
+        "belaySize": 45,
+        "route": [
+            [2697, 5530],
+            [2582, 5224],
+            [2483, 4940],
+            [2348, 4713],
+            [2269, 4450],
+            [2242, 4310],
+            [2165, 4191],
+            [2177, 3874],
+            [2154, 3700],
+            [2042, 3534],
+            [1940, 3448],
+            [1940, 3376],
+            [1839, 3318],
+            [1843, 3223],
+            [1771, 3027],
+            [1751, 2881],
+            [1713, 2768],
+            [1549, 2699],
+            [1614, 2424],
+            [1526, 2136],
+            [1459, 1796],
+            [1351, 1528],
+            [1281, 1659],
+            [896, 1675],
+            [669, 1702],
+            [619, 1600],
+            [666, 1310],
+            [700, 1031],
+            [621, 815],
+            [644, 612],
+            [619, 578],
+            [653, 488],
+            [770, 380],
+            [833, 223]
+        ],
+        "pitches": [
+            {
+                "belayPosition": [2172, 4171],
+                "labelPosition": [2643, 4841],
+                "grade": "UIAA V-",
+                "height": "32m"
+            },
+            {
+                "belayPosition": [1576, 2690],
+                "labelPosition": [2204, 3192],
+                "grade": "UIAA V",
+                "height": "30m"
+            },
+            {
+                "belayPosition": [1330, 1567],
+                "labelPosition": [1652, 2014],
+                "grade": "UIAA IV",
+                "height": "40m"
+            },
+            {
+                "belayPosition": [664, 1657],
+                "labelPosition": [862, 1805],
+                "grade": "",
+                "height": "~15m"
+            },
+            {
+                "belayPosition": [612, 558],
+                "labelPosition": [822, 1053],
+                "grade": "UIAA IV",
+                "height": "~50m"
+            },
+            {
+                "belayPosition": [835, 194],
+                "labelPosition": [885, 412],
+                "grade": "UIAA IV",
+                "height": "~12m"
+            }
+        ],
+        "decent": [
+            {
+                "anchor": null,
+                "labelPosition": null,
+                "path": [
+                    [916, 122],
+                    [954, 95],
+                    [1038, 126],
+                    [1078, 189]
+                ],
+                "label": ""
+            }
+        ],
+        "bannerSize": 151
+    }
+}

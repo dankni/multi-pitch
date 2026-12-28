@@ -725,7 +725,7 @@ function renderSidebar() {
 function renderTopoFields() {
     for (const input of document.querySelectorAll('[data-topo]')) {
         input.disabled = !topo;
-        if (topo && input !== document.activeElement) input.value = topo[input.dataset.topo] ?? '';
+        if (topo && input !== document.activeElement) input.value = topo[input.dataset.topo] ?? input.dataset.default ?? '';
     }
     $('newTopo').disabled = !topo;
     $('downloadJson').disabled = $('copyJson').disabled = $('downloadImages').disabled = !topo;
@@ -838,9 +838,9 @@ function renderItems() {
 for (const input of document.querySelectorAll('[data-topo]')) {
     const key = input.dataset.topo;
     input.addEventListener('input', () => typed(key, () => {
-        if (key === 'belaySize') {
+        if (input.type === 'number') {
             const n = parseInt(input.value, 10);
-            if (Number.isFinite(n) && n > 0) topo.belaySize = n;
+            if (Number.isFinite(n) && n > 0) topo[key] = n;
         } else {
             topo[key] = input.value;
         }
