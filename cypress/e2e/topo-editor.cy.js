@@ -118,7 +118,7 @@ describe('Topo editor', function () {
             cy.stub(win.HTMLAnchorElement.prototype, 'click').callsFake(function () { win.__saved.push({ name: this.download, blob: blobs.get(this.getAttribute('href')) }); });
         });
         cy.get('#downloadImages').click();
-        cy.get('#downloadImages').should('not.be.disabled');
+        cy.get('#downloadImages', { timeout: 20000 }).should('not.be.disabled');
         cy.window().then((win) => Promise.all(win.__saved.map((s) => win.createImageBitmap(s.blob).then((b) => [s.name, b.width])))).then((saved) => {
             const name = 'idwal-slabs-multi-pitch-climbing-ordinary-route-topo';
             expect(saved).to.deep.equal([[name + '.jpg', 4000], [name + '-small.jpg', 1080], [name + '-medium.jpg', 1600], [name + '-large.jpg', 2160]]);

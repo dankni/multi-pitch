@@ -136,6 +136,7 @@ nav {
 }
 
 .segmented {
+    position: relative; /* or the hidden radios stay put as the sidebar scrolls, over its fields */
     display: inline-flex;
     border: 1px solid var(--dm-border, #b9c0c8);
     border-radius: 4px;
