@@ -1,7 +1,7 @@
 /* Every app's sessions, newest first, on the progress page: a calendar over
    the charts and the activity log under them -
-   read from each app's log in localStorage, and never written: a session is
-   edited in the app that recorded it. Each app is described in a line below,
+   read from each app's log in localStorage. A session can be deleted here, but
+   is edited in the app that recorded it. Each app is described in a line below,
    short, since its own log has the whole of it. */
 (function(){
     const showAtMost = 25;
@@ -165,6 +165,7 @@
         let folder = /^\/training\/([a-z]+)\//.exec(session.app.href);
         let edit = !session.readOnly && session.id && editable.includes(session.app.key)
             ? `<a class="icon-button demo-icon icon-wrench" href="${session.app.href}#edit-${session.id}" aria-label="Edit session ${escapeHtml(logDate(session.date))}"></a>` : "";
+        let remove = !session.readOnly && session.id ? logButton("delete", session, "icon-trash", "Delete", session.app.key) : "";
         return logEntry({
             "date" : session.date,
             "icon" : folder ? appIcon(folder[1], "log-app-icon") : "",
@@ -174,7 +175,7 @@
                 + (session.detail ? ' <span class="log-detail">· ' + escapeHtml(session.detail) + '</span>' : ""),
             "face" : session.unrated ? "" : sessionStars(session),
             "note" : session.comment,
-            "buttons" : edit
+            "buttons" : edit + remove
         });
     }
 
@@ -189,6 +190,7 @@
 
     let table = document.getElementById("allLogs");
     table.innerHTML = '<div class="log-list">' + shown.map(row).join("") + '</div>';
+    table.addEventListener("click", logClicked);
 
     // "Last 30 days · 6 sessions · 1h 49m · 5 climbs", today and the
     // days before it - the time trained from the apps that keep it, and nothing

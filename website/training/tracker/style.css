@@ -1,0 +1,31 @@
+/* The Tracker: what is on the clicker. The charts are common/charts.css's and summary.css's */
+.tracker-link {
+    margin-top: var(--s5);
+}
+#trackedName {
+    margin: 0;
+    font-size: var(--t-xl);
+}
+#trackedWhen {
+    margin: var(--s1) 0 0;
+    color: var(--ink-2);
+}
+/* the shared save panel, less its own button */
+[data-state="finished"]:not([data-logged]) #endingDiv {
+    display: block;
+    margin-bottom: 0;
+}
+#endingDiv #saveSession {
+    display: none;
+}
+#saveTracked {
+    margin-top: var(--s5);
+}
+[data-state="idle"] #trackedBar,
+[data-state="timer"] #trackedWhen,
+body:not([data-state="live"], [data-state="finished"]) #trackedCharts,
+body:not([data-state="finished"]) #saveTracked,
+[data-logged] #saveTracked,
+body:not([data-logged]) #trackedExport {
+    display: none;
+}

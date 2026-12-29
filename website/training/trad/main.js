@@ -32,7 +32,6 @@ var app = {
     "fallsKey" : "tradTrackFalls",
     "bouldering" : climb => ladderOf(climb) === "boulder",
     "watchKey" : "tradWatch",
-    "clickerKey" : "tradClicker",
     "watch" : ladderWatch,
     "defaultSystem" : "british",
     // M to E3 to start with, as far as E11 - the hardest trad route there is

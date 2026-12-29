@@ -24,7 +24,8 @@
         "tabata" : { "name" : "Tabata", "icon" : appIcon("tabata", "bottom-nav-icon") },
         "gaps" : { "name" : "Tindeq Arcade", "icon" : appIcon("gaps", "bottom-nav-icon") },
         "maxpull" : { "name" : "Max Pull", "icon" : appIcon("maxpull", "bottom-nav-icon") },
-        "trad" : { "name" : "Outside", "icon" : appIcon("trad", "bottom-nav-icon") }
+        "trad" : { "name" : "Outside", "icon" : appIcon("trad", "bottom-nav-icon") },
+        "tracker" : { "name" : "Tracker", "icon" : appIcon("tracker", "bottom-nav-icon") }
     };
 
     const menuIcon = glyph("icon-menu");

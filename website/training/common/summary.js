@@ -42,51 +42,9 @@ function summaryName(){
     return heading === null ? document.title : heading.textContent.trim();
 }
 
-// A chart a kind of climb this session or the last has, the last as the line across each bar
-function climbFigures(width){
-    let now = entryClimbs(app.logKey, summaryEntry());
-    let last = lastSession();
-    let before = last === null ? [] : entryClimbs(app.logKey, last);
-    return Object.keys(climbKinds).filter(kind => now.concat(before).some(climb => climb.kind === kind)).map(kind => {
-        let { columns, shown, band, noun, title } = climbKinds[kind];
-        let current = now.filter(climb => climb.kind === kind).map(climb => shown(climb.grade));
-        let previous = before.filter(climb => climb.kind === kind).map(climb => shown(climb.grade));
-        let dogs = now.filter(climb => climb.kind === kind && climb.dog).map(climb => shown(climb.grade));
-        let flashes = now.filter(climb => climb.kind === kind && climb.flash).map(climb => shown(climb.grade));
-        let falls = entryFalls(app.logKey, summaryEntry()).filter(fall => fall.kind === kind);
-        let count = (list, grade) => list.filter(each => each === grade).length;
-        let fallsAt = grade => falls.filter(fall => shown(fall.grade) === grade).reduce((sum, fall) => sum + fall.count, 0);
-        let groups = columns(current.concat(previous, falls.map(fall => shown(fall.grade)))).map(grade => ({
-            "label" : gradeName(kind, grade),
-            "title" : `${gradeName(kind, grade)}: ${count(current, grade)}` + (count(flashes, grade) > 0 ? `, ${count(flashes, grade)} flashed` : "")
-                + (count(dogs, grade) > 0 ? `, ${count(dogs, grade)} dogged` : "")
-                + (fallsAt(grade) > 0 ? `, ${plural(fallsAt(grade), "fall")}` : "")
-                + (last === null ? "" : `, ${count(previous, grade)} last session`),
-            "value" : count(current, grade),
-            "dogs" : count(dogs, grade),
-            "flashes" : count(flashes, grade),
-            "falls" : fallsAt(grade),
-            "cls" : band(grade).cls,
-            "before" : last === null ? null : count(previous, grade)
-        }));
-        let total = plural(current.length, noun) + (last === null ? "" : ` · ${previous.length} last session`);
-        return `<figure class="summary-figure">
-            <figcaption>${title}</figcaption>
-            <p class="summary-total">${total}</p>
-            ${columnChart(groups, total + ". By grade: " + groups.map(group => group.label + " " + group.value).join(", ") + ".", width)}
-            ${last === null ? "" : chartLegend([{ "cls" : "before", "name" : "Last session" }])}
-        </figure>`;
-    }).join("");
-}
-
 /* Started and finished, to put right before saving: a start forgotten until the
    second climb, or a finish tapped on the drive home. A time is on the session's
    date, and a finish before the start is the next morning. */
-function clockTime(at){
-    let when = new Date(at);
-    return String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
-}
-
 function drawSessionTimes(){
     if(document.getElementById("sessionStart") === null || session === null){ return; }
     document.getElementById("sessionStart").value = session.start ? clockTime(session.start) : "";
@@ -125,7 +83,7 @@ function drawSummary(){
     let totals = heightSvg === "" ? null : heightTotals();
     document.getElementById("summaryHeight").innerHTML = heightSvg === "" ? ""
         : `<figure class="summary-figure"><figcaption>Elevation (beta)</figcaption><p class="summary-total">${totals.up}m up</p>${heightSvg}</figure>`;
-    document.getElementById("summaryClimbs").innerHTML = climbFigures(width);
+    document.getElementById("summaryClimbs").innerHTML = climbFigures(app.logKey, summaryEntry(), lastSession(), width);
 }
 
 function openSummary(){

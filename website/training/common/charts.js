@@ -392,6 +392,43 @@ function entryFalls(logKey, entry){
     return falls;
 }
 
+// A chart a kind of climb the session or the last (null for none) has, the last as the line across each bar
+function climbFigures(logKey, entry, last, width){
+    let now = entryClimbs(logKey, entry);
+    let before = last === null ? [] : entryClimbs(logKey, last);
+    let fallen = entryFalls(logKey, entry);
+    return Object.keys(climbKinds).filter(kind => now.concat(before, fallen).some(climb => climb.kind === kind)).map(kind => {
+        let { columns, shown, band, noun, title } = climbKinds[kind];
+        let current = now.filter(climb => climb.kind === kind).map(climb => shown(climb.grade));
+        let previous = before.filter(climb => climb.kind === kind).map(climb => shown(climb.grade));
+        let dogs = now.filter(climb => climb.kind === kind && climb.dog).map(climb => shown(climb.grade));
+        let flashes = now.filter(climb => climb.kind === kind && climb.flash).map(climb => shown(climb.grade));
+        let falls = fallen.filter(fall => fall.kind === kind);
+        let count = (list, grade) => list.filter(each => each === grade).length;
+        let fallsAt = grade => falls.filter(fall => shown(fall.grade) === grade).reduce((sum, fall) => sum + fall.count, 0);
+        let groups = columns(current.concat(previous, falls.map(fall => shown(fall.grade)))).map(grade => ({
+            "label" : gradeName(kind, grade),
+            "title" : `${gradeName(kind, grade)}: ${count(current, grade)}` + (count(flashes, grade) > 0 ? `, ${count(flashes, grade)} flashed` : "")
+                + (count(dogs, grade) > 0 ? `, ${count(dogs, grade)} dogged` : "")
+                + (fallsAt(grade) > 0 ? `, ${plural(fallsAt(grade), "fall")}` : "")
+                + (last === null ? "" : `, ${count(previous, grade)} last session`),
+            "value" : count(current, grade),
+            "dogs" : count(dogs, grade),
+            "flashes" : count(flashes, grade),
+            "falls" : fallsAt(grade),
+            "cls" : band(grade).cls,
+            "before" : last === null ? null : count(previous, grade)
+        }));
+        let total = plural(current.length, noun) + (last === null ? "" : ` · ${previous.length} last session`);
+        return `<figure class="summary-figure">
+            <figcaption>${title}</figcaption>
+            <p class="summary-total">${total}</p>
+            ${columnChart(groups, total + ". By grade: " + groups.map(group => group.label + " " + group.value).join(", ") + ".", width)}
+            ${last === null ? "" : chartLegend([{ "cls" : "before", "name" : "Last session" }])}
+        </figure>`;
+    }).join("");
+}
+
 /* An SVG on the page as an image, for a canvas to draw: an SVG drawn as an
    image has no stylesheet, so each part's colours and sizes are written onto a
    copy of it. Resolves null if it won't draw. */
@@ -434,10 +471,14 @@ function shareImage(canvas, name, event){
             navigator.share({ "files" : [file], "title" : document.title }).catch(() => {});   // closing the sheet is a rejection too
             return;
         }
-        let link = document.createElement("a");
-        link.href = URL.createObjectURL(file);
-        link.download = file.name;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        downloadFile(file);
     });
+}
+
+function downloadFile(file){
+    let link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

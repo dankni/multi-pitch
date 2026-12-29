@@ -3,7 +3,7 @@ describe('Training router', function () {
     const appUrl = Cypress.env('appUrl');
     const routed = ['/training/progress/', '/training/goals/', '/training/profile/', '/training/rings/', '/training/timer/', '/training/gilford/',
         '/training/boulder/', '/training/endurance/', '/training/loft/', '/training/dansloft/', '/training/nohangs/',
-        '/training/tabata/', '/training/maxpull/', '/training/trad/', '/training/'];
+        '/training/tabata/', '/training/maxpull/', '/training/tracker/', '/training/trad/', '/training/'];
 
     // as in training-apps.cy.js: no real service worker serving cached files
     Cypress.on('window:before:load', (win) => {

@@ -42,7 +42,7 @@ function editSession(id){
     let entry = getLog(app.logKey).find(item => item.id === id);
     if(!entry){ return; }
     session = Object.assign({ "id" : entry.id, "date" : entry.date, "rating" : entry.rating, "comment" : entry.comment, "title" : entry.title, "editing" : true },
-        timing(entry), app.fromEntry(entry), { "falls" : Object.assign({}, entry.falls), "ascents" : JSON.parse(JSON.stringify(entry.ascents || {})), "clicker" : entry.clicker, "live" : entry.live });
+        timing(entry), app.fromEntry(entry), { "falls" : Object.assign({}, entry.falls), "ascents" : JSON.parse(JSON.stringify(entry.ascents || {})), "clicker" : entry.clicker });
     hideAbout();
     openSession();
 }
@@ -111,7 +111,7 @@ function drawFinishButton(){
 function openSavePanel(){
     if(!sessionHasAnything(session)){ return; }
     // a reopened session keeps its times; finishing again after climbing on moves the finish
-    if(app.timed && !session.editing && !session.clicker){   // nor one from the clicker, finished there
+    if(app.timed && !session.editing){
         session.finish = Date.now();
         keepSession();
     }
@@ -131,7 +131,7 @@ function resumeSession(){
 function storeSession(){
     if(!sessionHasAnything(session)){ return; }
     saveToLog(app.logKey, Object.assign({ "id" : session.id, "date" : session.date }, timing(session), app.toEntry(session),
-        { "falls" : fallsToSave(session), "ascents" : ascentsToSave(session), "rating" : session.rating, "comment" : sessionComment, "title" : titleToSave(), "clicker" : session.clicker, "live" : session.live }));
+        { "falls" : fallsToSave(session), "ascents" : ascentsToSave(session), "rating" : session.rating, "comment" : sessionComment, "title" : titleToSave(), "clicker" : session.clicker }));
 }
 
 function saveSession(){
@@ -155,8 +155,7 @@ function discardSession(){
    - a grade, or a route's id; dog, tick and flash send it. What was marked on each
    climb is kept in order as { climb : ["fall", "dog", ...] } (`ascents`), a plain
    tap on the climb a tick. The session's `undo` lists each mark as it was made,
-   for the undo button by the last one. Not on the watch; the clicker's Flash and
-   Fall buttons come here too (common/clicker.js). */
+   for the undo button by the last one. Not on the watch. */
 var fallsIcon = '<svg class="toggle-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M4 1.5l6 3-5 3 5 3"/><path d="M10 10.5v4M7.5 12.5 10 15l2.5-2.5"/></g></svg>';
 var waffleIcon = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="currentColor">'
@@ -175,7 +174,6 @@ var ascentStyles = [
 var sendStyles = ["dog", "tick", "flash"];
 var fanRadius = 130;   // px from the waffle's centre to each button's, on a quarter circle centred to its left
 var ascentStyle = null;   // the style a climb sent from the waffle goes in with
-var unsendStyle = null;   // and the one the clicker is taking back
 
 function trackingFalls(){
     return Boolean(app.fallsKey) && localStorage.getItem(app.fallsKey) === "true";
@@ -202,7 +200,6 @@ function toggleTrackFalls(input){
     if(session !== null){
         app.draw();
         drawUndo();
-        keepSession();   // for the clicker, which is told whether it is on
     }
 }
 
@@ -283,8 +280,7 @@ function noteSend(climb){
 function noteUnsend(climb){
     if(session === null){ return; }
     let marks = ascentsOf(climb).slice();
-    let at = unsendStyle === null ? -1 : marks.lastIndexOf(unsendStyle);
-    if(at === -1){ at = lastSend(marks); }
+    let at = lastSend(marks);
     if(at === -1){ return; }
     marks.splice(at, 1);
     setAscents(climb, marks);
@@ -416,13 +412,6 @@ function sendInStyle(climb, style){
     ascentStyle = style;
     try { app.sendClimb ? app.sendClimb(climb, style) : addGrade(climb); }
     finally { ascentStyle = null; }
-}
-
-// The last send of a climb in a style, or its last if there is none
-function unsendInStyle(climb, style){
-    unsendStyle = style;
-    try { app.unsendClimb ? app.unsendClimb(climb) : removeGrade(climb); }
-    finally { unsendStyle = null; }
 }
 
 // The last fall, send or change of style, whichever climb it was on

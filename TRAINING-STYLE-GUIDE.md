@@ -577,7 +577,7 @@ ladder tiles, the small buttons beside them and what each session state shows.
 | `.field` and `.field-row` | replaced two different input shapes in gilford and loft |
 | `.quiet`, the pale tint button | endurance, by id — the bouldering app wanted the same button, so it stopped being one app’s |
 | `.route.plain`, the tile with a band for a stripe | endurance, copied into the style guide |
-| `.panel.session-bar` | `#sessionBar` in log.css, `#stageBar` in endurance, `.pull-bar` in maxpull |
+| `.panel.session-bar` | `#sessionBar` in log.css, `#stageBar` in endurance, `.pull-bar` in maxpull, `#trackedBar` in tracker |
 | `.button-row` (and `.even`) | `.backup-actions`, `.device-buttons`, `.stored-actions` and goals |
 | `.disclosure` | the recent logs, and the Apps page's removed apps |
 | `.secondary` shown and hidden by state | a rule an app, under three ids |

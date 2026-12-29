@@ -414,6 +414,12 @@ function sessionLength(entry){
     return minutes < 60 ? minutes + " min" : Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m";
 }
 
+// an epoch time as hh:mm, the phone's own
+function clockTime(at){
+    let when = new Date(at);
+    return String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
+}
+
 // the parts of a log row's detail that are there, as one line
 function joinDetail(parts){
     return parts.filter(part => part).join(" · ");
@@ -634,6 +640,13 @@ var trainingAppIcons = {
         <path fill="currentColor" d="M50,56 V30 A26,26 0 0 1 72.5,69 Z"/>` },
     "gaps" : { "viewBox" : "0 0 100 100", "inner" : `<path fill="none" stroke="currentColor" stroke-width="8" d="M44,43.7 L34.6,28.3 L8,71.7 H38.8 L65.4,28.3 L92,71.7 H47.2"/>` },
     "maxpull" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"><path d="M14,72 A38,38 0 1 1 86,72"/><path d="M50,62 L68,36"/></g><circle fill="currentColor" cx="50" cy="62" r="7"/>` },
+    // the clicker's face: its screen, dial and three buttons
+    "tracker" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="6">
+            <rect x="5" y="14" width="90" height="72" rx="11"/>
+            <circle cx="74" cy="39" r="11"/>
+        </g>
+        <g fill="currentColor"><rect x="17" y="27" width="37" height="24" rx="3"/><circle cx="74" cy="39" r="4"/>
+            <rect x="17" y="62" width="15" height="13" rx="3"/><rect x="42.5" y="62" width="15" height="13" rx="3"/><rect x="68" y="62" width="15" height="13" rx="3"/></g>` },
     "trad" : { "viewBox" : "0 0 100 100", "inner" : `<g transform="rotate(30 50 50)">
             <path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="4" stroke-linejoin="round" d="M39,5 Q50,0 61,5 L57,25 Q50,21 43,25 Z M46,9 Q50,7 54,9 V19 Q50,17 46,19 Z"/>
             <path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M50,24 Q56,52 50,80"/>
@@ -703,6 +716,17 @@ function editFromLink(){
     let id = Number(match[1]);
     setTimeout(() => sessionLogView.onEdit(id), 0);
 }
+
+// A link off a clicker older than firmware 1.2, to the app it was for: on to the Tracker
+function forwardClickerLink(){
+    let page = /^\/training\/(boulder|trad|tabata)\/?$/.exec(location.pathname);
+    let code = /^#clicker=(.+)$/.exec(location.hash);
+    if(page === null || code === null){ return; }
+    history.replaceState(history.state, "", location.pathname + location.search);
+    trainingGo(`/training/tracker/#${page[1]}=${code[1]}`);
+}
+document.addEventListener("DOMContentLoaded", forwardClickerLink);
+window.addEventListener("hashchange", forwardClickerLink);
 
 /* A session in a log, folded: the date, the app's icon, its title (or the app's
    name) and the chevron over the summary and the face. Open, the note and the
@@ -779,8 +803,9 @@ function thisApp(){
     return { "icon" : match ? appIcon(match[1], "log-app-icon") : "", "name" : heading ? heading.textContent.trim() : "" };
 }
 
-function logButton(action, entry, icon, label){
-    return `<button type="button" class="icon-button demo-icon ${icon}" data-log="${action}" data-id="${entry.id}"`
+// The key only on the Logs page, where the rows are from every app's log
+function logButton(action, entry, icon, label, key){
+    return `<button type="button" class="icon-button demo-icon ${icon}" data-log="${action}" data-id="${entry.id}"${key ? ` data-key="${key}"` : ""}`
         + ` aria-label="${label} session ${logDate(entry.date)}"></button>`;
 }
 
@@ -811,14 +836,18 @@ function logClicked(event){
     if(action === "edit"){ sessionLogView.onEdit(id); }
     // asked in a toast first - see confirmToast()
     if(action === "delete"){
-        let entry = sessionLogEntries().find(item => item.id === id);
-        confirmToast("Delete the session from " + logDate(entry.date) + "?", "DELETE", () => removeLog(id));
+        let key = button.dataset.key;
+        let entry = (key ? getLog(key) : sessionLogEntries()).find(item => item.id === id);
+        confirmToast("Delete the session from " + logDate(entry.date) + "?", "DELETE", () => {
+            removeLog(id, key);
+            if(key){ location.reload(); }   // the charts and the calendar count it too
+        });
     }
 }
 
-function removeLog(id){
-    setLog(sessionLogView.key, getLog(sessionLogView.key).filter(entry => entry.id !== id));
-    noteDeleted(sessionLogView.key, id);
+function removeLog(id, key = sessionLogView.key){
+    setLog(key, getLog(key).filter(entry => entry.id !== id));
+    noteDeleted(key, id);
     drawSessionLog();
 }
 

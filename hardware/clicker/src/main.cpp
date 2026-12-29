@@ -15,19 +15,15 @@
     password typed on the dial), then www.multi-pitch.com/firmware/<board>.json; a newer version
     goes into the spare slot and is kept once it has run a few seconds. Releases: npm run release-clicker.
 
-  It is shared as a link on the NFC board, which the app opens as a finished session:
-      /training/<app>/#clicker=<id>.<start, epoch seconds or 0>.<minutes long>.<minutes since>.<marks>
+  It is shared as a link on the NFC board, which the Tracker app opens as a finished session:
+      /training/tracker/#<app>=<id>.<start, epoch seconds or 0>.<minutes long>.<minutes since>.<marks>
       Gym, Outside: marks joined by -, each t (tick), b (flash) or f (fall) and the app's key: tV3-fV3-bV4
       Tabata: w<work>-r<rest>-n<reps done>-l<seconds it ran>-g<grade>
     The start is 0 until a phone has given it the time ("now" in hi); till then the minutes since
     are kept up to date on the tag, asleep too.
-    Over Bluetooth it goes to whichever app connects, as {"t":"session"}, until that says it has it.
-    One under way goes too, as it stands, each time it changes: {"t":"session","live":1,"v":<n>,...},
-    answered {"t":"got","id":..,"v":<n>,"ok":1}; with no marks left it takes the phone's copy away.
-
-  Switched on under the cog in Gym Session or Outside as "Bluetooth clicker"
-  (website/training/common/clicker.js), a session on the phone shows here too, as above,
-  past the top asking the phone for a harder grade.
+    Over Bluetooth it goes to the Tracker app (website/training/tracker/) as {"t":"session"}, each time
+    that connects. One under way goes too, as it stands, each time it changes: {"t":"session","live":1,...}.
+    One way: nothing the app sends can change or remove a session here.
 
   Wiring (clicker; compact's is in its build sheet, pins below):
     OLED   GND->G   VDD->3.3   SCK->GPIO6   SDA->GPIO5
@@ -35,18 +31,14 @@
 
   Protocol (BLE Nordic UART Service, one line of JSON each way, ending \n):
     Phone -> clicker:
-      {"t":"hi","id":<session>,"ev":<n>,"now":<epoch seconds>}      after connecting: send anything not yet had, then hello
-      {"t":"state","m":"ladder","s":"running","id":..,"ev":..,"l":"boulder",
-         "a":"boulder",      the app's page
-         "L":[{"k":"boulder","n":"Bouldering","r":[["V3","V3",2],...]}]}
-      {"t":"got","id":<the clicker's session>,"ok":1}               0 if it didn't take it
-    Clicker -> phone (each numbered q from 0 per session, kept till the phone's ev passes it):
-      {"t":"add","g":KEY,"q":0}  {"t":"undo","g":KEY,"q":1}  {"t":"tab","l":"sport","q":2}
-      {"t":"harder","l":"boulder","q":3}  {"t":"finish","q":4}
-      {"t":"hello"}  {"t":"session","a":"boulder","c":"<id>.<start>...<marks>"}        not numbered
-    Flash and Fall, only once a state has "f":1 (Track Falls or Ascent Style is on).
-    Without it Flash goes as a plain add or tick, and Fall sends nothing:
-      {"t":"add","g":KEY,"s":"flash"}  {"t":"fall","g":KEY}  {"t":"undo","g":KEY,"s":"fall"}
+      {"t":"hi","now":<epoch seconds>}                       after connecting
+      {"t":"got","id":<the clicker's session>,"ok":1}        1 once saved to a log there, 0 if only shown
+      {"t":"got","id":..,"v":<n>,"ok":1}                     has that version of the one under way
+    Clicker -> phone:
+      {"t":"hello"}
+      {"t":"session","a":"boulder","c":"<id>.<start>...<marks>"}
+      {"t":"session","live":1,"v":<n>,"a":"boulder","c":...}
+      {"t":"doing","a":"boulder"}        what is open: boulder, trad, tabata, timer or "" for none
 */
 
 #include <NimBLEDevice.h>
@@ -99,7 +91,7 @@
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.1"        // bump for each release: npm run release-clicker reads it
+#define FW_VERSION       "1.2"        // bump for each release: npm run release-clicker reads it
 #ifdef COMPACT
 #define DIAL_REVERSE     1
 #else
@@ -111,6 +103,7 @@
 #define MENU_TIMEOUT_MS  20000        // menus close themselves after this long
 #define TEST_TIMEOUT_MS  300000
 #define COUNT_IN_S       5
+#define WAKE_TURN_MS     800          // turns this soon after waking are the wake, not a choice
 
 // Compact only
 #ifndef HAS_BATTERY
@@ -137,12 +130,8 @@ NimBLECharacteristic* txChar = nullptr;
 //  Kept through deep sleep (RTC memory) - lost only if the power goes
 // =====================================================================
 
-#define STATE_MAX  2560
-#define SENT_MAX   32
-#define SENT_LEN   64
-#define LADDER_MAX 8
-#define LIVE_MAX   32       // marks kept to undo, of a session on the phone
-#define OWN_MAX    300      // and of one kept here
+#define LADDER_MAX 3        // the climbing types
+#define OWN_MAX    300      // marks in a session
 #define MARKS_MAX  880      // characters the tag has room for
 
 enum Style { TICK, FLASH, FALL };
@@ -152,26 +141,11 @@ const char* const STYLE_NAMES[] = { "Tick", "Flash", "Fall" };
 struct Mark {
   int32_t at;               // by this chip's clock
   uint8_t ladder, style, system, row;
-  char    key[8];           // the app's, for a session on the phone
 };
-const size_t MARK_KEPT = 8;   // in flash, less the key
+const size_t MARK_KEPT = sizeof(Mark);   // as in flash, so not to be added to
 
-RTC_DATA_ATTR char     rtcState[STATE_MAX];        // the phone's last state, as JSON
-RTC_DATA_ATTR uint16_t rtcStateLen = 0;
-RTC_DATA_ATTR char     sentId[32] = "";            // the session the sent list is for
-RTC_DATA_ATTR uint32_t sentN = 0;                  // the next one's number
-RTC_DATA_ATTR uint8_t  sentCount = 0;
-RTC_DATA_ATTR uint32_t sentQ[SENT_MAX];
-RTC_DATA_ATTR char     sentLine[SENT_MAX][SENT_LEN];
-RTC_DATA_ATTR uint8_t  liveCount = 0;
-RTC_DATA_ATTR Mark     liveMarks[LIVE_MAX];
 RTC_DATA_ATTR int16_t  pick[LADDER_MAX];           // the row on show, by ladder
 RTC_DATA_ATTR uint8_t  dialAsleep = 0;             // how the dial was left
-
-// ---------- The phone's state ----------
-JsonDocument doc;
-bool haveState = false;
-char stateId[32] = "";
 
 // ---------- Shared with BLE callbacks ----------
 volatile bool connected = false;
@@ -190,12 +164,13 @@ const int APP_COUNT = 4;
 
 bool local = false;                 // a climbing session running here
 int  localApp = GYM;
-std::vector<Mark> marks;            // of the session on show, here or on the phone
+std::vector<Mark> marks;
 char localId[8] = "";
 int64_t startAt = 0, finishAt = 0;  // by this chip's clock, right or not
 int64_t lastAt = 0;                 // the last climb or finish of any session, 0 for none
 bool toShare = false;               // finished, and on the tag till the next
-bool shared  = false;               // a phone has it
+bool shared  = false;               // saved on a phone
+bool haveBackup = false;            // the finished one before - see backupShared()
 std::string sharePage, shareMarks;
 bool tagOk = false;
 uint32_t tagTriedAt = 0;
@@ -520,20 +495,6 @@ std::string clockText(int s) {
 //  Talking to the phone
 // =====================================================================
 
-// Keeps the phone's state and its marks through deep sleep, if it fits
-void keepState() {
-  if (local) return;
-  size_t len = measureJson(doc);
-  if (len < STATE_MAX) {
-    serializeJson(doc, rtcState, STATE_MAX);
-    rtcStateLen = len;
-  } else {
-    rtcStateLen = 0;
-  }
-  liveCount = std::min<size_t>(marks.size(), LIVE_MAX);
-  for (int i = 0; i < liveCount; i++) liveMarks[i] = marks[marks.size() - liveCount + i];
-}
-
 // A line to the phone, in pieces as big as the link allows
 void tell(const char* line) {
   if (!connected || !txChar) return;
@@ -549,60 +510,17 @@ void tell(const char* line) {
   }
 }
 
-// Numbered and kept till the phone says it has it; sent now if linked
-bool send(JsonDocument& msg) {
-  if (strcmp(sentId, stateId) != 0) {
-    strncpy(sentId, stateId, sizeof(sentId) - 1);
-    sentCount = 0;
-    sentN = 0;
-  }
-  if (sentCount >= SENT_MAX) { showToast("Phone needed"); return false; }
-  msg["q"] = sentN;
-  char line[SENT_LEN];
-  size_t len = serializeJson(msg, line, sizeof(line));
-  if (len == 0 || len >= sizeof(line) - 1) { showToast("Too long"); return false; }
-  sentQ[sentCount] = sentN;
-  strcpy(sentLine[sentCount], line);
-  sentCount++;
-  sentN++;
-  if (linked) tell(line);
-  return true;
-}
-
-// A JSON value as text, e.g. 7 or "V3", to compare and keep
-void keyText(JsonVariantConst v, char* out, size_t size) {
-  out[0] = 0;
-  if (!v.isNull()) serializeJson(v, out, size);
-}
-
-// The phone has everything before ev
-bool had(JsonDocument& ask) {
-  char id[32];
-  keyText(ask["id"], id, sizeof(id));
-  if (strcmp(id, sentId) != 0 || !ask["ev"].is<uint32_t>()) return false;
-  uint32_t ev = ask["ev"];
-  uint8_t keep = 0;
-  for (uint8_t i = 0; i < sentCount; i++) {
-    if (sentQ[i] >= ev) {
-      if (keep != i) { sentQ[keep] = sentQ[i]; strcpy(sentLine[keep], sentLine[i]); }
-      keep++;
-    }
-  }
-  sentCount = keep;
-  return true;
-}
-
 void setClock(uint32_t now);
 std::string shareCode();
 std::string codeOf(int64_t finish, uint32_t since, const std::string& text);
 void saveLocal();
 
-// The finished session to the phone, and again till it says it has it
+// The finished session to the phone as it connects, and again till it answers
 int shareTries = 0;
 uint32_t shareTriedAt = 0;
 
 void pollShare() {
-  if (!linked || !toShare || shared || shareTries >= 5 || (shareTries > 0 && millis() - shareTriedAt < 4000)) return;
+  if (!linked || !toShare || shareTries >= 5 || (shareTries > 0 && millis() - shareTriedAt < 4000)) return;
   shareTries++;
   shareTriedAt = millis();
   tell(("{\"t\":\"session\",\"a\":\"" + sharePage + "\",\"c\":\"" + shareCode() + "\"}").c_str());
@@ -610,7 +528,7 @@ void pollShare() {
 
 // The session under way here, to the phone as it changes
 std::string liveText;        // its marks as last sent
-uint32_t liveV = 0, liveHadV = 0;
+uint32_t liveV = 1, liveHadV = 0;       // sent on connecting with nothing in it too
 int liveTries = 0;
 uint32_t liveTriedAt = 0;
 uint32_t localSaves = 0;     // counted by saveLocal(), so the marks are only read again after a change
@@ -635,6 +553,16 @@ void pollLive() {
   tellLive(liveText);
 }
 
+// What is open here, for the app to say
+std::string doingTold = "?";
+
+void pollDoing() {
+  std::string now = timerApp == TIMER ? "timer" : timerApp == TABATA ? "tabata" : local ? APPS[localApp].page : "";
+  if (!linked || now == doingTold) return;
+  doingTold = now;
+  tell(("{\"t\":\"doing\",\"a\":\"" + now + "\"}").c_str());
+}
+
 void onGot(JsonDocument& msg) {
   if (strcmp(msg["id"] | "", localId) != 0) return;
   if (msg["v"].is<uint32_t>()) {
@@ -645,7 +573,7 @@ void onGot(JsonDocument& msg) {
   }
   if (!toShare) return;
   shareTries = 99;
-  if (msg["ok"].as<int>()) { shared = true; saveLocal(); }
+  if (msg["ok"].as<int>() && !shared) { shared = true; saveLocal(); }
 }
 
 void onHi(JsonDocument& msg) {
@@ -653,10 +581,8 @@ void onHi(JsonDocument& msg) {
   shareTries = 0;
   liveHadV = 0;
   liveTries = 0;
+  doingTold = "?";
   if (msg["now"].is<uint32_t>()) setClock(msg["now"]);
-  if (had(msg)) {
-    for (uint8_t i = 0; i < sentCount; i++) tell(sentLine[i]);
-  }
   tell("{\"t\":\"hello\"}");
 }
 
@@ -666,22 +592,9 @@ void cleanSlate() {
   for (int i = 0; i < LADDER_MAX; i++) pick[i] = 0;
 }
 
-void onState(JsonDocument& msg) {
-  if (local) return;         // asked for again once it is finished
-  char id[32];
-  keyText(msg["id"], id, sizeof(id));
-  const char* s = msg["s"] | "idle";
-  // a new session, or none, starts clean: nothing to undo, from the first grade and route
-  if (!haveState || strcmp(id, stateId) != 0 || strcmp(s, "idle") == 0) cleanSlate();
-  had(msg);
-  if (strcmp(doc["s"] | "", s) != 0) homeOpen = false;
-  doc = msg;
-  strcpy(stateId, id);
-  haveState = true;
-  keepState();
-  // a finished session closes its menus
-  if (strcmp(s, "running") != 0 && timerApp == NO_APP && (screen == HISTORY || screen == KINDS || (screen == ASK && question == Q_FINISH))) screen = MAIN;
-}
+void finished(const char* page, const std::string& text, int64_t at);
+void backupShared();
+void newId();
 
 void handleLine(const std::string& line) {
   JsonDocument msg;
@@ -689,7 +602,6 @@ void handleLine(const std::string& line) {
   const char* t = msg["t"] | "";
   dirty = true;
   if (strcmp(t, "hi") == 0) onHi(msg);
-  else if (strcmp(t, "state") == 0) onState(msg);
   else if (strcmp(t, "got") == 0) onGot(msg);
 }
 
@@ -741,37 +653,10 @@ class RxCB : public NimBLECharacteristicCallbacks {
 //  The session on show: its ladder
 // =====================================================================
 
-const char* mode()  { return doc["m"] | "ladder"; }
-const char* stage() { return doc["s"] | "idle"; }
+int rowCount() { return grades.size(); }
+int rowAt() { return std::max(0, std::min((int)pick[kind], rowCount() - 1)); }
 
-// a session under way on the phone, shown whenever nothing is running here
-bool isLive() {
-  if (local || timerApp != NO_APP || !haveState) return false;
-  const char* s = stage();
-  return strcmp(s, "running") == 0;
-}
-
-bool isLadder() { return local || (isLive() && strcmp(mode(), "ladder") == 0 && doc["L"].size() > 0); }
-
-int liveLadder() {
-  JsonArray L = doc["L"];
-  const char* l = doc["l"] | "";
-  for (size_t i = 0; i < L.size(); i++) {
-    if (strcmp(L[i]["k"] | "", l) == 0) return std::min((int)i, LADDER_MAX - 1);
-  }
-  return 0;
-}
-
-int ladderNow() { return local ? kind : liveLadder(); }
-
-JsonArray liveRow(int i) { return doc["L"][liveLadder()]["r"][i]; }
-
-int rowCount() { return local ? grades.size() : doc["L"][liveLadder()]["r"].size(); }
-
-// past the top while a harder grade is on its way from the phone
-int rowAt() { return std::max(0, std::min((int)pick[ladderNow()], rowCount() - 1)); }
-
-std::string rowLabel(int i) { return local ? grades[i].label : liveRow(i)[1].as<std::string>(); }
+std::string rowLabel(int i) { return grades[i].label; }
 
 // the row of the grades on show a mark is on: its own, or after a change of grade type the first kept as the same
 int rowOf(const Mark& m, const std::string& key) {
@@ -782,7 +667,7 @@ int rowOf(const Mark& m, const std::string& key) {
 
 Grade gradeOf(const Mark& m) { return gradesOf(m.ladder, m.system)[m.row]; }
 
-std::vector<int> tally;      // sends by row, for a session here
+std::vector<int> tally;      // sends by row
 
 void countUp() {
   tally.assign(grades.size(), 0);
@@ -793,20 +678,12 @@ void countUp() {
   }
 }
 
-int sendsOn(int i) { return local ? tally[i] : liveRow(i)[2].as<int>(); }
-
-// a mark's row on the phone, wherever it is
-JsonArray liveClimb(const Mark& m) {
-  for (JsonArray row : doc["L"][m.ladder]["r"].as<JsonArray>())
-    if (row[0].as<std::string>() == m.key) return row;
-  return JsonArray();
-}
+int sendsOn(int i) { return tally[i]; }
 
 std::string firstWord(const std::string& s) { return s.substr(0, s.find(' ')); }
 
 std::string markName(const Mark& m) {
-  std::string climb = local ? gradeOf(m).label : firstWord(liveClimb(m)[1] | m.key);
-  return climb + " " + STYLE_NAMES[m.style & ~UNDONE];
+  return gradeOf(m).label + " " + STYLE_NAMES[m.style & ~UNDONE];
 }
 
 int32_t nowS() { return (int32_t)time(nullptr); }
@@ -818,21 +695,6 @@ std::string ago(int32_t at) {
   else if (s < 3600) snprintf(t, sizeof(t), "%dmin ago", s / 60);
   else snprintf(t, sizeof(t), "%dhr ago", std::min(s / 3600, 99));
   return t;
-}
-
-// "1w 1d 3h", to the nearest hour, or minutes under one. Empty if not known
-std::string sinceLast() {
-  int64_t s = time(nullptr) - lastAt;
-  if (lastAt == 0 || s < 0) return "";
-  int m = std::max<int64_t>(1, (s + 30) / 60);
-  if (m < 60) return std::to_string(m) + "m";
-  int h = (s + 1800) / 3600;
-  std::string text;
-  if (h >= 168) text += std::to_string(h / 168) + "w ";
-  if (h / 24 % 7) text += std::to_string(h / 24 % 7) + "d ";
-  if (h % 24) text += std::to_string(h % 24) + "h ";
-  text.pop_back();
-  return text;
 }
 
 void didLast(const std::string& what) {
@@ -906,6 +768,19 @@ void loadSettings() {
   prefs.end();
 }
 
+// The backup's times moved with the clock, unless they are real ones already
+void shiftBackup(int64_t by) {
+  if (!haveBackup || by == 0) return;
+  Preferences prefs;
+  prefs.begin("clicker");
+  int64_t start = prefs.getLong64("bStart", 0);
+  if (!clockSet(start)) {
+    prefs.putLong64("bStart", start + by);
+    prefs.putLong64("bFinish", prefs.getLong64("bFinish", 0) + by);
+  }
+  prefs.end();
+}
+
 void setClock(uint32_t now) {
   int64_t by = (int64_t)now - time(nullptr);
   timeval tv = { (time_t)now, 0 };
@@ -914,6 +789,7 @@ void setClock(uint32_t now) {
   lastDoneAt += by;
   runStartAt += by;
   if (lastAt != 0 && !clockSet(lastAt)) lastAt += by;
+  shiftBackup(by);
   if (!local && (!toShare || clockSet(startAt))) return;   // a finished one's are already right
   startAt += by;
   if (toShare) finishAt += by;
@@ -938,7 +814,35 @@ std::string marksText() {
   return text;
 }
 
+// The finished session about to go: kept once more, for Reopen last session
+void backupShared() {
+  if (!toShare || shareMarks.empty()) return;
+  Preferences prefs;
+  prefs.begin("clicker");
+  prefs.putString("bId", localId);
+  prefs.putString("bPage", sharePage.c_str());
+  prefs.putString("bMarks", shareMarks.c_str());
+  prefs.putLong64("bStart", startAt);
+  prefs.putLong64("bFinish", finishAt);
+  prefs.end();
+  haveBackup = true;
+}
+
+// The backup as the finished session, ready to share again
+void restoreBackup() {
+  Preferences prefs;
+  prefs.begin("clicker", true);
+  std::string id = prefs.getString("bId", "").c_str(), page = prefs.getString("bPage", "").c_str(), text = prefs.getString("bMarks", "").c_str();
+  int64_t start = prefs.getLong64("bStart", 0), finish = prefs.getLong64("bFinish", 0);
+  prefs.end();
+  if (text.empty() || page.empty()) return;
+  strncpy(localId, id.c_str(), sizeof(localId) - 1);
+  startAt = start;
+  finished(page.c_str(), text, finish);
+}
+
 void finished(const char* page, const std::string& text, int64_t at) {
+  if (toShare && !(sharePage == page && shareMarks == text)) backupShared();
   finishAt = lastAt = at;
   local = false;
   toShare = true;
@@ -953,19 +857,17 @@ void finished(const char* page, const std::string& text, int64_t at) {
 }
 
 void startLocal(int app) {
+  backupShared();
   localApp = app;
   kind = app == OUTSIDE ? TRAD : BOULDER;
   cleanSlate();
-  doc.clear();
-  haveState = false;
-  stateId[0] = 0;
-  rtcStateLen = 0;
-  liveCount = 0;
   newId();
   startAt = time(nullptr);
   finishAt = 0;
   liveText.clear();
-  liveV = liveHadV = 0;
+  liveV = 1;
+  liveHadV = 0;
+  liveTries = 0;
   local = true;
   toShare = false;
   tagOk = false;
@@ -984,7 +886,6 @@ void endLocal(bool keep, int64_t at = time(nullptr)) {
     if (keep) showToast("Nothing logged");
   } else finished(APPS[localApp].page, text, at);
   cleanSlate();
-  if (linked) tell("{\"t\":\"hello\"}");               // for the phone's own state
 }
 
 uint32_t minutesSince() { return std::max<int64_t>(0, (time(nullptr) - finishAt) / 60); }
@@ -1011,7 +912,7 @@ void writeNfc() {
   prefs.begin("clicker");
   String on = prefs.getString("nfc", "");
   if (toShare) {
-    tagOk = putLink("multi-pitch.com/training/" + sharePage + "/#clicker=" + shareCode());
+    tagOk = putLink("multi-pitch.com/training/tracker/#" + sharePage + "=" + shareCode());
     if (tagOk && on != "session") prefs.putString("nfc", "session");
   } else if (on != NFC_URL) {
     tagOk = putLink(NFC_URL);
@@ -1042,7 +943,13 @@ void loadLocal() {
   uint8_t kept = prefs.getUChar("lRun", 0);
   int64_t seen = prefs.getLong64("lSeen", 0), now = time(nullptr);
   lastAt = prefs.getLong64("lLast", 0);
-  if (now < seen && lastAt != 0 && !clockSet(lastAt)) lastAt += now - seen;
+  haveBackup = prefs.isKey("bMarks");
+  if (now < seen) {                                      // moved once: this can run twice in a wake
+    if (lastAt != 0 && !clockSet(lastAt)) lastAt += now - seen;
+    shiftBackup(now - seen);
+    prefs.putLong64("lLast", lastAt);
+    prefs.putLong64("lSeen", now);
+  }
   if (kept == 0) { prefs.end(); return; }
   localApp = std::min<int>(prefs.getUChar("lApp", 0), OUTSIDE);
   kind = std::min<int>(prefs.getUChar("lKind", BOULDER), TRAD);
@@ -1122,6 +1029,8 @@ void centred(const char* text, int y, int size) {
   oled.print(text);
 }
 
+const uint8_t BOLT[] PROGMEM = { 0x0C, 0x18, 0x30, 0x7E, 0x0C, 0x18, 0x30, 0x40 };
+
 void drawHeader(const char* left) {
   oled.setTextSize(1);
   oled.setTextColor(SSD1306_WHITE);
@@ -1147,11 +1056,12 @@ void drawHeader(const char* left) {
     int x = 98 - strlen(pct) * 6;
     if (!said && (int)strlen(left) * 6 < x - 2) { oled.setCursor(x, 0); oled.print(pct); }
     oled.fillRect(99, 0, 18, 8, SSD1306_BLACK);
-    oled.drawRect(101, 0, 13, 7, SSD1306_WHITE);
-    oled.fillRect(114, 2, 2, 3, SSD1306_WHITE);
-    int full = (battPercent() * 11 + 50) / 100;
-    if (charging && full < 11) full += (11 - full) * (millis() / 500 % 4) / 3;   // fills as it charges
-    oled.fillRect(102, 1, full, 5, SSD1306_WHITE);
+    if (charging) oled.drawBitmap(104, 0, BOLT, 8, 8, SSD1306_WHITE);
+    else {
+      oled.drawRect(101, 0, 13, 7, SSD1306_WHITE);
+      oled.fillRect(114, 2, 2, 3, SSD1306_WHITE);
+      oled.fillRect(102, 1, (battPercent() * 11 + 50) / 100, 5, SSD1306_WHITE);
+    }
   }
 }
 
@@ -1164,8 +1074,6 @@ void drawFoot(const std::string& text, bool lit = false) {
 const char* appName() {
   if (timerApp != NO_APP) return APPS[timerApp].name;
   if (local) return APPS[localApp].name;
-  const char* page = doc["a"] | "";
-  for (const App& app : APPS) if (strcmp(app.page, page) == 0) return app.name;
   return "Clicker";
 }
 
@@ -1393,7 +1301,7 @@ struct Line { std::string left, right; bool struck; };
 
 // Any list: five at a time, following the one picked out
 void drawList(const char* head, int count, int at, Line (*line)(int), bool onValue = false) {
-  const int shown = 5, high = 10, top = 13;
+  const int high = 10, top = 13, shown = 5;
   drawHeader(head);
   int from = std::max(0, std::min(at - 2, count - shown));
   int wide = count > shown ? 124 : 128;
@@ -1416,12 +1324,14 @@ void drawList(const char* head, int count, int at, Line (*line)(int), bool onVal
     oled.print(l.right.c_str());
   }
   if (count > shown) {
-    int size = std::max(6, 50 * shown / count);
-    oled.fillRect(126, top + (50 - size) * from / (count - shown), 2, size, SSD1306_WHITE);
+    int all = shown * high, size = std::max(6, all * shown / count);
+    oled.fillRect(126, top + (all - size) * from / (count - shown), 2, size, SSD1306_WHITE);
   }
 }
 
-Line homeLine(int i) { return { APPS[i].name, "", false }; }
+// the apps, then the last session once there has been one
+int homeCount() { return APP_COUNT + (toShare || haveBackup ? 1 : 0); }
+Line homeLine(int i) { return { i < APP_COUNT ? APPS[i].name : "Reopen last session", "", false }; }
 
 Line menuLine(int i) {
   bool graded = gradeType > 0;
@@ -1447,16 +1357,10 @@ Line menuLine(int i) {
 
 Line resumeLine(int i) { return { i == 0 ? std::string("Resume ") + APPS[localApp].name : "New session", "", false }; }
 
-// across the foot of the first screens
-void drawSince() {
-  std::string since = sinceLast();
-  if (!since.empty()) drawFoot("Last: " + since + " ago");
-}
-
-int kindCount() { return local ? kindsHere().size() : doc["L"].size(); }
+int kindCount() { return kindsHere().size(); }
 Line kindLine(int i) {
-  bool on = local ? kindsHere()[i] == kind : i == liveLadder();
-  return { local ? KINDS_OF[kindsHere()[i]].name : doc["L"][i]["n"] | "", on ? "*" : "", false };
+  int k = kindsHere()[i];
+  return { KINDS_OF[k].name, k == kind ? "*" : "", false };
 }
 
 Line systemLine(int i) { return { KINDS_OF[kind].systems[i].name, i == systemOf[kind] ? "*" : "", false }; }
@@ -1500,13 +1404,12 @@ void drawAsk() {
   for (int i = 0; i < 2; i++) drawButton(opts[i], 14 + i * 58, 34, i == confirmPos);
 }
 
-enum View { V_TIMER, V_LADDER, V_PHONE, V_SHARE, V_HOME };
+enum View { V_TIMER, V_LADDER, V_SHARE, V_HOME };
 
 View view() {
   if (timerApp != NO_APP) return V_TIMER;
-  if (isLadder()) return V_LADDER;
+  if (local) return V_LADDER;
   if (homeOpen) return V_HOME;
-  if (linked && haveState && strcmp(stage(), "idle") != 0 && !(toShare && !shared)) return V_PHONE;
   return toShare ? V_SHARE : V_HOME;
 }
 
@@ -1515,14 +1418,7 @@ void drawMain() {
     case V_TIMER:  drawTimer(); break;
     case V_LADDER: drawLadder(); break;
     case V_SHARE:  drawShare(); break;
-    case V_HOME:   drawList("Menu", APP_COUNT, homePos, homeLine); drawSince(); break;
-    case V_PHONE: {
-      drawHeader(appName());
-      oled.setTextColor(SSD1306_WHITE);
-      const char* s = stage();
-      if (strcmp(s, "saving") == 0 || strcmp(s, "finished") == 0) { centred("Finished.", 18, 1); centred("Save it on", 30, 1); centred("your phone", 42, 1); }
-      else centred("On your phone", 28, 1);
-    }
+    case V_HOME:   drawList("Menu", homeCount(), homePos, homeLine); break;
   }
 }
 
@@ -2030,7 +1926,7 @@ void draw() {
   }
   else if (locked)            drawLocked();
   else if (screen == MAIN)    { drawMain(); if (markAnimating()) drawMarkAnim(); }
-  else if (screen == RESUME)  { drawList("Last session", 2, menuPos, resumeLine); drawSince(); }
+  else if (screen == RESUME)  drawList("Last session", 2, menuPos, resumeLine);
   else if (screen == MENU)    drawList("Menu", menuItems.size(), menuPos, menuLine, changing);
   else if (screen == KINDS)   drawList("Climbing type", kindCount(), menuPos, kindLine);
   else if (screen == SYSTEMS) drawList("Grade type", KINDS_OF[kind].count, menuPos, systemLine);
@@ -2104,9 +2000,6 @@ void sleepNow() {
 //  Actions
 // =====================================================================
 
-// the phone is tracking falls and ascent styles
-bool tracking() { return (doc["f"] | 0) == 1; }
-
 void markBeep(int style) {
   markAnim = style;
   markAnimAt = millis() | 1;
@@ -2123,88 +2016,44 @@ bool roomFor(const std::string& key) {
   return false;
 }
 
-void remember(int ladder, int row, const std::string& key, int style) {
-  if (!local && marks.size() >= LIVE_MAX) marks.erase(marks.begin());
+void remember(int ladder, int row, int style) {
   Mark m = {};
   m.at = nowS();
   lastAt = time(nullptr);
   m.ladder = ladder;
   m.style = style;
-  m.system = local ? systemOf[ladder] : 0;
+  m.system = systemOf[ladder];
   m.row = row;
-  strncpy(m.key, key.c_str(), sizeof(m.key) - 1);
   marks.push_back(m);
   didLast(markName(m));
-  if (local) { countUp(); saveLocal(); }
-  else keepState();
-}
-
-void markLadder(int style) {
-  int at = rowAt();
-  if (local) {
-    if (marks.size() >= OWN_MAX) { showToast("Full"); return; }
-    if (!roomFor(grades[at].key)) return;
-    remember(kind, at, grades[at].key, style);
-    markBeep(style);
-    return;
-  }
-  if (style == FLASH && !tracking()) style = TICK;
-  JsonArray row = liveRow(at);
-  JsonDocument msg;
-  msg["t"] = style == FALL ? "fall" : "add";
-  msg["g"] = row[0];
-  if (style == FLASH) msg["s"] = "flash";
-  if (!send(msg)) return;
-  if (style != FALL) row[2] = row[2].as<int>() + 1;
-  remember(liveLadder(), at, row[0].as<std::string>(), style);
-  markBeep(style);
+  countUp();
+  saveLocal();
 }
 
 void mark(int style) {
-  if (style == FALL && isLive() && !tracking()) { showToast("Falls not tracked"); beep(1000, 150); return; }
-  if (isLadder()) markLadder(style);
+  if (!local) return;
+  int at = rowAt();
+  if (marks.size() >= OWN_MAX) { showToast("Full"); return; }
+  if (!roomFor(grades[at].key)) return;
+  remember(kind, at, style);
+  markBeep(style);
 }
 
 // From the undo list: takes one back, or puts it back
 void toggleMark(Mark& m) {
   bool undo = !(m.style & UNDONE);
-  int style = m.style & ~UNDONE;
-  std::string climb = local ? gradeOf(m).label : firstWord(liveClimb(m)[1] | m.key);
-  if (local) {
-    if (!undo && !roomFor(gradeOf(m).key)) return;
-  } else {
-    JsonArray row = liveClimb(m);
-    if (row.isNull()) return;
-    JsonDocument msg;
-    msg["t"] = undo ? "undo" : style == FALL ? "fall" : "add";
-    msg["g"] = row[0];
-    if (style == FLASH) msg["s"] = "flash";
-    else if (undo && (style == FALL || tracking())) msg["s"] = style == FALL ? "fall" : "tick";
-    if (!send(msg)) return;
-    if (style != FALL) row[2] = std::max(0, row[2].as<int>() + (undo ? -1 : 1));
-  }
+  if (!undo && !roomFor(gradeOf(m).key)) return;
   m.style ^= UNDONE;
-  didLast(climb + (undo ? " Undo" : " Redo"));
+  didLast(gradeOf(m).label + (undo ? " Undo" : " Redo"));
   beep(undo ? 2000 : 4000, 40);
-  if (local) { countUp(); saveLocal(); }
-  else keepState();
+  countUp();
+  saveLocal();
 }
 
 void pickKind(int i) {
-  if (local) {
-    kind = kindsHere()[i];
-    loadGrades();
-    saveLocal();
-    return;
-  }
-  JsonObject lad = doc["L"][i];
-  JsonDocument msg;
-  msg["t"] = "tab";
-  msg["l"] = lad["k"];
-  if (!send(msg)) return;
-  std::string key = lad["k"] | "";
-  doc["l"] = key;
-  keepState();
+  kind = kindsHere()[i];
+  loadGrades();
+  saveLocal();
 }
 
 // on to the same grade in the new one, or as far up it
@@ -2221,29 +2070,8 @@ void pickSystem(int i) {
 }
 
 void moveLadder(int dir) {
-  int li = ladderNow();
-  int rows = rowCount();
   int i = rowAt() + dir;
-  if (i < 0) return;
-  if (i < rows) { pick[li] = i; return; }
-  if (local) return;
-  // up past the top asks the phone for a harder grade, once
-  if (pick[li] < rows) {
-    JsonDocument msg;
-    msg["t"] = "harder";
-    msg["l"] = doc["L"][li]["k"];
-    send(msg);
-  }
-  pick[li] = rows;
-}
-
-void finishLive() {
-  JsonDocument msg;
-  msg["t"] = "finish";
-  if (!send(msg)) return;
-  doc["s"] = "saving";
-  marks.clear();
-  keepState();
+  if (i >= 0 && i < rowCount()) pick[kind] = i;
 }
 
 // ---------- Tabata and the general timer ----------
@@ -2281,6 +2109,8 @@ void finishTimer() {
   closeTimer();
   if (app != TABATA) return;
   if (done <= 0) { showToast("Nothing logged"); return; }
+  backupShared();                          // before its id and start go
+  toShare = false;
   newId();
   startAt = runStartAt;
   char t[48];
@@ -2345,12 +2175,7 @@ void openMenu() {
     if (!marks.empty()) menuItems.push_back(I_UNDO);
     menuItems.push_back(I_FINISH);
     menuItems.push_back(I_DISCARD);
-  } else if (isLive()) {
-    if (isLadder() && doc["L"].size() > 1) menuItems.push_back(I_KIND);
-    if (!marks.empty()) menuItems.push_back(I_UNDO);
-    if (strcmp(stage(), "running") == 0) menuItems.push_back(I_FINISH);
-  }
-  else {
+  } else {
 #ifdef COMPACT
     menuItems.push_back(I_TEST);
 #endif
@@ -2377,6 +2202,7 @@ void openApp(int app) {
 
 // the finished one off the tag, kept or not by a phone
 void clearShared() {
+  backupShared();
   toShare = shared = false;
   shareMarks.clear();
   tagOk = false;
@@ -2384,8 +2210,13 @@ void clearShared() {
   saveLocal();
 }
 
-// The finished one running again from its marks, on the grade last climbed
+// The finished one running again from its marks, on the grade last climbed. Backed up as it
+// was, so discarding it doesn't lose it
 void reopenShared() {
+  backupShared();
+  // the clock lost since: on from now, as loadLocal() does
+  int64_t now = time(nullptr);
+  if (clockSet(startAt) && !clockSet(now)) { startAt += now - finishAt; finishAt = now; }
   static const uint8_t keyed[][2] = { { BOULDER, 0 }, { BOULDER, 2 }, { SPORT, 0 }, { TRAD, 0 } };
   int app = sharePage == "trad" ? OUTSIDE : GYM;
   std::vector<Mark> back;
@@ -2409,14 +2240,11 @@ void reopenShared() {
   kind = back.empty() ? (app == OUTSIDE ? TRAD : BOULDER) : back.back().ladder;
   cleanSlate();
   marks = back;
-  doc.clear();
-  haveState = false;
-  stateId[0] = 0;
-  rtcStateLen = 0;
-  liveCount = 0;
   finishAt = 0;
   liveText.clear();
-  liveV = liveHadV = 0;
+  liveV = 1;
+  liveHadV = 0;
+  liveTries = 0;
   local = true;
   toShare = shared = false;
   shareMarks.clear();
@@ -2429,10 +2257,19 @@ void reopenShared() {
   saveLocal();
 }
 
+// A tabata can't run on, so it comes back to share
+void reopenLast() {
+  if (!toShare) restoreBackup();
+  if (!toShare) return;
+  homePos = 0;
+  homeOpen = false;
+  if (sharePage != "tabata") reopenShared();
+}
+
 void answered(bool yes) {
   screen = MAIN;
   if (question == Q_CLEAR) {
-    if (yes) reopenShared();
+    if (yes) reopenLast();
     else { clearShared(); homeOpen = true; }
     return;
   }
@@ -2440,8 +2277,7 @@ void answered(bool yes) {
   if (question == Q_REPLACE) openApp(pendingApp);
   else if (question == Q_DISCARD) { endLocal(false); homeOpen = true; }
   else if (timerApp != NO_APP) finishTimer();
-  else if (local) endLocal(true);
-  else finishLive();
+  else endLocal(true);
 }
 
 void pickItem() {
@@ -2492,7 +2328,7 @@ void onStep(int dir) {
   else if (screen == MAIN) {
     switch (view()) {
       case V_LADDER: moveLadder(dir); break;
-      case V_HOME:   homePos = (homePos + dir + APP_COUNT) % APP_COUNT; break;
+      case V_HOME:   homePos = (homePos + dir + homeCount()) % homeCount(); break;
       default: break;
     }
   } else if (screen == STATS) statsFrom += dir;
@@ -2514,13 +2350,13 @@ void onShortPress() {
         case V_LADDER: mark(TICK); break;
         case V_TIMER: pressTimer(); break;
         case V_HOME:
+          if (homePos >= APP_COUNT) { reopenLast(); break; }
           pendingApp = homePos;
           // a timer leaves nothing behind
           if (toShare && !shared && homePos != TIMER) ask(Q_REPLACE);
           else openApp(homePos);
           break;
         case V_SHARE: screen = STATS; statsFrom = 0; break;
-        default: homeOpen = true;
       }
       break;
     case STATS:   ask(Q_CLEAR); break;
@@ -2745,15 +2581,7 @@ void setup() {
   loadSettings();
   loadLocal();
   if (local && marksText().empty()) endLocal(false);     // nothing in it to go back to
-  else if (local) { screen = RESUME; menuPos = 0; }
-  // the phone's from before sleeping, so it can tick before it is back
-  if (!local && rtcStateLen > 0 && !deserializeJson(doc, rtcState, rtcStateLen)) {
-    haveState = true;
-    keyText(doc["id"], stateId, sizeof(stateId));
-    marks.assign(liveMarks, liveMarks + liveCount);
-    for (const Mark& m : marks) if (!(m.style & UNDONE)) { lastDone = markName(m); lastDoneAt = m.at; }
-  }
-
+  else if (local) screen = MAIN;                        // straight back into it: New session is Finish in the menu
 
   NimBLEDevice::init(DEVICE_NAME);
   NimBLEDevice::setMTU(247);
@@ -2787,6 +2615,7 @@ void loop() {
   pollTag();
   pollShare();
   pollLive();
+  pollDoing();       // after the session it ends has gone
 
 #ifdef COMPACT
   pollLock();
@@ -2803,7 +2632,7 @@ void loop() {
   if (DIAL_REVERSE) steps = -steps;
 
   // Ignore turns while pressing (and just after), so a press can't nudge the choice
-  bool ignoreTurns = locked || btnDown || (millis() - btnChangeAt < 150);
+  bool ignoreTurns = locked || btnDown || (millis() - btnChangeAt < 150) || millis() < WAKE_TURN_MS;   // the turn that woke it
   if (steps != 0 && !ignoreTurns) {
     int dir = steps > 0 ? 1 : -1;
     for (int i = 0; i < abs(steps); i++) onStep(dir);
