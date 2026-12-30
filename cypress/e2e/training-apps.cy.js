@@ -2442,9 +2442,11 @@ describe('Training apps', function () {
             const pick = () => { row(0).find('summary').click(); row(0).find('[data-action="importKept"]').click(); says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c }); };
             pick();
             cy.get('#saveTracked').should('have.text', 'SAVE TO TABATA');
-            cy.get('#discardTracked').click();
-            cy.get('#discardTracked').click();
+            cy.get('#clearTracked').click();
+            cy.tick(100);
+            cy.get('.toast.danger .toast-confirm').click();
             cy.get('body').should('have.attr', 'data-state', 'live');
+            cy.tick(1000);
             cy.window().then((win) => win.importKept({ dataset: { id: '00000c' } }));
             says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c });
             cy.get('#saveTracked').click();
@@ -2465,6 +2467,40 @@ describe('Training apps', function () {
             saved('tradLog', (log) => expect(log).to.have.length(1));
             cy.get('#clickerSwitch').uncheck({ force: true });
             cy.get('#clickerKept').should('not.be.visible');
+        });
+
+        it('clears the session on show, asking first if it is not in a log, and it stays cleared', () => {
+            const done = { t: 'session', a: 'boulder', c: '0000fe.' + at + '.90.00000.tV3' };
+            connected([done, { t: 'doing', a: '' }]);
+            cy.get('#trackerIntro').should('be.visible');
+            cy.get('#shareTracked, #downloadTracked').should('not.be.visible');
+            cy.get('#clearTracked').click();
+            cy.tick(100);
+            cy.get('.toast.danger').should('contain', "hasn't been imported").find('.toast-reject').click();
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+            cy.tick(1000);
+            cy.get('#clearTracked').click();
+            cy.tick(100);
+            cy.get('.toast.danger .toast-confirm').should('have.text', 'CLEAR').click();
+            cy.get('body').should('have.attr', 'data-state', 'idle');
+            // sent again as it reconnects: not shown, nor said to be saved
+            says(done);
+            cy.get('body').should('have.attr', 'data-state', 'idle');
+            cy.window().should((win) => expect(answers(win).pop()).to.deep.equal({ t: 'got', id: '0000fe', ok: 0 }));
+            // added to on the clicker since, it is
+            const more = Object.assign({}, done, { c: '0000fe.' + at + '.95.00000.tV3-tV4' });
+            says(more);
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+            cy.get('#saveTracked').click();
+            cy.get('#downloadTracked').should('be.visible');
+            cy.tick(1000);
+            cy.get('#clearTracked').click();
+            cy.get('.toast.danger').should('not.exist');
+            cy.get('body').should('have.attr', 'data-state', 'idle');
+            says(more);
+            cy.window().should((win) => expect(answers(win).pop()).to.deep.equal({ t: 'got', id: '0000fe', ok: 1 }));
+            cy.get('body').should('have.attr', 'data-state', 'idle');
+            saved('boulderLog', (log) => expect(log).to.have.length(1));
         });
 
         it('is given the code on a new clicker, once, and is known by its key after', () => {
@@ -2518,7 +2554,7 @@ describe('Training apps', function () {
             const code = '0000ff.' + at + '.90.00000.tV3-fV4-bV4-t6a-tNope';
             connected([{ t: 'session', a: 'boulder', c: code }]);
             cy.get('#saveTracked').should('have.text', 'SAVE TO GYM');
-            cy.get('#trackedExport').should('not.be.visible');
+            cy.get('#shareTracked, #downloadTracked').should('not.be.visible');
             cy.window().should((win) => {
                 expect(win.localStorage.getItem('boulderLog')).to.equal(null);
                 expect(answers(win).pop()).to.deep.equal({ t: 'got', id: '0000ff', ok: 0 });

@@ -104,7 +104,7 @@
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.4"        // bump for each release: npm run release-clicker reads it
+#define FW_VERSION       "1.5"        // bump for each release: npm run release-clicker reads it
 #ifdef COMPACT
 #define DIAL_REVERSE     1
 #else
@@ -196,7 +196,7 @@ uint32_t tagTriedAt = 0;
 enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS, UPDATE, PAST };
 Screen screen = MAIN;
 
-enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_UPDATE, I_POWER, I_CLOSE };
+enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_UPDATE, I_MUTE, I_POWER, I_CLOSE };
 std::vector<Item> menuItems;
 int  menuPos  = 0;           // in whichever list is up
 bool changing = false;       // the dial is on the menu item's value
@@ -266,7 +266,9 @@ int  testDial  = 0;
 const char* testLast = "-";
 
 // queued by the core, so a run of them plays in turn; 0 Hz is a gap
-void beep(int hz, int ms) { if (BEEPS) tone(PIN_BUZZER, hz, ms); }
+bool muted = false;          // from the menu
+bool hushed = false;         // over USB, till it restarts
+void beep(int hz, int ms) { if (BEEPS && !muted && !hushed) tone(PIN_BUZZER, hz, ms); }
 
 // Follows both pulls when nothing is soldered to it, and then never locks
 void findLock() {
@@ -1031,6 +1033,9 @@ void saveSettings() {
   uint16_t now[] = { systemOf[0], systemOf[1], systemOf[2], (uint16_t)work, (uint16_t)rest, (uint16_t)reps, (uint16_t)gradeType, (uint16_t)gradeRow, (uint16_t)countdownS };
   uint16_t was[9] = {};
   if (prefs.getBytes("set", was, sizeof(was)) != sizeof(was) || memcmp(now, was, sizeof(was)) != 0) prefs.putBytes("set", now, sizeof(now));
+#ifdef COMPACT
+  prefs.putBool("mute", muted);
+#endif
   prefs.end();
 }
 
@@ -1042,6 +1047,9 @@ void loadSettings() {
     for (int i = 0; i < 3; i++) systemOf[i] = s[i] < KINDS_OF[i].count ? s[i] : 0;
     work = s[3]; rest = s[4]; reps = s[5]; gradeType = s[6] & 3; gradeRow = s[7]; countdownS = s[8];
   }
+#ifdef COMPACT
+  muted = prefs.getBool("mute", false);
+#endif
   // the older firmware's, which would leave no room for the log
   for (const char* key : { "t_boulder", "t_trad", "t_gilford", "t_dansloft" }) if (prefs.isKey(key)) prefs.remove(key);
   prefs.end();
@@ -1722,6 +1730,9 @@ Line menuLine(int i) {
     case I_TIME:    return { "Time", clockText(countdownS), false };
     case I_TEST:    return { "Test", "", false };
     case I_UPDATE:  return { "Firmware update", "v" FW_VERSION, false };
+#ifdef COMPACT
+    case I_MUTE:    return { "Mute", muted ? "On" : "Off", false };
+#endif
     case I_POWER:   return { "Power Off", "", false };
     case I_CLOSE:   return { "Close menu", "", false };
   }
@@ -2545,6 +2556,9 @@ void openMenu() {
 #endif
     menuItems.push_back(I_UPDATE);
   }
+#ifdef COMPACT
+  menuItems.push_back(I_MUTE);
+#endif
   menuItems.push_back(I_POWER);
   menuItems.push_back(I_CLOSE);
   menuPos = 0;
@@ -2669,6 +2683,9 @@ void pickItem() {
       if (!changing) saveSettings();
       break;
     case I_UPDATE:  startUpdate(); break;
+#ifdef COMPACT
+    case I_MUTE:    muted = !muted; saveSettings(); break;
+#endif
     case I_POWER:   screen = MAIN; powerOff(); break;
     case I_CLOSE:   screen = MAIN; break;
     case I_TEST:
@@ -2847,7 +2864,7 @@ void pollLock() {
 }
 
 // In the serial monitor, the inputs by letter: left, right, press, hold, flash, x a fall,
-// z sleep, d the screen, and t the time as if from a phone. Anything else reports.
+// z sleep, d the screen, m no sound till it restarts, and t the time as if from a phone. Anything else reports.
 void typed(char key) {
   lastInput = millis();
   dirty = true;
@@ -2859,6 +2876,7 @@ void typed(char key) {
     case 'f': pressFlash(); break;
     case 'x': pressFall(); break;
     case 'z': powerOff(); break;
+    case 'm': hushed = true; break;
     case 'd':
       Serial.setTxTimeoutMs(200);
       draw();

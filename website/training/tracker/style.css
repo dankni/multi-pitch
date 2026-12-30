@@ -1,4 +1,12 @@
 /* The Tracker: what is on the clicker. The charts are common/charts.css's and summary.css's */
+#trackerIntro {
+    margin: var(--s4) var(--s4) 0;
+    text-align: center;
+    color: var(--ink-2);
+}
+#trackedExport {
+    margin-bottom: var(--s5);
+}
 .tracker-link {
     margin-top: var(--s5);
 }
@@ -37,10 +45,12 @@
 [data-state="timer"] #trackedWhen,
 body:not([data-state="live"], [data-state="finished"]) #trackedCharts,
 body:not([data-state="parts"]) #trackedParts,
-body:not([data-state="parts"], [data-picked]) #discardTracked,
+body:not([data-state="parts"]) #discardTracked,
 body:not([data-state="finished"]) #saveTracked,
 [data-logged] #saveTracked,
-body:not([data-logged]) #trackedExport {
+body:not([data-state="finished"]) #trackedExport,
+body:not([data-logged]) #downloadTracked,
+body:not([data-logged]) #shareTracked {
     display: none;
 }
 #clickerKept {

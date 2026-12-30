@@ -1089,7 +1089,8 @@ nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon
     flex-wrap: wrap;
 }
 /* the words in the room the icon and the cross leave, the links on a row under */
-.keep-note .toast-text {
+.keep-note .toast-text,
+.danger .toast-text {
     flex: 1 1 0;
     min-width: 0;
 }

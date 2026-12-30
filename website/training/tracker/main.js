@@ -15,6 +15,7 @@
 
 var trackerKey = "trackerSession";
 var trackerPartsKey = "trackerParts";   // those here so far - see takePart()
+var trackerClearedKey = "trackerCleared";   // the one last cleared, which the clicker still sends as it connects
 var trackerApps = {
     "boulder" : { "name" : "Gym",     "log" : "boulderLog", "falls" : "boulderTrackFalls" },
     "trad" :    { "name" : "Outside", "log" : "tradLog",    "falls" : "tradTrackFalls" },
@@ -173,18 +174,32 @@ function takePart(a, c){
     return true;
 }
 
-// The parts so far, or one picked from the clicker's list
+// The parts so far
 function discardTracked(){
     confirmReset("discardTracked", true, () => {
-        if(document.body.dataset.state === "parts"){
-            localStorage.removeItem(trackerPartsKey);
-        } else {
-            tracked = null;
-            keepTracked();
-            if(clickerLive !== null){ takeTracked(clickerLive.a, clickerLive.c, true); }
-        }
+        localStorage.removeItem(trackerPartsKey);
         drawTracked();
     });
+}
+
+function clearedMark(c){
+    return c.split(".")[0] + " " + trackerMark(c);
+}
+
+// Off this screen only: the log and the clicker keep theirs
+function clearTracked(){
+    let from = tracked;
+    let clear = () => {
+        if(tracked !== from){ return; }   // another took its place while it asked
+        try { localStorage.setItem(trackerClearedKey, clearedMark(from.c)); } catch(err){}
+        tracked = null;
+        keepTracked();
+        if(clickerLive !== null){ takeTracked(clickerLive.a, clickerLive.c, true); }
+        drawTracked();
+        window.scrollTo(0, 0);
+    };
+    if(isLogged(from, readTracked(from))){ clear(); }
+    else { confirmToast("Clear this session? It hasn't been imported.", "CLEAR", clear); }
 }
 
 function drawParts(parts){
@@ -214,6 +229,12 @@ function onClicker(message){
                 drawTracked();
                 window.scrollTo(0, 0);
             }
+            return;
+        }
+        if(!live && localStorage.getItem(trackerClearedKey) === clearedMark(c)){
+            let from = { "a" : message.a, "c" : c, "at" : Date.now() };
+            let read = readTracked(from);
+            clickerLink.send({ "t" : "got", "id" : c.split(".")[0], "ok" : read !== null && isLogged(from, read) ? 1 : 0 });
             return;
         }
         if(isPicked()){
@@ -306,14 +327,12 @@ window.addEventListener("hashchange", trackedFromLink);   // tapped with the app
 
 function drawTracked(){
     let read = tracked === null ? null : readTracked(tracked);
-    let picked = isPicked();
-    let timer = !picked && (clickerDoing === "tabata" || clickerDoing === "timer");
+    let timer = !isPicked() && (clickerDoing === "tabata" || clickerDoing === "timer");
     let parts = tracked !== null && tracked.live ? null : trackerParts();
     let state = timer ? "timer" : parts !== null ? "parts" : read === null ? "idle" : tracked.live ? "live" : "finished";
     let logged = state === "finished" && isLogged(tracked, read);
     showState(state);
     document.body.toggleAttribute("data-logged", logged);
-    document.body.toggleAttribute("data-picked", picked && state === "finished");
     if(state === "idle"){ return; }
     if(state === "parts"){ drawParts(parts); return; }
     document.getElementById("trackedName").innerText = timer ? "Running " + clickerDoing : trackerApps[tracked.a].name;
