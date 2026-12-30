@@ -3,6 +3,8 @@
    NFC tag, as a link:
      /training/tracker/#boulder=<its id>.<start in seconds, or 0>.<minutes long>.<minutes since>.<marks>
    With no start the clicker never had the time, so the finish is so long before now.
+   One too long for the tag comes in parts, a tap each and in any order, with
+   p<part>-<parts>-<marks in all>. before its marks.
    Marks are joined by -, each t, b (flash) or f (fall) and the climb: tV3-fV3-bV4.
    Tabata's are w60-r60-n20-l2340-g6a: work, rest, reps done, seconds it ran, and
    the grade, if it had one.
@@ -12,6 +14,7 @@
    it is only there once, and can then go out as a CSV. */
 
 var trackerKey = "trackerSession";
+var trackerPartsKey = "trackerParts";   // those here so far - see takePart()
 var trackerApps = {
     "boulder" : { "name" : "Gym",     "log" : "boulderLog", "falls" : "boulderTrackFalls" },
     "trad" :    { "name" : "Outside", "log" : "tradLog",    "falls" : "tradTrackFalls" },
@@ -104,10 +107,11 @@ function isLogged(from, read){
 }
 
 // false if it can't be read
-function takeTracked(a, c, live){
-    let next = { "a" : a, "c" : c, "at" : Date.now(), "live" : live };
+function takeTracked(a, c, live, at = Date.now()){
+    let next = { "a" : a, "c" : c, "at" : at, "live" : live };
     let read = readTracked(next);
     if(read === null){ return false; }
+    if(!live){ localStorage.removeItem(trackerPartsKey); }
     let same = tracked !== null && tracked.c.split(".")[0] === read.clicker;
     if(same){
         let undated = code => code.split(".")[1] === "0";
@@ -124,6 +128,57 @@ function takeTracked(a, c, live){
     if(!same){ showNotes(); }
     drawTracked();
     return true;
+}
+
+/* ================= In parts ================= */
+
+// { key, a, head : the code up to its marks, at : when the first came, count, marks : { part : its marks } }
+function trackerParts(){
+    try { return JSON.parse(localStorage.getItem(trackerPartsKey)); } catch(err){ return null; }
+}
+
+// false if it isn't a part. Kept in storage, as each tap can open a tab of its own
+function takePart(a, c){
+    let match = /^(([0-9a-f]{1,8})\.(\d{1,10})\.(\d{1,5})\.\d{1,5})\.p(\d{1,2})-(\d{1,2})-(\d{1,4})\.([\w+-]+)$/.exec(c);
+    if(match === null){ return false; }
+    let [, head, id, start, minutes, part, count, total, marks] = match;
+    if(Number(part) < 1 || Number(part) > Number(count) || readTracked({ "a" : a, "c" : head + "." + marks, "at" : Date.now() }) === null){ return true; }
+
+    // all here already
+    let had = tracked !== null && !tracked.live && tracked.a === a ? tracked.c.split(".") : [];
+    if(had[0] === id && had[2] === minutes && had[4].split("-").length === Number(total)){
+        localStorage.removeItem(trackerPartsKey);
+        drawTracked();
+        return true;
+    }
+    let key = [a, id, minutes, count, total].join(".");
+    let parts = trackerParts();
+    if(parts === null || parts.key !== key){ parts = { "key" : key, "a" : a, "head" : head, "at" : Date.now(), "count" : Number(count), "marks" : {} }; }
+    if(start !== "0"){ parts.head = head; }   // given the time since the first
+    parts.marks[Number(part)] = marks;
+    if(Object.keys(parts.marks).length === parts.count){
+        takeTracked(a, parts.head + "." + Object.values(parts.marks).join("-"), false, parts.at);   // whole number keys come in order
+        return true;
+    }
+    try { localStorage.setItem(trackerPartsKey, JSON.stringify(parts)); } catch(err){}
+    drawTracked();
+    return true;
+}
+
+function discardParts(){
+    confirmReset("discardParts", true, () => {
+        localStorage.removeItem(trackerPartsKey);
+        drawTracked();
+    });
+}
+
+function drawParts(parts){
+    let read = readTracked({ "a" : parts.a, "c" : parts.head + "." + Object.values(parts.marks)[0], "at" : parts.at });
+    let next = 1;
+    while(parts.marks[next] !== undefined){ next++; }
+    document.getElementById("trackedName").innerText = trackerApps[parts.a].name;
+    document.getElementById("trackedWhen").innerText = joinDetail([logDate(read.date), clockTime(read.start), sessionLength(sessionTiming(read))]);
+    document.getElementById("trackedParts").innerText = Object.keys(parts.marks).length + " of " + parts.count + " parts · " + next + " next";
 }
 
 /* ================= From the clicker ================= */
@@ -164,21 +219,23 @@ function trackedFromLink(){
     let match = /^#([a-z]+)=(.+)$/.exec(location.hash.replace(/%2B/gi, "+"));
     if(match === null){ return; }
     history.replaceState(history.state, "", location.pathname + location.search);
-    takeTracked(match[1], match[2], false);
+    if(!takePart(match[1], match[2])){ takeTracked(match[1], match[2], false); }
 }
 window.addEventListener("hashchange", trackedFromLink);   // tapped with the app already open
 
 /* ================= On screen =================
-   body[data-state] is idle, live, timer or finished, with data-logged once it is in a log */
+   body[data-state] is idle, live, timer, parts or finished, with data-logged once it is in a log */
 
 function drawTracked(){
     let read = tracked === null ? null : readTracked(tracked);
     let timer = clickerDoing === "tabata" || clickerDoing === "timer";
-    let state = timer ? "timer" : read === null ? "idle" : tracked.live ? "live" : "finished";
+    let parts = tracked !== null && tracked.live ? null : trackerParts();
+    let state = timer ? "timer" : parts !== null ? "parts" : read === null ? "idle" : tracked.live ? "live" : "finished";
     let logged = state === "finished" && isLogged(tracked, read);
     showState(state);
     document.body.toggleAttribute("data-logged", logged);
     if(state === "idle"){ return; }
+    if(state === "parts"){ drawParts(parts); return; }
     document.getElementById("trackedName").innerText = timer ? "Running " + clickerDoing : trackerApps[tracked.a].name;
     if(timer){ return; }
 

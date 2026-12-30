@@ -6,6 +6,10 @@
     margin: 0;
     font-size: var(--t-xl);
 }
+#trackedParts {
+    margin: var(--s2) 0 0;
+    font-weight: 600;
+}
 #trackedWhen {
     margin: var(--s1) 0 0;
     color: var(--ink-2);
@@ -24,6 +28,7 @@
 [data-state="idle"] #trackedBar,
 [data-state="timer"] #trackedWhen,
 body:not([data-state="live"], [data-state="finished"]) #trackedCharts,
+body:not([data-state="parts"]) :is(#discardParts, #trackedParts),
 body:not([data-state="finished"]) #saveTracked,
 [data-logged] #saveTracked,
 body:not([data-logged]) #trackedExport {

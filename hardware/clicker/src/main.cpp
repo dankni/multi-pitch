@@ -21,6 +21,9 @@
       Tabata: w<work>-r<rest>-n<reps done>-l<seconds it ran>-g<grade>
     The start is 0 until a phone has given it the time ("now" in hi); till then the minutes since
     are kept up to date on the tag, asleep too.
+    One too long for the tag goes a part at a time, the dial moving on to the next, each with
+      p<part>-<parts>-<marks in all>. before its marks: the Tracker opens it once it has them all.
+    The last 50 are kept, under Past sessions on the first screen.
     Over Bluetooth it goes to the Tracker app (website/training/tracker/) as {"t":"session"}, each time
     that connects. One under way goes too, as it stands, each time it changes: {"t":"session","live":1,...}.
     One way: nothing the app sends can change or remove a session here.
@@ -53,6 +56,8 @@
 #include <algorithm>
 #include <iterator>
 #include "esp_sleep.h"
+#include "esp_partition.h"
+#include "nvs_flash.h"
 #include "driver/gpio.h"
 #include <WiFi.h>
 #include "esp_wps.h"
@@ -91,7 +96,7 @@
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.2"        // bump for each release: npm run release-clicker reads it
+#define FW_VERSION       "1.3"        // bump for each release: npm run release-clicker reads it
 #ifdef COMPACT
 #define DIAL_REVERSE     1
 #else
@@ -131,8 +136,9 @@ NimBLECharacteristic* txChar = nullptr;
 // =====================================================================
 
 #define LADDER_MAX 3        // the climbing types
-#define OWN_MAX    300      // marks in a session
-#define MARKS_MAX  880      // characters the tag has room for
+#define OWN_MAX    999      // marks in a session
+#define TAG_MAX    880      // characters of them the tag has room for: a longer one goes in parts
+#define PAST_MAX   50       // finished sessions kept
 
 enum Style { TICK, FLASH, FALL };
 const char* const STYLE_NAMES[] = { "Tick", "Flash", "Fall" };
@@ -142,10 +148,11 @@ struct Mark {
   int32_t at;               // by this chip's clock
   uint8_t ladder, style, system, row;
 };
-const size_t MARK_KEPT = sizeof(Mark);   // as in flash, so not to be added to
+static_assert(sizeof(Mark) == 8);       // as in flash, so not to be added to
 
 RTC_DATA_ATTR int16_t  pick[LADDER_MAX];           // the row on show, by ladder
 RTC_DATA_ATTR uint8_t  dialAsleep = 0;             // how the dial was left
+RTC_DATA_ATTR uint8_t  tagPart = 0;                // of a session too long for the tag, the part on it
 
 // ---------- Shared with BLE callbacks ----------
 volatile bool connected = false;
@@ -170,13 +177,12 @@ int64_t startAt = 0, finishAt = 0;  // by this chip's clock, right or not
 int64_t lastAt = 0;                 // the last climb or finish of any session, 0 for none
 bool toShare = false;               // finished, and on the tag till the next
 bool shared  = false;               // saved on a phone
-bool haveBackup = false;            // the finished one before - see backupShared()
 std::string sharePage, shareMarks;
 bool tagOk = false;
 uint32_t tagTriedAt = 0;
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS, UPDATE };
+enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS, UPDATE, PAST };
 Screen screen = MAIN;
 
 enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_UPDATE, I_POWER, I_CLOSE };
@@ -421,8 +427,11 @@ const Kind KINDS_OF[] = { { "Bouldering", BOULDER_SYSTEMS, std::size(BOULDER_SYS
 
 struct Grade { std::string label, key; };
 
-std::vector<Grade> gradesOf(int kind, int system) {
-  std::vector<Grade> out;
+const std::vector<Grade>& gradesOf(int kind, int system) {
+  static std::vector<Grade> kept[3][8];                  // a long session looks them up a mark at a time
+  static_assert(std::size(BOULDER_SYSTEMS) <= 8 && std::size(SPORT_SYSTEMS) <= 8 && std::size(TRAD_SYSTEMS) <= 8);
+  std::vector<Grade>& out = kept[kind][system];
+  if (!out.empty()) return out;
   std::string all = KINDS_OF[kind].systems[system].grades;
   for (size_t at = 0; at < all.size();) {
     size_t end = std::min(all.find(' ', at), all.size());
@@ -495,19 +504,29 @@ std::string clockText(int s) {
 //  Talking to the phone
 // =====================================================================
 
-// A line to the phone, in pieces as big as the link allows
+// Lines to the phone, sent a piece at a time from loop() so a long one doesn't hold up the buttons
+std::string txQueue;
+size_t txAt = 0;
+
 void tell(const char* line) {
   if (!connected || !txChar) return;
+  txQueue += line;
+  txQueue += '\n';
+}
+
+void pollTx() {
+  static uint32_t sentAt = 0;
+  if (txQueue.empty()) { sentAt = millis(); return; }
+  if (!connected || millis() - sentAt > 2000) { txQueue.clear(); txAt = 0; return; }   // gone, or not taking any
   size_t piece = 20;
   uint16_t mtu = server->getPeerMTU(connHandle);
   if (mtu > 23) piece = std::min((size_t)(mtu - 3), (size_t)180);
-  std::string all = std::string(line) + "\n";
-  for (size_t at = 0; at < all.size(); at += piece) {
-    size_t n = std::min(piece, all.size() - at);
-    txChar->setValue((const uint8_t*)all.data() + at, n);
-    for (int i = 0; i < 20 && !txChar->notify() && connected; i++) delay(10);   // its queue is full
-    delay(4);
-  }
+  size_t n = std::min(piece, txQueue.size() - txAt);
+  txChar->setValue((const uint8_t*)txQueue.data() + txAt, n);
+  if (!txChar->notify()) return;                         // its queue is full
+  sentAt = millis();
+  txAt += n;
+  if (txAt >= txQueue.size()) { txQueue.clear(); txAt = 0; }
 }
 
 void setClock(uint32_t now);
@@ -520,7 +539,7 @@ int shareTries = 0;
 uint32_t shareTriedAt = 0;
 
 void pollShare() {
-  if (!linked || !toShare || shareTries >= 5 || (shareTries > 0 && millis() - shareTriedAt < 4000)) return;
+  if (!linked || !toShare || !txQueue.empty() || shareTries >= 5 || (shareTries > 0 && millis() - shareTriedAt < 4000)) return;
   shareTries++;
   shareTriedAt = millis();
   tell(("{\"t\":\"session\",\"a\":\"" + sharePage + "\",\"c\":\"" + shareCode() + "\"}").c_str());
@@ -541,7 +560,7 @@ void tellLive(const std::string& text) {
 
 void pollLive() {
   static uint32_t seen = UINT32_MAX;
-  if (!linked || !local) return;
+  if (!linked || !local || !txQueue.empty()) return;
   if (seen != localSaves) {
     seen = localSaves;
     std::string text = marksText();
@@ -558,7 +577,7 @@ std::string doingTold = "?";
 
 void pollDoing() {
   std::string now = timerApp == TIMER ? "timer" : timerApp == TABATA ? "tabata" : local ? APPS[localApp].page : "";
-  if (!linked || now == doingTold) return;
+  if (!linked || !txQueue.empty() || now == doingTold) return;
   doingTold = now;
   tell(("{\"t\":\"doing\",\"a\":\"" + now + "\"}").c_str());
 }
@@ -593,7 +612,6 @@ void cleanSlate() {
 }
 
 void finished(const char* page, const std::string& text, int64_t at);
-void backupShared();
 void newId();
 
 void handleLine(const std::string& line) {
@@ -665,7 +683,7 @@ int rowOf(const Mark& m, const std::string& key) {
   return -1;
 }
 
-Grade gradeOf(const Mark& m) { return gradesOf(m.ladder, m.system)[m.row]; }
+const Grade& gradeOf(const Mark& m) { return gradesOf(m.ladder, m.system)[m.row]; }
 
 std::vector<int> tally;      // sends by row
 
@@ -717,6 +735,141 @@ bool clockSet(int64_t at) { return at > 1700000000; }
 
 void newId() { snprintf(localId, sizeof(localId), "%06x", (unsigned)(esp_random() & 0xFFFFFF)); }
 
+// ---------- The log: an NVS of its own in the partition the core sets aside for files ----------
+// h<id> is a finished session's PastHead and t<id> its marks as shared; m0, m1... the marks of
+// the one under way, a block each, so that a mark writes one block and not the session
+
+struct PastHead {
+  uint32_t seq;             // higher is later
+  uint8_t shared;
+  char page[11];
+  int64_t start, finish;
+};
+struct Past { std::string id; PastHead head; };
+std::vector<Past> past;     // latest first
+
+const size_t BLOCK = 64;    // marks
+const size_t BLOCKS = (OWN_MAX + BLOCK - 1) / BLOCK;
+
+nvs_handle_t logStore() {
+  static nvs_handle_t store = 0;
+  static bool tried = false;
+  if (tried) return store;
+  tried = true;
+  const esp_partition_t* part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "spiffs");
+  if (!part) return 0;
+  esp_err_t err = nvs_flash_init_partition_ptr(part);
+  if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {   // never used for this
+    nvs_flash_erase_partition_ptr(part);
+    err = nvs_flash_init_partition_ptr(part);
+  }
+  if (err != ESP_OK || nvs_open_from_partition("spiffs", "log", NVS_READWRITE, &store) != ESP_OK) store = 0;
+  return store;
+}
+
+void dropPast(size_t i) {
+  nvs_erase_key(logStore(), ("h" + past[i].id).c_str());
+  nvs_erase_key(logStore(), ("t" + past[i].id).c_str());
+  past.erase(past.begin() + i);
+}
+
+// The oldest sessions go to make room. One already there and the same isn't written again
+bool keepBlob(const std::string& key, const void* data, size_t size) {
+  esp_err_t err;
+  while ((err = nvs_set_blob(logStore(), key.c_str(), data, size)) == ESP_ERR_NVS_NOT_ENOUGH_SPACE && !past.empty()) dropPast(past.size() - 1);
+  return err == ESP_OK;
+}
+
+std::string readBlob(const std::string& key) {
+  size_t size = 0;
+  if (nvs_get_blob(logStore(), key.c_str(), nullptr, &size) != ESP_OK || size == 0) return "";
+  std::string out(size, 0);
+  return nvs_get_blob(logStore(), key.c_str(), &out[0], &size) == ESP_OK ? out : "";
+}
+
+void saveMarks() {
+  size_t n = local ? marks.size() : 0;
+  for (size_t b = 0; b < BLOCKS; b++) {
+    std::string key = "m" + std::to_string(b);
+    if (b * BLOCK < n) keepBlob(key, &marks[b * BLOCK], std::min(BLOCK, n - b * BLOCK) * sizeof(Mark));
+    else nvs_erase_key(logStore(), key.c_str());
+  }
+  nvs_commit(logStore());
+}
+
+void keepPast(const std::string& id, PastHead head, const std::string* text) {
+  auto was = std::find_if(past.begin(), past.end(), [&](const Past& p) { return p.id == id; });
+  // finished again, it is the latest again
+  if (was != past.end() && !text) head.seq = was->head.seq;
+  else {
+    head.seq = 1;
+    for (const Past& p : past) head.seq = std::max(head.seq, p.head.seq + 1);
+  }
+  if (was != past.end()) past.erase(was);
+  while (text && past.size() >= PAST_MAX) dropPast(past.size() - 1);
+  if (text && !keepBlob("t" + id, text->data(), text->size())) return;
+  if (!keepBlob("h" + id, &head, sizeof(head))) return;
+  nvs_commit(logStore());
+  past.push_back({ id, head });
+  std::sort(past.begin(), past.end(), [](const Past& a, const Past& b) { return a.head.seq > b.head.seq; });
+}
+
+// The one on the tag; its marks only as it is finished
+void keepShared(bool withMarks) {
+  PastHead head = {};
+  head.shared = shared;
+  strncpy(head.page, sharePage.c_str(), sizeof(head.page) - 1);
+  head.start = startAt;
+  head.finish = finishAt;
+  keepPast(localId, head, withMarks ? &shareMarks : nullptr);
+}
+
+void loadPast() {
+  past.clear();
+  std::vector<std::string> texts;
+  nvs_iterator_t it = nullptr;
+  esp_err_t err = logStore() ? nvs_entry_find_in_handle(logStore(), NVS_TYPE_BLOB, &it) : ESP_FAIL;
+  while (err == ESP_OK) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+    std::string id = info.key + 1;
+    if (info.key[0] == 't') texts.push_back(id);
+    PastHead head;
+    size_t size = sizeof(head);
+    if (info.key[0] == 'h' && nvs_get_blob(logStore(), info.key, &head, &size) == ESP_OK && size == sizeof(head)) past.push_back({ id, head });
+    err = nvs_entry_next(&it);
+  }
+  nvs_release_iterator(it);
+  std::sort(past.begin(), past.end(), [](const Past& a, const Past& b) { return a.head.seq > b.head.seq; });
+  // marks the power went before the head of
+  for (const std::string& id : texts) {
+    if (std::none_of(past.begin(), past.end(), [&](const Past& p) { return p.id == id; })) nvs_erase_key(logStore(), ("t" + id).c_str());
+  }
+}
+
+// Their times moved with the clock, unless they are real ones already
+void shiftPast(int64_t by) {
+  if (by == 0) return;
+  for (size_t i = 0; i < past.size(); i++) {
+    PastHead& head = past[i].head;
+    if (clockSet(head.start)) continue;
+    head.start += by;
+    head.finish += by;
+    nvs_set_blob(logStore(), ("h" + past[i].id).c_str(), &head, sizeof(head));
+  }
+  nvs_commit(logStore());
+}
+
+// Firmware 1.2's log, once this version is staying
+const char* const OLD_KEYS[] = { "lLog", "lMarks", "bMarks", "bId", "bPage", "bStart", "bFinish" };
+
+void dropOldLog() {
+  Preferences prefs;
+  prefs.begin("clicker");
+  for (const char* key : OLD_KEYS) if (prefs.isKey(key)) prefs.remove(key);
+  prefs.end();
+}
+
 // The session, its times as lengths in case the clock goes with the power
 void saveLocal() {
   localSaves++;
@@ -733,16 +886,13 @@ void saveLocal() {
   if (local) {
     prefs.putUChar("lApp", localApp);
     prefs.putUChar("lKind", kind);
-    std::string kept;
-    for (const Mark& m : marks) kept.append((const char*)&m, MARK_KEPT);
-    if (kept.empty()) prefs.remove("lLog");
-    else prefs.putBytes("lLog", kept.data(), kept.size());
   } else if (toShare) {
     prefs.putString("lPage", sharePage.c_str());
-    prefs.putString("lMarks", shareMarks.c_str());
     prefs.putBool("lShared", shared);
   }
   prefs.end();
+  if (toShare) keepShared(false);
+  saveMarks();
 }
 
 // What is set in the menus, for next time
@@ -768,19 +918,6 @@ void loadSettings() {
   prefs.end();
 }
 
-// The backup's times moved with the clock, unless they are real ones already
-void shiftBackup(int64_t by) {
-  if (!haveBackup || by == 0) return;
-  Preferences prefs;
-  prefs.begin("clicker");
-  int64_t start = prefs.getLong64("bStart", 0);
-  if (!clockSet(start)) {
-    prefs.putLong64("bStart", start + by);
-    prefs.putLong64("bFinish", prefs.getLong64("bFinish", 0) + by);
-  }
-  prefs.end();
-}
-
 void setClock(uint32_t now) {
   int64_t by = (int64_t)now - time(nullptr);
   timeval tv = { (time_t)now, 0 };
@@ -789,7 +926,7 @@ void setClock(uint32_t now) {
   lastDoneAt += by;
   runStartAt += by;
   if (lastAt != 0 && !clockSet(lastAt)) lastAt += by;
-  shiftBackup(by);
+  shiftPast(by);
   if (!local && (!toShare || clockSet(startAt))) return;   // a finished one's are already right
   startAt += by;
   if (toShare) finishAt += by;
@@ -814,41 +951,19 @@ std::string marksText() {
   return text;
 }
 
-// The finished session about to go: kept once more, for Reopen last session
-void backupShared() {
-  if (!toShare || shareMarks.empty()) return;
-  Preferences prefs;
-  prefs.begin("clicker");
-  prefs.putString("bId", localId);
-  prefs.putString("bPage", sharePage.c_str());
-  prefs.putString("bMarks", shareMarks.c_str());
-  prefs.putLong64("bStart", startAt);
-  prefs.putLong64("bFinish", finishAt);
-  prefs.end();
-  haveBackup = true;
-}
-
-// The backup as the finished session, ready to share again
-void restoreBackup() {
-  Preferences prefs;
-  prefs.begin("clicker", true);
-  std::string id = prefs.getString("bId", "").c_str(), page = prefs.getString("bPage", "").c_str(), text = prefs.getString("bMarks", "").c_str();
-  int64_t start = prefs.getLong64("bStart", 0), finish = prefs.getLong64("bFinish", 0);
-  prefs.end();
-  if (text.empty() || page.empty()) return;
-  strncpy(localId, id.c_str(), sizeof(localId) - 1);
-  startAt = start;
-  finished(page.c_str(), text, finish);
-}
-
-void finished(const char* page, const std::string& text, int64_t at) {
-  if (toShare && !(sharePage == page && shareMarks == text)) backupShared();
-  finishAt = lastAt = at;
-  local = false;
-  toShare = true;
-  shared = false;
-  sharePage = page;
+// A finished one from before, on the tag and ready to share again
+void showPast(size_t i) {
+  Past p = past[i];
+  std::string text = readBlob("t" + p.id);
+  if (text.empty()) return;
+  strncpy(localId, p.id.c_str(), sizeof(localId) - 1);
+  startAt = p.head.start;
+  finishAt = p.head.finish;
+  sharePage = p.head.page;
   shareMarks = text;
+  shared = p.head.shared;
+  tagPart = 0;
+  toShare = true;
   shareTries = 0;
   homeOpen = false;
   tagOk = false;
@@ -856,8 +971,23 @@ void finished(const char* page, const std::string& text, int64_t at) {
   saveLocal();
 }
 
+void finished(const char* page, const std::string& text, int64_t at) {
+  finishAt = lastAt = at;
+  local = false;
+  toShare = true;
+  shared = false;
+  sharePage = page;
+  shareMarks = text;
+  tagPart = 0;
+  shareTries = 0;
+  homeOpen = false;
+  tagOk = false;
+  tagTriedAt = 0;
+  keepShared(true);
+  saveLocal();
+}
+
 void startLocal(int app) {
-  backupShared();
   localApp = app;
   kind = app == OUTSIDE ? TRAD : BOULDER;
   cleanSlate();
@@ -901,6 +1031,38 @@ std::string codeOf(int64_t finish, uint32_t since, const std::string& text) {
 
 std::string shareCode() { return codeOf(finishAt, minutesSince(), shareMarks); }
 
+// The marks in pieces the tag has room for, split between marks
+std::vector<std::string> tagParts() {
+  std::vector<std::string> parts;
+  size_t from = 0;
+  while (shareMarks.size() - from > TAG_MAX) {
+    size_t dash = shareMarks.rfind('-', from + TAG_MAX);
+    parts.push_back(shareMarks.substr(from, dash - from));
+    from = dash + 1;
+  }
+  parts.push_back(shareMarks.substr(from));
+  return parts;
+}
+
+// As shareCode(), or for a part with p<part>-<parts>-<marks in all>. before its marks
+std::string tagCode() {
+  std::vector<std::string> parts = tagParts();
+  if (parts.size() == 1) return shareCode();
+  if (tagPart >= parts.size()) tagPart = 0;
+  char which[24];
+  snprintf(which, sizeof(which), "p%d-%d-%d.", tagPart + 1, (int)parts.size(), (int)std::count(shareMarks.begin(), shareMarks.end(), '-') + 1);
+  return codeOf(finishAt, minutesSince(), which + parts[tagPart]);
+}
+
+// Written once the dial has rested, as it holds everything up
+void turnPart(int dir) {
+  int n = tagParts().size();
+  if (n == 1) return;
+  tagPart = (tagPart + dir + n) % n;
+  tagOk = false;
+  tagTriedAt = millis() - 2600;
+}
+
 // The tag as it should be: the session to share, or the apps' address, which is written
 // once so that one put there by phone stays
 void writeNfc() {
@@ -912,7 +1074,7 @@ void writeNfc() {
   prefs.begin("clicker");
   String on = prefs.getString("nfc", "");
   if (toShare) {
-    tagOk = putLink("multi-pitch.com/training/tracker/#" + sharePage + "=" + shareCode());
+    tagOk = putLink("multi-pitch.com/training/tracker/#" + sharePage + "=" + tagCode());
     if (tagOk && on != "session") prefs.putString("nfc", "session");
   } else if (on != NFC_URL) {
     tagOk = putLink(NFC_URL);
@@ -943,10 +1105,18 @@ void loadLocal() {
   uint8_t kept = prefs.getUChar("lRun", 0);
   int64_t seen = prefs.getLong64("lSeen", 0), now = time(nullptr);
   lastAt = prefs.getLong64("lLast", 0);
-  haveBackup = prefs.isKey("bMarks");
+  loadPast();
+  if (prefs.isKey("bMarks")) {                           // firmware 1.2's
+    PastHead head = {};
+    strncpy(head.page, prefs.getString("bPage", "").c_str(), sizeof(head.page) - 1);
+    head.start = prefs.getLong64("bStart", 0);
+    head.finish = prefs.getLong64("bFinish", 0);
+    std::string text = prefs.getString("bMarks", "").c_str();
+    if (!text.empty()) keepPast(prefs.getString("bId", "").c_str(), head, &text);
+  }
   if (now < seen) {                                      // moved once: this can run twice in a wake
     if (lastAt != 0 && !clockSet(lastAt)) lastAt += now - seen;
-    shiftBackup(now - seen);
+    shiftPast(now - seen);
     prefs.putLong64("lLast", lastAt);
     prefs.putLong64("lSeen", now);
   }
@@ -956,7 +1126,8 @@ void loadLocal() {
   strncpy(localId, prefs.getString("lId", "").c_str(), sizeof(localId) - 1);
   startAt = prefs.getLong64("lStart", 0);
   finishAt = prefs.getLong64("lFinish", 0);
-  shareMarks = prefs.getString("lMarks", "").c_str();
+  bool old = prefs.isKey("lMarks") || prefs.isKey("lLog");
+  shareMarks = prefs.isKey("lMarks") ? std::string(prefs.getString("lMarks", "").c_str()) : kept == 2 ? readBlob(std::string("t") + localId) : "";
   sharePage = prefs.getString("lPage", APPS[localApp].page).c_str();
   shared = prefs.getBool("lShared", false);
   // the older firmware's has no kind, and its marks as text: that one is over
@@ -969,14 +1140,19 @@ void loadLocal() {
   int64_t by = now < seen && !dated ? now - seen : 0;
   startAt += by;
   finishAt += by;
-  toShare = kept == 2;
+  toShare = kept == 2 && !shareMarks.empty();
   local = kept == 1;
   if (local) {
     std::string log(prefs.getBytesLength("lLog"), 0);
     if (!log.empty()) prefs.getBytes("lLog", &log[0], log.size());
-    for (size_t at = 0; at + MARK_KEPT <= log.size(); at += MARK_KEPT) {
+    else for (size_t b = 0; b < BLOCKS; b++) {
+      std::string block = readBlob("m" + std::to_string(b));
+      log += block;
+      if (block.size() < BLOCK * sizeof(Mark)) break;
+    }
+    for (size_t at = 0; at + sizeof(Mark) <= log.size(); at += sizeof(Mark)) {
       Mark m = {};
-      memcpy(&m, &log[at], MARK_KEPT);
+      memcpy(&m, &log[at], sizeof(Mark));
       m.at += by;
       if (m.ladder > TRAD || m.system >= KINDS_OF[m.ladder].count || m.row >= gradesOf(m.ladder, m.system).size()) continue;
       marks.push_back(m);
@@ -986,7 +1162,8 @@ void loadLocal() {
     for (const Mark& m : marks) if (!(m.style & UNDONE)) { lastDone = markName(m); lastDoneAt = m.at; }
   }
   prefs.end();
-  if (by != 0) saveLocal();
+  if (old && toShare) keepShared(true);
+  if (by != 0 || old) saveLocal();
 }
 
 void sleepNow();
@@ -1166,14 +1343,23 @@ void drawShare() {
   drawHeader(shared ? "On your phone" : !nfcFound || tagOk ? "Saved" : "Saving...");
   const char* help[] = { "Tap phone to back", "for NFC upload, or", "use Bluetooth" };
   oled.setTextColor(SSD1306_WHITE);
-  for (int i = 0; i < 3; i++) centred(help[i], 13 + i * 9, 1);
+  int parts = tagParts().size();
+  if (parts > 1) {
+    centred(help[0], 13, 1);
+    centred(("Part " + std::to_string(tagPart + 1) + " of " + std::to_string(parts)).c_str(), 22, 1);
+    centred("or use Bluetooth", 31, 1);
+    oled.fillTriangle(12, 25, 15, 22, 15, 28, SSD1306_WHITE);
+    oled.fillTriangle(115, 25, 112, 22, 112, 28, SSD1306_WHITE);
+  } else for (int i = 0; i < 3; i++) centred(help[i], 13 + i * 9, 1);
   drawButton("Next", 43, 46, true);
 }
 
-const char* sharedName() {
-  for (const App& app : APPS) if (sharePage == app.page) return app.name;
+const char* pageName(const std::string& page) {
+  for (const App& app : APPS) if (page == app.page) return app.name;
   return "Clicker";
 }
+
+const char* sharedName() { return pageName(sharePage); }
 
 // the shared marks, as w60-r60-n5 or tV3-fV3-bV4, a piece at a time
 std::vector<std::string> sharedPieces() {
@@ -1202,7 +1388,7 @@ int keyRank(const std::string& key) {
   static const std::pair<int, int> keyed[] = { { BOULDER, 0 }, { BOULDER, 2 }, { SPORT, 0 }, { TRAD, 0 } };
   int base = 0;
   for (const auto& ks : keyed) {
-    std::vector<Grade> all = gradesOf(ks.first, ks.second);
+    const std::vector<Grade>& all = gradesOf(ks.first, ks.second);
     for (size_t i = 0; i < all.size(); i++) if (all[i].key == key) return base + i;
     base += 100;
   }
@@ -1229,7 +1415,7 @@ std::vector<Column> gradeColumns() {
   for (size_t i = 0; i < cols.size(); i++) {
     if (i > 0 && cols[i].rank / 100 == cols[i - 1].rank / 100) {
       int k = cols[i].rank / 100;
-      std::vector<Grade> all = gradesOf(k == 3 ? TRAD : k == 2 ? SPORT : BOULDER, k == 1 ? 2 : 0);
+      const std::vector<Grade>& all = gradesOf(k == 3 ? TRAD : k == 2 ? SPORT : BOULDER, k == 1 ? 2 : 0);
       for (int r = cols[i - 1].rank + 1; r < cols[i].rank; r++) out.push_back({ r, all[r % 100].key, 0, 0 });
     }
     out.push_back(cols[i]);
@@ -1329,9 +1515,25 @@ void drawList(const char* head, int count, int at, Line (*line)(int), bool onVal
   }
 }
 
-// the apps, then the last session once there has been one
-int homeCount() { return APP_COUNT + (toShare || haveBackup ? 1 : 0); }
-Line homeLine(int i) { return { i < APP_COUNT ? APPS[i].name : "Reopen last session", "", false }; }
+// the apps, then the finished sessions once there are any
+int homeCount() { return APP_COUNT + std::min<int>(past.size(), 2); }
+Line homeLine(int i) { return { i < APP_COUNT ? APPS[i].name : i == APP_COUNT ? "Reopen last session" : "Past sessions", "", false }; }
+
+// latest first, then the way out: "Gym 28 Dec" and how long, or how long ago if it never had the date
+Line pastLine(int i) {
+  if (i == (int)past.size()) return { "Close menu", "", false };
+  const PastHead& head = past[i].head;
+  std::string name = pageName(head.page), when = ago(head.finish);
+  if (clockSet(head.start)) {
+    time_t at = head.start;
+    char day[8];
+    strftime(day, sizeof(day), "%e %b", gmtime(&at));
+    when = day[0] == ' ' ? day + 1 : day;
+  }
+  Line l = { name + " " + when, minutesText(std::max<int64_t>(0, (head.finish - head.start + 30) / 60)), false };
+  if (l.left.size() + l.right.size() > 20) l.right.clear();
+  return l;
+}
 
 Line menuLine(int i) {
   bool graded = gradeType > 0;
@@ -1501,6 +1703,7 @@ void markGood() {
   if (done) return;
   done = true;
   esp_ota_mark_app_valid_cancel_rollback();
+  dropOldLog();
 }
 
 enum Upd { U_JOIN, U_SCAN, U_NETS, U_WPS, U_KEYS, U_CHECK, U_ASK, U_LOAD, U_DONE };
@@ -1931,6 +2134,7 @@ void draw() {
   else if (screen == KINDS)   drawList("Climbing type", kindCount(), menuPos, kindLine);
   else if (screen == SYSTEMS) drawList("Grade type", KINDS_OF[kind].count, menuPos, systemLine);
   else if (screen == HISTORY) drawList("Undo", marks.size() + 1, menuPos, historyLine);
+  else if (screen == PAST)    drawList("Past sessions", past.size() + 1, menuPos, pastLine);
   else if (screen == STATS)   drawStats();
   else if (screen == UPDATE)  drawUpdate();
   else                        drawAsk();
@@ -2007,15 +2211,6 @@ void markBeep(int style) {
   else beep(4000, style == FLASH ? 120 : 40);
 }
 
-// what is marked on the tag, at most
-bool roomFor(const std::string& key) {
-  size_t used = key.size() + 2;
-  for (const Mark& m : marks) if (!(m.style & UNDONE)) used += gradeOf(m).key.size() + 2;
-  if (used <= MARKS_MAX) return true;
-  showToast("Full");
-  return false;
-}
-
 void remember(int ladder, int row, int style) {
   Mark m = {};
   m.at = nowS();
@@ -2034,7 +2229,6 @@ void mark(int style) {
   if (!local) return;
   int at = rowAt();
   if (marks.size() >= OWN_MAX) { showToast("Full"); return; }
-  if (!roomFor(grades[at].key)) return;
   remember(kind, at, style);
   markBeep(style);
 }
@@ -2042,7 +2236,6 @@ void mark(int style) {
 // From the undo list: takes one back, or puts it back
 void toggleMark(Mark& m) {
   bool undo = !(m.style & UNDONE);
-  if (!undo && !roomFor(gradeOf(m).key)) return;
   m.style ^= UNDONE;
   didLast(gradeOf(m).label + (undo ? " Undo" : " Redo"));
   beep(undo ? 2000 : 4000, 40);
@@ -2109,7 +2302,6 @@ void finishTimer() {
   closeTimer();
   if (app != TABATA) return;
   if (done <= 0) { showToast("Nothing logged"); return; }
-  backupShared();                          // before its id and start go
   toShare = false;
   newId();
   startAt = runStartAt;
@@ -2202,7 +2394,6 @@ void openApp(int app) {
 
 // the finished one off the tag, kept or not by a phone
 void clearShared() {
-  backupShared();
   toShare = shared = false;
   shareMarks.clear();
   tagOk = false;
@@ -2210,10 +2401,9 @@ void clearShared() {
   saveLocal();
 }
 
-// The finished one running again from its marks, on the grade last climbed. Backed up as it
-// was, so discarding it doesn't lose it
+// The finished one running again from its marks, on the grade last climbed. It stays in the
+// log as it was till finished again, so discarding it doesn't lose it
 void reopenShared() {
-  backupShared();
   // the clock lost since: on from now, as loadLocal() does
   int64_t now = time(nullptr);
   if (clockSet(startAt) && !clockSet(now)) { startAt += now - finishAt; finishAt = now; }
@@ -2225,7 +2415,7 @@ void reopenShared() {
     if (!style) continue;
     std::string key = p.substr(1);
     for (const auto& ks : keyed) {
-      std::vector<Grade> all = gradesOf(ks[0], ks[1]);
+      const std::vector<Grade>& all = gradesOf(ks[0], ks[1]);
       auto at = std::find_if(all.begin(), all.end(), [&](const Grade& g) { return g.key == key; });
       if (at == all.end()) continue;
       Mark m = {};
@@ -2259,17 +2449,16 @@ void reopenShared() {
 
 // A tabata can't run on, so it comes back to share
 void reopenLast() {
-  if (!toShare) restoreBackup();
-  if (!toShare) return;
+  if (past.empty()) return;
   homePos = 0;
-  homeOpen = false;
-  if (sharePage != "tabata") reopenShared();
+  showPast(0);
+  if (toShare && sharePage != "tabata") reopenShared();
 }
 
 void answered(bool yes) {
   screen = MAIN;
   if (question == Q_CLEAR) {
-    if (yes) reopenLast();
+    if (yes && sharePage != "tabata") reopenShared();
     else { clearShared(); homeOpen = true; }
     return;
   }
@@ -2319,6 +2508,7 @@ int listCount() {
     case SYSTEMS: return KINDS_OF[kind].count;
     case HISTORY: return marks.size() + 1;
     case RESUME:  return 2;
+    case PAST:    return past.size() + 1;
     default:      return 0;
   }
 }
@@ -2328,6 +2518,7 @@ void onStep(int dir) {
   else if (screen == MAIN) {
     switch (view()) {
       case V_LADDER: moveLadder(dir); break;
+      case V_SHARE:  turnPart(dir); break;
       case V_HOME:   homePos = (homePos + dir + homeCount()) % homeCount(); break;
       default: break;
     }
@@ -2350,7 +2541,8 @@ void onShortPress() {
         case V_LADDER: mark(TICK); break;
         case V_TIMER: pressTimer(); break;
         case V_HOME:
-          if (homePos >= APP_COUNT) { reopenLast(); break; }
+          if (homePos == APP_COUNT) { reopenLast(); break; }
+          if (homePos > APP_COUNT) { menuPos = 0; screen = PAST; break; }
           pendingApp = homePos;
           // a timer leaves nothing behind
           if (toShare && !shared && homePos != TIMER) ask(Q_REPLACE);
@@ -2367,6 +2559,10 @@ void onShortPress() {
     case HISTORY:
       if (menuPos >= (int)marks.size()) screen = MAIN;
       else toggleMark(marks[marks.size() - 1 - menuPos]);
+      break;
+    case PAST:
+      screen = MAIN;
+      if (menuPos < (int)past.size()) showPast(menuPos);
       break;
     case ASK:     answered(confirmPos == 1); break;
     case RESUME:
@@ -2466,7 +2662,7 @@ void pollLock() {
 }
 
 // In the serial monitor, the inputs by letter: left, right, press, hold, flash, x a fall,
-// z sleep, and t the time as if from a phone. Anything else reports.
+// z sleep, d the screen, and t the time as if from a phone. Anything else reports.
 void typed(char key) {
   lastInput = millis();
   dirty = true;
@@ -2478,6 +2674,16 @@ void typed(char key) {
     case 'f': pressFlash(); break;
     case 'x': pressFall(); break;
     case 'z': powerOff(); break;
+    case 'd':
+      Serial.setTxTimeoutMs(200);
+      draw();
+      for (int y = 0; y < 64; y += 2) {                  // two rows to a line
+        for (int x = 0; x < 128; x++) Serial.print(" '.:"[oled.getPixel(x, y) | oled.getPixel(x, y + 1) << 1]);
+        Serial.println();
+      }
+      Serial.println("Done");
+      Serial.setTxTimeoutMs(0);
+      break;
     case 't': setClock(Serial.parseInt()); break;
     case '\r': case '\n': break;
     default:
@@ -2485,6 +2691,11 @@ void typed(char key) {
       report();
       Serial.printf("Screen %d, %s, up %lu s, woken by %d, clock %lld, start %lld, marks %s\n", screen, local ? "local" : toShare ? "to share" : "idle",
         millis() / 1000, esp_sleep_get_wakeup_cause(), (long long)time(nullptr), (long long)startAt, local ? marksText().c_str() : shareMarks.c_str());
+      {
+        nvs_stats_t used = {};
+        nvs_get_stats("spiffs", &used);
+        Serial.printf("%u past sessions, log %u of %u used, heap %u, least %u\n", past.size(), used.used_entries, used.total_entries, ESP.getFreeHeap(), ESP.getMinFreeHeap());
+      }
       if (nfcFound) {
         Serial.printf("%lu tag retries\nTag %s: ", tagRetries, tagOk ? "ok" : "not ok");
         for (int at = 0; at < 1008; at += 16) {
@@ -2607,10 +2818,11 @@ void setup() {
 
 void loop() {
   static bool wasConnected = false;
-  if (wasConnected && !connected) { linked = false; dirty = true; }
+  if (wasConnected && !connected) { linked = false; txQueue.clear(); txAt = 0; dirty = true; }
   wasConnected = connected;
 
   pollRx();
+  pollTx();
   pollTimer();
   pollTag();
   pollShare();

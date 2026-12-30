@@ -2371,6 +2371,49 @@ describe('Training apps', function () {
             cy.get('body').should('have.attr', 'data-state', 'idle');
         });
 
+        it('takes 999 climbs, the most the clicker keeps in a session', () => {
+            const marks = Array.from({ length: 999 }, (_, i) => ['tV3', 'bV4', 'fV5', 't6a+'][i % 4]).join('-');
+            connected([{ t: 'session', a: 'boulder', c: '0000fc.' + at + '.300.00000.' + marks }, { t: 'doing', a: '' }]);
+            cy.get('#saveTracked').click();
+            saved('boulderLog', (log) => {
+                expect(log[0].climbs).to.have.length(500);
+                expect(log[0].sport).to.have.length(249);
+                expect(log[0].falls).to.deep.equal({ V5: 250 });
+            });
+        });
+
+        it('puts a session too long for the tag together from its parts, a tap each, in any order', () => {
+            const part = (k, marks, id = 'abc777') => cy.window().then((win) => { win.location.hash = '#boulder=' + id + '.' + at + '.90.00000.p' + k + '-3-5.' + marks; });
+            cy.visit(trackerUrl + '#boulder=abc776.' + at + '.60.00000.tV1');
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+            part(1, 'tV3-fV4');
+            cy.get('body').should('have.attr', 'data-state', 'parts');
+            cy.get('#trackedParts').should('have.text', '1 of 3 parts · 2 next');
+            cy.get('#saveTracked').should('not.be.visible');
+            part(3, 'bV5');
+            part(3, 'bV5');
+            cy.get('#trackedParts').should('have.text', '2 of 3 parts · 2 next');
+            // a tap can open a tab of its own
+            cy.visit(appUrl + '/training/');
+            cy.visit(trackerUrl + '#boulder=abc777.' + at + '.90.00000.p2-3-5.tV4-t6a+');
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+            cy.get('#saveTracked').click();
+            saved('boulderLog', (log, win) => {
+                expect(log[0]).to.deep.include({ climbs: ['V3', 'V4', 'V5'], sport: ['6a+'], falls: { V4: 1 }, minutes: 90, ascents: { V3: ['tick'], V4: ['fall', 'tick'], V5: ['flash'], '6a+': ['tick'] } });
+                expect(win.localStorage.getItem('trackerParts')).to.equal(null);
+            });
+            // one of them again
+            part(1, 'tV3-fV4');
+            cy.location('hash').should('equal', '');
+            cy.get('body').should('have.attr', 'data-state', 'finished').and('have.attr', 'data-logged');
+            // another begun, then dropped
+            part(2, 'tV2', 'abc778');
+            cy.get('#trackedParts').should('have.text', '1 of 3 parts · 1 next');
+            cy.get('#discardParts').click();
+            cy.get('#discardParts').should('contain', 'SURE?').click();
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+        });
+
         it('only ever sends the time and what has arrived', () => {
             connected([{ t: 'session', a: 'boulder', c: '0000fe.' + at + '.90.00000.tV3' }, { t: 'doing', a: '' }]);
             cy.get('#saveTracked').should('be.visible');
