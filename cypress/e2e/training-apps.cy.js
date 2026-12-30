@@ -2409,12 +2409,95 @@ describe('Training apps', function () {
             // another begun, then dropped
             part(2, 'tV2', 'abc778');
             cy.get('#trackedParts').should('have.text', '1 of 3 parts · 1 next');
-            cy.get('#discardParts').click();
-            cy.get('#discardParts').should('contain', 'SURE?').click();
+            cy.get('#discardTracked').click();
+            cy.get('#discardTracked').should('contain', 'SURE?').click();
             cy.get('body').should('have.attr', 'data-state', 'finished');
         });
 
-        it('only ever sends the time and what has arrived', () => {
+        it('lists the sessions kept on the clicker, imports one with a note, and removes one once confirmed', () => {
+            const kept = [{ a: 'tabata', c: '00000c.' + (at + 7200) + '.40.00000.w60-r30-n12-l1050', n: 0, f: 0 },
+                { a: 'boulder', c: '00000b.' + at + '.90.00000.', n: 2, f: 1 }, { a: 'trad', c: '00000a.' + (at - 86400) + '.60.00000.', n: 1, f: 0 }];
+            const live = { t: 'session', live: 1, v: 3, a: 'boulder', c: '00000d.' + (at + 9000) + '.5.00000.tV1' };
+            connected([live, { t: 'doing', a: 'boulder' }, { t: 'list', s: kept }], (win) => {
+                win.localStorage.setItem('tradLog', JSON.stringify([{ id: 5, date: '2026-11-30', clicker: '00000a', climbs: ['VS'], start: (at - 86400) * 1000, finish: (at - 82800) * 1000, title: 'Stanage' }]));
+            });
+            const row = (n) => cy.get('#clickerList .log-entry').eq(n);
+            cy.get('#clickerList .log-entry').should('have.length', 3);
+            row(0).should('contain', 'Tabata').and('contain', '12 reps').and('not.contain', 'Imported');
+            row(1).should('contain', 'Gym').and('contain', '2 climbs').and('contain', '1 fall');
+            row(2).should('contain', 'Stanage').and('contain', 'Imported').find('[data-action="importKept"]').should('not.exist');
+            row(1).find('summary').click();
+            row(1).find('[data-action="importKept"]').click();
+            cy.window().should((win) => expect(win.toClicker.pop()).to.deep.equal({ t: 'get', id: '00000b' }));
+            says({ t: 'session', past: 1, a: 'boulder', c: kept[1].c + 'tV3-fV4-bV4' });
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+            cy.get('#sessionTitle').type('Slabs');
+            // a climb ticked on the clicker meanwhile doesn't take its place
+            says(Object.assign({}, live, { v: 4 }));
+            cy.get('#sessionTitle').should('have.value', 'Slabs');
+            cy.get('#saveTracked').click();
+            saved('boulderLog', (log) => expect(log[0]).to.deep.include({ clicker: '00000b', climbs: ['V3', 'V4'], falls: { V4: 1 }, title: 'Slabs' }));
+            row(1).should('contain', 'Slabs').and('contain', 'Imported');
+            // the tabata, picked and dropped, then imported
+            const pick = () => { row(0).find('summary').click(); row(0).find('[data-action="importKept"]').click(); says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c }); };
+            pick();
+            cy.get('#saveTracked').should('have.text', 'SAVE TO TABATA');
+            cy.get('#discardTracked').click();
+            cy.get('#discardTracked').click();
+            cy.get('body').should('have.attr', 'data-state', 'live');
+            cy.window().then((win) => win.importKept({ dataset: { id: '00000c' } }));
+            says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c });
+            cy.get('#saveTracked').click();
+            saved('tabataLog', (log) => expect(log[0]).to.deep.include({ clicker: '00000c', work: 60, rest: 30, reps: 12, seconds: 1050 }));
+            // removed only by REMOVE in the toast, and gone once the clicker says so
+            row(2).find('summary').click();
+            row(2).find('.icon-trash').click();
+            cy.tick(100);
+            cy.get('.toast.danger .toast-reject').click();
+            cy.window().should((win) => expect(win.toClicker.some((message) => message.t === 'remove')).to.equal(false));
+            cy.tick(1000);
+            row(2).find('.icon-trash').click();
+            cy.tick(100);
+            cy.get('.toast.danger .toast-confirm').should('have.text', 'REMOVE').click();
+            cy.window().should((win) => expect(win.toClicker.pop()).to.deep.equal({ t: 'remove', id: '00000a' }));
+            says({ t: 'list', s: kept.slice(0, 2) });
+            cy.get('#clickerList .log-entry').should('have.length', 2);
+            saved('tradLog', (log) => expect(log).to.have.length(1));
+            cy.get('#clickerSwitch').uncheck({ force: true });
+            cy.get('#clickerKept').should('not.be.visible');
+        });
+
+        it('is given the code on a new clicker, once, and is known by its key after', () => {
+            cy.visit(trackerUrl, { onBeforeLoad: (win) => fakeClicker(win, () => [{ t: 'pair' }]) });
+            cy.get('#clickerCode').should('not.be.visible');
+            cy.get('#clickerSwitch').check({ force: true });
+            cy.get('#clickerStatusText').should('have.text', "Enter the clicker's code");
+            cy.get('#clickerCode').should('be.visible').and('be.focused').type('12x3');
+            cy.window().should((win) => expect(win.toClicker.map((message) => message.t)).to.deep.equal(['hi']));
+            cy.get('#clickerCode').type('4').should('be.disabled');
+            says({ t: 'pair', wrong: 1 });
+            cy.get('#clickerCode').should('have.value', '').and('have.attr', 'aria-invalid', 'true');
+            cy.get('#clickerCode').type('0567');
+            cy.window().should((win) => {
+                let [hi, first, second] = win.toClicker;
+                expect(hi.key).to.match(/^[0-9a-f]{16}$/);
+                expect(win.localStorage.getItem('clickerKey')).to.equal(hi.key);
+                expect(first).to.include({ t: 'pair', code: '1234', key: hi.key });
+                expect(second).to.include({ t: 'pair', code: '0567', key: hi.key, now: hi.now });
+            });
+            says({ t: 'hello' });
+            cy.get('#clickerStatusText').should('have.text', 'Clicker connected');
+            cy.get('#clickerCode').should('not.be.visible');
+            // turned away on the clicker, it isn't tried again
+            cy.get('#clickerSwitch').uncheck({ force: true });
+            cy.get('#clickerSwitch').check({ force: true });
+            cy.get('#clickerCode').should('be.visible');
+            cy.window().then((win) => win.clickerDevice.gatt.disconnect());
+            cy.get('#clickerStatusText').should('have.text', 'Clicker not connected');
+            cy.get('#clickerSwitch').should('not.be.checked');
+        });
+
+        it('sends only the time and what has arrived unless asked', () => {
             connected([{ t: 'session', a: 'boulder', c: '0000fe.' + at + '.90.00000.tV3' }, { t: 'doing', a: '' }]);
             cy.get('#saveTracked').should('be.visible');
             cy.window().should((win) => expect([...new Set(win.toClicker.map((message) => message.t))].sort()).to.deep.equal(['got', 'hi']));

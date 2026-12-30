@@ -2,6 +2,14 @@
 .tracker-link {
     margin-top: var(--s5);
 }
+#clickerCode {
+    width: 96px;
+    margin: var(--s3) auto 0;
+    text-align: center;
+}
+#clickerCode:not([hidden]) {
+    display: block;
+}
 #trackedName {
     margin: 0;
     font-size: var(--t-xl);
@@ -28,9 +36,21 @@
 [data-state="idle"] #trackedBar,
 [data-state="timer"] #trackedWhen,
 body:not([data-state="live"], [data-state="finished"]) #trackedCharts,
-body:not([data-state="parts"]) :is(#discardParts, #trackedParts),
+body:not([data-state="parts"]) #trackedParts,
+body:not([data-state="parts"], [data-picked]) #discardTracked,
 body:not([data-state="finished"]) #saveTracked,
 [data-logged] #saveTracked,
 body:not([data-logged]) #trackedExport {
     display: none;
+}
+#clickerKept {
+    margin-top: var(--s6);
+}
+#clickerList .link-button {
+    padding: 0 var(--s3);
+}
+.kept-imported {
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+    white-space: nowrap;
 }

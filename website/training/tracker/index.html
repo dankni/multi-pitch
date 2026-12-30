@@ -28,6 +28,7 @@
 	<script src="/training/common/grades.js" ></script>
 	<script src="/training/common/ukc.js" ></script>
 	<script src="/training/common/charts.js" ></script>
+	<script src="/training/common/apps.js" ></script>
 	<script src="/training/tracker/clicker.js" ></script>
 	<script src="/training/tracker/main.js" ></script>
     <title>Tracker</title>
@@ -38,7 +39,7 @@
 		<h1>Tracker</h1>
 	</nav>
 
-	<button class="secondary" id="discardParts" data-action="discardParts"><i class="demo-icon icon-cancel"></i>DISCARD</button>
+	<button class="secondary" id="discardTracked" data-action="discardTracked"><i class="demo-icon icon-cancel"></i>DISCARD</button>
 
 	<div class="holder">
 		<div class="watch-line tracker-link">
@@ -46,6 +47,7 @@
 				<input type="checkbox" id="clickerSwitch" data-change="switchClicker" />
 				<span class="label-content" id="clickerStatusText" role="status">Clicker not connected</span>
 			</label>
+			<input type="text" class="field" id="clickerCode" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Code" aria-label="Code" data-input="typeClickerCode" hidden />
 		</div>
 
 		<div class="panel session-bar" id="trackedBar">
@@ -60,6 +62,11 @@
 		<div class="button-row" id="trackedExport">
 			<button type="button" class="quiet" id="shareTracked" data-action="shareTracked">SHARE CSV</button>
 			<button type="button" class="quiet" id="downloadTracked" data-action="downloadTracked">DOWNLOAD CSV</button>
+		</div>
+
+		<div id="clickerKept" hidden>
+			<h2 class="log-heading">On the clicker</h2>
+			<div id="clickerList"></div>
 		</div>
 	</div>
 

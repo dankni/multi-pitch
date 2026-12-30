@@ -1,5 +1,5 @@
-/* The Tracker: what is on the clicker (hardware/clicker), one way. Over Bluetooth it
-   follows the session under way; a finished one comes that way or off the clicker's
+/* The Tracker: what is on the clicker (hardware/clicker). Over Bluetooth it follows the
+   session under way and lists those kept there, to import or remove; a finished one comes that way or off the clicker's
    NFC tag, as a link:
      /training/tracker/#boulder=<its id>.<start in seconds, or 0>.<minutes long>.<minutes since>.<marks>
    With no start the clicker never had the time, so the finish is so long before now.
@@ -24,9 +24,12 @@ var trackerStyles = { "t" : "tick", "b" : "flash", "f" : "fall" };
 var trackerKinds = { "boulder" : "Bouldering", "sport" : "Sport", "trad" : "Trad" };
 
 /* { a : the app, c : the code above, at : when it came, live, saved : its trackerMark()
-   when last saved to a log, notes : { rating, comment, title } put in since } */
+   when last saved to a log, notes : { rating, comment, title } put in since,
+   picked : imported from the list, so kept up till saved or discarded } */
 var tracked = null;
 var clickerDoing = "";   // the app open on the clicker while connected, or "timer"
+var clickerLive = null;   // the session under way there, { a, c }
+var clickerKept = null;   // those kept there while connected, as its list has them
 var trackerWidth = 0;    // what the charts were drawn at
 
 function keepTracked(){
@@ -103,7 +106,12 @@ function isLogged(from, read){
     if(kept === undefined || kept.live === true){ return false; }   // live: saved part way by v185.29 or before
     if(from.saved !== undefined){ return from.saved === trackerMark(from.c); }
     // saved before this app, or on another device
-    return Boolean(read.tabata) || !(read.finish - read.start > kept.finish - kept.start && read.marks.length > markTotal(kept));
+    return hasAll(kept, read, read.tabata ? 0 : read.marks.length);
+}
+
+// The logged one is all of it, not from before it was re-opened on the clicker
+function hasAll(kept, read, marks){
+    return Boolean(read.tabata) || !(read.finish - read.start > kept.finish - kept.start && marks > markTotal(kept));
 }
 
 // false if it can't be read
@@ -165,9 +173,16 @@ function takePart(a, c){
     return true;
 }
 
-function discardParts(){
-    confirmReset("discardParts", true, () => {
-        localStorage.removeItem(trackerPartsKey);
+// The parts so far, or one picked from the clicker's list
+function discardTracked(){
+    confirmReset("discardTracked", true, () => {
+        if(document.body.dataset.state === "parts"){
+            localStorage.removeItem(trackerPartsKey);
+        } else {
+            tracked = null;
+            keepTracked();
+            if(clickerLive !== null){ takeTracked(clickerLive.a, clickerLive.c, true); }
+        }
         drawTracked();
     });
 }
@@ -191,6 +206,20 @@ function onClicker(message){
     if(message.t === "session"){
         let live = message.live === 1;
         let c = String(message.c);
+        if(live){ clickerLive = { "a" : message.a, "c" : c }; }
+        if(message.past === 1){
+            if(takeTracked(message.a, c, false)){
+                tracked.picked = true;
+                keepTracked();
+                drawTracked();
+                window.scrollTo(0, 0);
+            }
+            return;
+        }
+        if(isPicked()){
+            clickerLink.send(Object.assign({ "t" : "got", "id" : c.split(".")[0], "ok" : live ? 1 : 0 }, live ? { "v" : message.v } : {}));
+            return;
+        }
         if(!takeTracked(message.a, c, live)){
             clickerLink.send({ "t" : "got", "id" : c.split(".")[0], "ok" : 0 });
         } else if(live){
@@ -201,18 +230,67 @@ function onClicker(message){
         }
     } else if(message.t === "doing"){
         clickerDoing = String(message.a);
+        if(clickerLive !== null && clickerLive.a !== clickerDoing){ clickerLive = null; }
         // discarded there
         if(tracked !== null && tracked.live && tracked.a !== clickerDoing){
             tracked = null;
             keepTracked();
         }
         drawTracked();
+    } else if(message.t === "list" && Array.isArray(message.s)){
+        clickerKept = message.s.map(({ a, c, n, f }) => ({ "a" : a, "c" : String(c), "at" : Date.now(), "live" : true, "sends" : logCount(n), "falls" : logCount(f) }))
+            .filter(kept => readTracked(kept) !== null);
+        drawKept();
     }
 }
 
 function onClickerGone(){
     clickerDoing = "";
+    clickerLive = null;
+    clickerKept = null;
     drawTracked();
+    drawKept();
+}
+
+/* ================= Those kept on the clicker ================= */
+
+// One from the list, not saved yet: nothing else from the clicker takes its place
+function isPicked(){
+    return tracked !== null && tracked.picked === true && !isLogged(tracked, readTracked(tracked));
+}
+
+function drawKept(){
+    let holder = document.getElementById("clickerKept");
+    holder.hidden = clickerKept === null || clickerKept.length === 0;
+    if(holder.hidden){ return; }
+    document.getElementById("clickerList").innerHTML = '<div class="log-list">' + clickerKept.map(kept => {
+        let read = readTracked(kept);
+        let logged = loggedEntry(kept, read);
+        let imported = logged !== undefined && logged.live !== true && hasAll(logged, read, kept.sends + kept.falls);
+        let title = logged !== undefined && typeof logged.title === "string" ? logged.title.slice(0, titleLimit) : "";
+        let done = read.tabata ? plural(read.tabata.reps, "rep") : joinDetail([plural(kept.sends, "climb"), kept.falls > 0 ? plural(kept.falls, "fall") : ""]);
+        let length = sessionLength(read.tabata ? { "minutes" : Math.round(read.tabata.seconds / 60) } : sessionTiming(read));
+        return logEntry({
+            "date" : read.date,
+            "icon" : appIcon(kept.a, "log-app-icon"),
+            "name" : title || trackerApps[kept.a].name,
+            "titled" : title !== "",
+            "summary" : escapeHtml(joinDetail([done, clockTime(read.start), length])),
+            "face" : imported ? '<span class="kept-imported"><i class="demo-icon icon-ok" aria-hidden="true"></i>Imported</span>' : "",
+            "buttons" : (imported ? "" : `<button type="button" class="link-button" data-action="importKept" data-id="${read.clicker}">Import</button>`)
+                + `<button type="button" class="icon-button demo-icon icon-trash" data-action="removeKept" data-id="${read.clicker}" aria-label="Remove session ${logDate(read.date)}"></button>`
+        });
+    }).join("") + "</div>";
+}
+
+function importKept(button){
+    clickerLink.send({ "t" : "get", "id" : button.dataset.id });
+}
+
+function removeKept(button){
+    let id = button.dataset.id;
+    let read = readTracked(clickerKept.find(kept => kept.c.startsWith(id + ".")));
+    confirmToast("Remove the session from " + logDate(read.date) + " from the clicker?", "REMOVE", () => clickerLink.send({ "t" : "remove", "id" : id }));
 }
 
 function trackedFromLink(){
@@ -228,12 +306,14 @@ window.addEventListener("hashchange", trackedFromLink);   // tapped with the app
 
 function drawTracked(){
     let read = tracked === null ? null : readTracked(tracked);
-    let timer = clickerDoing === "tabata" || clickerDoing === "timer";
+    let picked = isPicked();
+    let timer = !picked && (clickerDoing === "tabata" || clickerDoing === "timer");
     let parts = tracked !== null && tracked.live ? null : trackerParts();
     let state = timer ? "timer" : parts !== null ? "parts" : read === null ? "idle" : tracked.live ? "live" : "finished";
     let logged = state === "finished" && isLogged(tracked, read);
     showState(state);
     document.body.toggleAttribute("data-logged", logged);
+    document.body.toggleAttribute("data-picked", picked && state === "finished");
     if(state === "idle"){ return; }
     if(state === "parts"){ drawParts(parts); return; }
     document.getElementById("trackedName").innerText = timer ? "Running " + clickerDoing : trackerApps[tracked.a].name;
@@ -286,6 +366,7 @@ function saveTracked(){
     tracked.notes = undefined;
     keepTracked();
     drawTracked();
+    drawKept();
     if(clickerLink.connected){ answerClicker(true); }
     keepNoteToast();
 }
