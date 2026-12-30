@@ -1,9 +1,4 @@
 /* The Tracker: what is on the clicker. The charts are common/charts.css's and summary.css's */
-#trackerIntro {
-    margin: var(--s4) var(--s4) 0;
-    text-align: center;
-    color: var(--ink-2);
-}
 #trackedExport {
     margin-bottom: var(--s5);
 }

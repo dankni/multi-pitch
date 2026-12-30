@@ -2340,7 +2340,7 @@ describe('Training apps', function () {
             cy.get('.apps a[href="/training/tracker/"]').should('not.exist');
             cy.get('nav .icon-cog').click();
             cy.get('#hiddenApp').type('track');
-            cy.get('.apps li').last().find('a').should('have.attr', 'href', '/training/tracker/').and('contain', 'Tracker').find('svg').should('exist');
+            cy.get('.apps li').last().find('a').should('have.attr', 'href', '/training/tracker/').and('contain', 'Tracker').and('contain', 'Climb Tracker box').find('svg').should('exist');
             cy.request(trackerUrl).its('body').should('contain', 'noindex, nofollow');
         });
 
@@ -2472,7 +2472,6 @@ describe('Training apps', function () {
         it('clears the session on show, asking first if it is not in a log, and it stays cleared', () => {
             const done = { t: 'session', a: 'boulder', c: '0000fe.' + at + '.90.00000.tV3' };
             connected([done, { t: 'doing', a: '' }]);
-            cy.get('#trackerIntro').should('be.visible');
             cy.get('#shareTracked, #downloadTracked').should('not.be.visible');
             cy.get('#clearTracked').click();
             cy.tick(100);
