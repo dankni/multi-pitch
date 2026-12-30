@@ -5,7 +5,7 @@
    With no start the clicker never had the time, so the finish is so long before now.
    One too long for the tag comes in parts, a tap each and in any order, with
    p<part>-<parts>-<marks in all>. before its marks.
-   Marks are joined by -, each t, b (flash) or f (fall) and the climb: tV3-fV3-bV4.
+   Marks are joined by -, each t, b (flash), d (dog) or f (fall) and the climb: tV3-fV3-bV4.
    Tabata's are w60-r60-n20-l2340-g6a: work, rest, reps done, seconds it ran, and
    the grade, if it had one.
 
@@ -21,7 +21,7 @@ var trackerApps = {
     "trad" :    { "name" : "Outside", "log" : "tradLog",    "falls" : "tradTrackFalls" },
     "tabata" :  { "name" : "Tabata",  "log" : "tabataLog" }
 };
-var trackerStyles = { "t" : "tick", "b" : "flash", "f" : "fall" };
+var trackerStyles = { "t" : "tick", "b" : "flash", "d" : "dog", "f" : "fall" };
 var trackerKinds = { "boulder" : "Bouldering", "sport" : "Sport", "trad" : "Trad" };
 
 /* { a : the app, c : the code above, at : when it came, live, saved : its trackerMark()

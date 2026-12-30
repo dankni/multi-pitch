@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>Climb Tracker guide</title>
+<style>
+:root{--bg:#fff;--ink:#1f1f1d;--mute:#6b6a65;--line:#e4e2dc;--card:#f6f5f1;--acc:#2f6fdf;--tick:#2e9d5b;--flash:#e3a21a;--fall:#d9534f;
+  --sky1:#cfe0f2;--sky2:#f5ead9;--r1:#b9c9d8;--r2:#8fa5b8;--r3:#5f7689;--nav:56px;--pin:36vh;--glow:rgba(47,111,223,.55)}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--ink:#ecebe6;--mute:#a09e97;--line:#2c2c2a;--card:#1c1c1b;--acc:#7aa7ff;
+  --sky1:#0b1424;--sky2:#2b3447;--r1:#26344a;--r2:#1d2838;--r3:#171d27;--glow:rgba(122,167,255,.7)}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3,p,dl,ul{margin:0}
+nav{position:sticky;top:0;z-index:5;height:var(--nav);display:flex;gap:6px;align-items:center;overflow-x:auto;padding:0 16px;scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--line)}
+nav a,nav span{flex:none;padding:7px 14px;border-radius:99px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14px}
+nav span{background:none;color:var(--mute)}nav small{font-size:12px}
+nav .back{display:grid;place-items:center;width:36px;height:36px;padding:0}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* the hills behind the title, each layer moving at its own speed */
+.hills{display:none}
+.js .hills{display:block;position:absolute;inset:var(--nav) 0 auto;height:calc(100vh - var(--nav));overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));z-index:0}
+.hills svg{position:absolute;left:0;bottom:-2px;width:max(100%,900px);height:62%;will-change:transform}
+.sun{position:absolute;left:62%;top:12%;width:22vmin;height:22vmin;border-radius:50%;background:radial-gradient(circle,#fff8,#fff0 70%);will-change:transform}
+
+.stage{display:none}
+.js .stage{display:block;position:sticky;top:var(--nav);height:calc(100vh - var(--nav));margin-bottom:calc(var(--nav) - 100vh);z-index:1;overflow:hidden;pointer-events:none;contain:strict}
+.beam,.lens,.world{position:absolute}
+.beam{inset:0;width:100%;height:100%}
+.lens{image-rendering:pixelated;background:#0a0e16;border-radius:10px;border:8px solid #0a0e16;box-shadow:0 14px 40px #0004,0 0 0 1px #8885;box-sizing:content-box}
+.world{left:0;top:0;width:0;height:0;transform-style:preserve-3d}
+.persp{position:absolute;inset:0}
+.world *{position:absolute;transform-style:preserve-3d}
+.world .flat{transform-style:flat}
+.shadow{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(closest-side,#0006,#0000);will-change:transform}
+
+.face{border-radius:4em;background:linear-gradient(135deg,#faf8f3,#e9e5dc);box-shadow:inset 0 0 0 .25em #fff9,inset 0 0 .8em #0001}
+.glass{border-radius:.5em;background:#05070b;box-shadow:0 0 0 .28em #cfcac0,inset 0 0 0 .1em #223}
+.glass canvas{left:.6em;top:1.1em;width:23.2em;height:11.6em}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,#fff2,#fff0 38%)}
+.ring{border-radius:inherit;box-shadow:0 0 0 .5em var(--acc),0 0 2.6em .7em var(--glow);opacity:0;transition:opacity .25s}
+.on>.ring{opacity:1}
+.port{background:#1a1a1a;border-radius:1.5em;box-shadow:inset 0 0 0 .45em #9a9a9a;transition:box-shadow .25s}
+.port.on,.slot.on{box-shadow:inset 0 0 0 .45em #9a9a9a,0 0 0 .5em var(--acc),0 0 2.6em .7em var(--glow)}
+.slot{background:#2a2a2a;border-radius:.4em;transition:box-shadow .25s}
+.nub{background:linear-gradient(#e8e8e8,#a5a5a5);border-radius:.3em}
+.cap{border-radius:1.4em}
+.cap svg{left:22%;top:22%;width:56%;height:56%}
+.knobtop{border-radius:50%;background:radial-gradient(circle at 38% 32%,#5a5a5a,#3a3a3a 62%,#2b2b2b 63%,#333)}
+.knobtop i{left:calc(50% - .35em);top:1.6em;width:.7em;height:4em;border-radius:.4em;background:#f2f2f2}
+.phone{border-radius:5em;background:linear-gradient(120deg,#39414f,#1d222b);box-shadow:inset 0 0 0 .5em #596273}
+.phone i{border-radius:50%;background:#0c0f14;box-shadow:0 0 0 .5em #596273}
+.wave{border-radius:50%;border:.7em solid var(--acc)}
+
+.step{position:relative;z-index:2;padding:28px 20px}
+.hero{z-index:4}
+.copy{max-width:520px}
+h1{font-size:clamp(44px,6vw,92px);line-height:1;letter-spacing:-.03em;font-weight:750}
+h2{font-size:clamp(34px,5vw,56px);line-height:1.05;letter-spacing:-.02em;margin-bottom:.35em}
+h3{font-size:clamp(24px,3vw,34px);line-height:1.15;letter-spacing:-.01em;margin-bottom:.35em}
+.copy p{font-size:clamp(18px,1.7vw,22px);text-wrap:pretty}
+.copy p+p{margin-top:.5em}
+.copy .note{color:var(--mute);font-size:16px}
+.big{font-size:clamp(24px,3vw,36px)!important;line-height:1.2;letter-spacing:-.01em}
+.sub{color:var(--mute)}
+.tick{--c:var(--tick)}.flash{--c:var(--flash)}.fall{--c:var(--fall)}
+.dot{display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--c);margin-right:.35em;vertical-align:.12em}
+.cue,.pad{display:none}
+.js .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;max-width:380px}
+.pad button{font:inherit;font-size:16px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.pad button.down,.pad [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pad [data-ctl=lock]{grid-column:1/-1}
+.pad svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pad,.world{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.step{pointer-events:none}.copy{pointer-events:auto}
+.playing .world [data-ctl],.playing .world [data-ctl] *{pointer-events:auto;cursor:pointer;touch-action:none}
+.playing .world [data-ctl=dial] *{cursor:grab}
+.more{position:relative;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:40px 20px 56px}
+.more div{max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.more h2{flex-basis:100%}
+.more a{padding:11px 18px;border-radius:99px;background:var(--card);color:var(--ink);text-decoration:none}
+
+.js .step{height:calc(var(--len,150vh)*.8);padding:0 6vw}
+.js .step{scroll-margin-top:-20vh}
+.js .copy{position:sticky;top:var(--pin);width:min(38vw,520px);max-width:none;margin-bottom:24vh}
+.js .hero{height:140vh}
+.js .hero .copy{top:30vh;padding-top:24vh;width:46vw}
+.js .hero .sub{max-width:21em;text-wrap:balance;font-size:20px;margin-top:14px;color:var(--ink)}
+.js .cue{display:block;width:26px;height:26px;margin-top:34px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}
+@media (prefers-reduced-motion:no-preference){.js .cue{animation:cue 1.8s ease-in-out infinite}@keyframes cue{50%{transform:translateY(12px) rotate(45deg)}}}
+
+/* Play: only the box to try, without the guide before it */
+.playview .hills,.playview .step:not(#explore){display:none}
+.playview #explore{height:calc(100svh - var(--nav))}
+.playview #explore .copy{margin-bottom:0}
+
+@media (max-width:899px){
+  nav{padding:0 12px}nav a,nav span{padding:7px 12px}nav span{padding:0 8px;line-height:1.2;text-align:center}nav small{display:block;font-size:11px}nav .back{padding:0}
+  @media (max-width:379px){nav{gap:4px;padding:0 6px}nav a:not(.back){padding:7px 9px}nav span{padding:0 4px}nav small{font-size:10px}}
+  :root{--nav:52px;--top:min(60svh,520px)}
+  .js .stage{z-index:3;height:var(--top);margin-bottom:calc(-1*var(--top))}
+  .stage::before{content:"";position:absolute;inset:0;background:var(--bg);opacity:var(--solid,0)}
+  .js .step{padding:0 20px}
+  .js .copy{width:auto;top:calc(var(--nav) + var(--top) + 6px)}
+  .js .hero{height:165vh}
+  .js .hero .copy{position:relative;top:0;width:auto;padding-top:5vh}
+  .js .hero .sub{font-size:17px;margin-top:6px}
+  .js .cue{position:absolute;left:calc(50% - 13px);top:calc(100svh - var(--nav) - 70px);margin:0}
+  .copy h2,.copy h3{margin-bottom:.2em}
+  .js .pad{grid-template-columns:repeat(12,1fr);gap:6px;margin-top:6px;max-width:none}
+  .pad button{grid-column:span 4;padding:0 2px}
+  .pad [data-ctl=flash],.pad [data-ctl=tick],.pad [data-ctl=fall],.pad [data-ctl=lock]{grid-column:span 3}
+}
+@media (max-width:899px) and (max-height:640px){
+  :root{--top:56svh}
+  .copy p,.big{font-size:17px!important}.copy .note{font-size:14px}.js .hero .copy{padding-top:3vh}h1{font-size:38px}.js .hero .sub{font-size:14px!important;line-height:1.35;margin-top:4px}h2{font-size:26px}h3{font-size:20px}
+}
+</style>
+</head>
+<body>
+<nav>
+  <a class="back" href="/training/tracker/" aria-label="Back to the Tracker"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></a><a href="#" aria-current="page">Guide</a><a href="#play">Play</a><span>Build <small>(coming soon)</small></span><span>Buy <small>(coming soon)</small></span>
+</nav>
+
+<div class="hills" aria-hidden="true">
+  <div class="sun" data-speed=".75"></div>
+  <svg data-speed=".6" viewBox="0 0 1200 500" preserveAspectRatio="none"><path fill="var(--r1)" d="M0 260L90 190 150 225 260 90 330 165 390 130 500 235 610 120 700 40 770 125 840 95 960 215 1050 140 1200 250V500H0z"/></svg>
+  <svg data-speed=".35" viewBox="0 0 1200 500" preserveAspectRatio="none"><path fill="var(--r2)" d="M0 330L120 250 200 300 300 200 350 245 470 330 590 265 680 310 820 180 880 235 950 205 1080 320 1200 270V500H0z"/></svg>
+  <svg data-speed=".15" viewBox="0 0 1200 500" preserveAspectRatio="none"><path fill="var(--r3)" d="M0 350L70 330 180 385 290 320 420 400 560 360 700 415 830 350 930 395 1060 330 1200 390V500H0z"/></svg>
+  <svg data-speed="0" viewBox="0 0 1200 500" preserveAspectRatio="none"><path fill="var(--bg)" d="M0 460L160 430 300 468 470 440 640 475 800 445 960 472 1100 440 1200 462V500H0z"/></svg>
+</div>
+
+<main>
+<div class="stage" aria-hidden="true">
+  <div class="shadow"></div>
+  <svg class="beam"><defs><linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb8ff" stop-opacity=".32"/><stop offset="1" stop-color="#7fb8ff" stop-opacity=".1"/></linearGradient></defs><polygon fill="url(#light)"/></svg>
+  <div class="persp"><div class="world"></div></div>
+  <canvas class="lens" width="128" height="64"></canvas>
+</div>
+
+<div class="steps">
+<section class="step hero" data-scene="hero"><div class="copy">
+  <h1>Climb Tracker</h1>
+  <p class="sub">For those who want a phone free climb, but still want to track their progress.</p>
+  <span class="cue"></span>
+</div></section>
+
+<section class="step" id="start" data-scene="wake" style="--len:160vh"><div class="copy"><p class="big"><b>Turn the dial</b> to wake it.</p></div></section>
+<section class="step" data-scene="pick" style="--len:190vh"><div class="copy"><p class="big"><b>Turn the dial</b> to navigate the menu.</p></div></section>
+<section class="step" id="gym" data-scene="select" style="--len:160vh"><div class="copy"><p class="big"><b>Press down</b> to select.</p></div></section>
+<section class="step" data-scene="menu" style="--len:240vh"><div class="copy"><p class="big"><b>Press and hold</b> to open the menu.</p></div></section>
+<section class="step" data-scene="types" style="--len:560vh"><div class="copy"><p class="big">Log lead climbs and/or bouldering.</p></div></section>
+<section class="step" data-scene="systems" style="--len:320vh"><div class="copy"><p class="big"><b>Grade type</b></p><p>Choose your preferred grading system.</p></div></section>
+<section class="step" data-scene="ladder" style="--len:200vh"><div class="copy"><p class="big"><b>Turn</b> to move between grades.</p></div></section>
+<section class="step" data-scene="flash4" style="--len:170vh"><div class="copy flash"><p class="big"><span class="dot"></span><b>Flash</b> V4</p></div></section>
+<section class="step" data-scene="flash5" style="--len:190vh"><div class="copy flash"><p class="big"><span class="dot"></span><b>Flash</b> V5</p></div></section>
+<section class="step" data-scene="fall6" style="--len:190vh"><div class="copy fall"><p class="big"><span class="dot"></span><b>Fall</b> on V6</p></div></section>
+<section class="step" data-scene="tick6" style="--len:170vh"><div class="copy tick"><p class="big"><span class="dot"></span><b>Tick</b> V6</p></div></section>
+<section class="step" data-scene="lock" style="--len:320vh"><div class="copy"><p class="big"><b>Lock switch</b> on to prevent accidental logs.</p></div></section>
+<section class="step" data-scene="unlock" style="--len:220vh"><div class="copy"><p class="big"><b>Lock</b> and <b>unlock</b>.</p></div></section>
+<section class="step" data-scene="finish" style="--len:250vh"><div class="copy"><h3>Finish and share</h3><p>Menu › <b>Finish session</b> › Yes.</p></div></section>
+<section class="step" data-scene="share" style="--len:230vh"><div class="copy"><p>Tap your phone on the back, or connect the Tracker app.</p><p class="note">The top line says <b>On your phone</b> once the Tracker app has saved it.</p></div></section>
+<section class="step" data-scene="off" style="--len:230vh"><div class="copy"><p class="big"><b>Power Off</b></p><p class="sub">Hold the dial › Power Off</p></div></section>
+<section class="step" id="explore" data-scene="explore" style="--len:230vh"><div class="copy"><h3>Explore it yourself</h3>
+  <div class="pad" role="group" aria-label="Climb Tracker">
+    <button data-ctl="left" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.6 10a8 8 0 1 1-.4 5"/></svg></button>
+    <button data-ctl="dial">Dial</button>
+    <button data-ctl="right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M20 4v6h-6M19.4 10a8 8 0 1 0 .4 5"/></svg></button>
+    <button data-ctl="flash" class="flash"><i class="dot"></i>Flash</button>
+    <button data-ctl="tick" class="tick"><i class="dot"></i>Tick</button>
+    <button data-ctl="fall" class="fall"><i class="dot"></i>Fall</button>
+    <button data-ctl="lock" aria-pressed="false">Lock</button>
+  </div></div></section>
+</div>
+</main>
+
+<footer class="more"><div>
+  <h2>Explore more features</h2>
+  <a href="/training/tracker/guide/#outside">Outside</a><a href="/training/tracker/guide/#tabata">Tabata</a><a href="/training/tracker/guide/#timer">Timer</a><a href="/training/tracker/guide/#advanced">Advanced features</a>
+</div></footer>
+
+<script src="/training/common/grade-conversions.js"></script>
+<script src="/training/tracker/guide-v2/clicker.js"></script>
+<script>
+(() => {
+document.documentElement.classList.add('js');
+const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)];
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const part = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (t) => t * t * (3 - 2 * t);
+const mix = (a, b, t) => a + (b - a) * t;
+const press = (t, a, b) => Math.sin(Math.PI * part(t, a, b));
+
+const { VERSION, bits, o, list, ladder, markAnim, askScreen, shareScreen, lockedScreen, bye, gradesOf, createClicker } = clickerBox;
+const HOME = [['Gym'], ['Outside'], ['Tabata'], ['General timer'], ['Reopen session']];
+const HELD = [['Test'], ['Firmware update', 'v' + VERSION], ['Mute', 'Off'], ['Power Off'], ['Close menu']];
+const GYM_NEW = [['Climbing type'], ['Grade type'], ['Finish session'], ['Discard session'], ['Mute', 'Off'], ['Power Off'], ['Close menu']];
+const GYM = [...GYM_NEW.slice(0, 2), ['Undo'], ...GYM_NEW.slice(2)];
+const labels = (kind) => gradesOf(kind, 0).map((g) => g.label);
+const BOULDERS = labels(0), SPORT = labels(1);
+// rows of the ladder run VB, V0, V1..., so V4 is row 5
+const gym = (at, sends = {}, foot, lit) => ladder('Gym', BOULDERS, at, sends, foot, lit);
+
+// =====================================================================
+//  The device, in millimetres (1em each): 60 x 47 x 23, facing you
+// =====================================================================
+
+const stage = $('.stage'), world = $('.world'), D = 23;
+let playing = false;
+function add(parent, cls, x, y, w, h, z = 0, more = '') {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.style.cssText = `left:${x}em;top:${y}em;width:${w}em;height:${h}em;transform:translateZ(${z}em) ${more}`;
+  parent.append(el);
+  return el;
+}
+const group = (parent) => { const el = add(parent, 'group', 0, 0, 0, 0); return el; };
+
+// The walls of a rounded box: a strip for each side, a few round each corner
+function walls(parent, cx, cy, w, h, r, top, deep, segs, [cr, cg, cb]) {
+  const pts = [];
+  [[1, -1, -90], [1, 1, 0], [-1, 1, 90], [-1, -1, 180]].forEach(([sx, sy, from]) => {
+    for (let i = 0; i <= segs; i++) {
+      const a = (from + 90 * i / segs) * Math.PI / 180;
+      pts.push([cx + sx * (w / 2 - r) + Math.cos(a) * r, cy + sy * (h / 2 - r) + Math.sin(a) * r]);
+    }
+  });
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
+    if (len < .01) return;
+    const a = Math.atan2(dy, dx), nx = dy / len, ny = -dx / len, lit = .8 + .16 * (nx * .35 - ny * .9);
+    const el = add(parent, 'flat', (p[0] + q[0]) / 2 - len / 2 - .06, (p[1] + q[1]) / 2 - deep / 2, len + .12, deep, 0);
+    el.style.transform = `translateZ(${top - deep / 2}em) rotateZ(${a}rad) rotateX(90deg)`;
+    el.style.background = `rgb(${[cr, cg, cb].map((c) => Math.round(c * lit)).join()})`;
+  });
+}
+
+const body = group(world);
+walls(body, 0, 0, 60, 47, 4, 0, D, 4, [250, 246, 238]);
+const backPlate = add(body, 'flat', -30, -23.5, 60, 47, -D); backPlate.style.cssText += 'border-radius:4em;background:#c9c4ba';
+add(body, 'face flat', -30, -23.5, 60, 47, 0);
+const parts = {};
+parts.screen = add(body, 'glass flat', -20.3, -14.2, 24.4, 14.4, .12);
+parts.screen.innerHTML = '<canvas width="512" height="256"></canvas><div class="ring" style="inset:0"></div>';
+parts.usb = add(body, 'port flat', -31.7, -6.6, 3.4, 9, 0);
+parts.usb.style.transform = `translate3d(0,0,${-D / 2}em) translateX(-.1em) rotateY(-90deg)`;
+parts.lock = add(body, 'slot flat', 28.5, -.3, 3, 7, 0);
+parts.lock.style.transform = `translate3d(0,0,${-D / 2 + 1}em) translateX(.1em) rotateY(90deg)`;
+const nub = add(parts.lock, 'nub', .5, .5, 2, 3);
+
+const ICONS = ['M13 1L3 13h6l-2 10 11-14h-7z', 'M2 12l4-4 4 4L19 3l3 4-12 13z', 'M9 2h6v10h6l-9 11-9-11h6z'];
+const COLOURS = [[232, 197, 71], [95, 179, 107], [217, 83, 79]];
+const buttons = [-20.24, -5, 10.24].map((x, i) => {
+  const g = group(body), y = 10;
+  walls(g, x + 5, y + 5, 10, 10, 1.4, 2.6, 2.6, 2, COLOURS[i]);
+  const cap = add(g, 'cap flat', x, y, 10, 10, 2.6);
+  cap.style.background = `rgb(${COLOURS[i]})`;
+  cap.innerHTML = `<svg viewBox="0 0 24 24"><path fill="#1d1d1bcc" d="${ICONS[i]}"/></svg><div class="ring" style="inset:0"></div>`;
+  parts[['flash', 'tick', 'fall'][i]] = cap;
+  return g;
+});
+const knob = group(body);
+walls(knob, 17.5, -7.5, 20, 20, 10, 9, 9, 7, [74, 74, 74]);
+parts.dial = add(knob, 'knobtop flat', 7.5, -17.5, 20, 20, 9);
+parts.dial.innerHTML = '<i></i><div class="ring" style="inset:0"></div>';
+
+const phone = group(world);
+walls(phone, 0, 4, 46, 92, 5, -D - 1, 5, 3, [70, 78, 92]);
+const phoneBack = add(phone, 'phone flat', -23, -42, 46, 92, -D - 1);
+phoneBack.innerHTML = '<i style="left:5em;top:5em;width:7em;height:7em"></i><i style="left:5em;top:15em;width:7em;height:7em"></i>';
+const waves = [0, 1, 2].map(() => add(world, 'wave flat', -30, -30, 60, 60, -D - .5));
+
+// =====================================================================
+//  The scenes: how it looks t of the way through each step
+// =====================================================================
+
+const FRONT = { rx: 14, ry: -8, rz: 0, s: 1 };
+const SENT = { 5: 1, 6: 1, 7: 1 };      // sends once all four are logged
+const base = () => ({ ...FRONT, lens: 1, dial: 0, knob: 0, b0: 0, b1: 0, b2: 0, lock: 0, phone: 0, wave: 0, hi: '', live: false, draw() {} });
+// a turn of the dial from one row to another: [the row, the dial's angle]
+const turn = (t, a, b, from, to) => { const v = mix(from, to, ease(part(t, a, b))); return [Math.round(v), v * 18]; };
+
+// Turning on to a grade if it isn't there yet, then the button for how it went
+function mark(style, i, t, [was, row], before, foot, after) {
+  const s = base(), moves = was !== row, at = moves ? .46 : .22, a = part(t, at, at + .3);
+  const [on, angle] = turn(t, .08, .34, was, row), done = 'V' + (row - 1) + ' ' + style[0].toUpperCase() + style.slice(1);
+  s.dial = 162 + angle; s['b' + i] = press(t, at - .1, at + .04); s.rx = 22; s.ry = -4;
+  s.hi = moves && t < .36 ? 'dial' : t < at + .06 ? style : '';
+  s.draw = () => a <= 0 ? gym(on, before, foot) : a < 1 ? markAnim(style, a * 499, done) : gym(row, after, done + ' 0sec ago', t < .92);
+  return s;
+}
+
+// what is being done to the box in the last scene, and how far its parts have moved with it
+const box = createClicker();
+const play = { dial: 414, turned: 414, lock: 0, knob: 0, b0: 0, b1: 0, b2: 0, down: {}, moving: false };
+
+const scenes = {
+  hero(t, now) {
+    const s = base(), e = ease(t), drift = calm.matches ? 0 : Math.sin(now / 1400);
+    Object.assign(s, { rx: mix(52, 14, e) + drift * 1.5, ry: mix(0, -8, e), rz: mix(-36, 0, e) + drift, s: mix(1.12, 1, e), lens: part(t, .75, 1), live: !calm.matches, big: 1 - e });
+    return s;
+  },
+  wake(t) {
+    const s = base(); s.dial = 54 * ease(part(t, .2, .6)); s.hi = t < .65 ? 'dial' : ''; s.rx = 22;
+    s.draw = () => { if (t > .42) list('Menu', HOME, 0); };
+    return s;
+  },
+  pick(t) {
+    const s = base(), down = turn(t, .08, .46, 0, 4), up = turn(t, .54, .9, 4, 0), [row, a] = t < .5 ? down : up;
+    s.dial = 54 + a; s.hi = 'dial';
+    s.draw = () => list('Menu', HOME, row);
+    return s;
+  },
+  select(t) {
+    const s = base(); s.dial = 54; s.knob = press(t, .2, .5); s.hi = t < .55 ? 'dial' : ''; s.rx = 26;
+    s.draw = () => t < .36 ? list('Menu', HOME, 0) : gym(0);
+    return s;
+  },
+  menu(t) {
+    const s = base(), down = turn(t, .34, .64, 0, 6), up = turn(t, .7, .94, 6, 0), [row, a] = t < .67 ? down : up;
+    s.dial = 54 + a; s.knob = ease(part(t, .06, .12)) * (1 - part(t, .24, .3)); s.hi = 'dial';
+    s.draw = () => t < .2 ? gym(0) : list('Menu', GYM_NEW, row);
+    return s;
+  },
+  // to sport, along its grades, and back
+  types(t) {
+    const s = base(), [to, a] = turn(t, .1, .16, 1, 0), [grade, b] = turn(t, .26, .52, 0, 9), [back, c] = turn(t, .8, .87, 0, 1);
+    s.dial = 36 + a + b + c; s.hi = 'dial';
+    s.knob = press(t, .03, .07) + press(t, .2, .24) + ease(part(t, .57, .59)) * (1 - part(t, .64, .66)) + press(t, .7, .74) + press(t, .92, .96);
+    s.draw = () => {
+      const kinds = (now, row) => list('Climbing type', [['Sport', now ? '' : '*'], ['Bouldering', now ? '*' : '']], row);
+      if (t < .05) list('Menu', GYM_NEW, 0);
+      else if (t < .22) kinds(1, to);
+      else if (t < .62) ladder('Gym', SPORT, grade, {});
+      else if (t < .72) list('Menu', GYM_NEW, 0);
+      else if (t < .94) kinds(0, back);
+      else gym(0);
+    };
+    return s;
+  },
+  systems(t) {
+    const s = base(), [item, a] = turn(t, .2, .28, 0, 1), down = turn(t, .42, .6, 0, 2), up = turn(t, .68, .84, 2, 0), [row, b] = t < .64 ? down : up;
+    s.dial = 216 + a + b; s.hi = 'dial'; s.knob = ease(part(t, .02, .05)) * (1 - part(t, .11, .14)) + press(t, .32, .38) + press(t, .9, .96);
+    s.draw = () => t < .09 || t > .93 ? gym(0) : t < .35 ? list('Menu', GYM_NEW, item) : list('Grade type', [['Hueco', '*'], ['British'], ['Font']], row);
+    return s;
+  },
+  ladder(t) {
+    const s = base(), [row, a] = turn(t, .1, .85, 0, 5); s.dial = 162 + a; s.hi = 'dial';
+    s.draw = () => gym(row);
+    return s;
+  },
+  flash4: (t) => mark('flash', 0, t, [5, 5], {}, '', { 5: 1 }),
+  flash5: (t) => mark('flash', 0, t, [5, 6], { 5: 1 }, 'V4 Flash 6min ago', { 5: 1, 6: 1 }),
+  fall6: (t) => mark('fall', 2, t, [6, 7], { 5: 1, 6: 1 }, 'V5 Flash 9min ago', { 5: 1, 6: 1 }),
+  tick6: (t) => mark('tick', 1, t, [7, 7], { 5: 1, 6: 1 }, 'V6 Fall 5min ago', SENT),
+  lock(t) {
+    const s = base(), side = ease(part(t, 0, .12)); s.ry = mix(-8, -40, side); s.rx = 18;
+    s.lock = ease(part(t, .18, .26)); s.hi = t < .32 ? 'lock' : '';
+    s.dial = 288 + 54 * Math.sin(Math.PI * 2 * part(t, .62, .8)); s.knob = press(t, .54, .59) + press(t, .9, .95);
+    s.b0 = press(t, .34, .39) + press(t, .8, .85); s.b1 = press(t, .4, .45) + press(t, .85, .9); s.b2 = press(t, .47, .52) + press(t, .8, .85);
+    s.draw = () => s.lock > .5 ? lockedScreen() : gym(7, SENT, 'V6 Tick 1min ago');
+    return s;
+  },
+  unlock(t) {
+    const s = base(); s.ry = mix(-40, -8, ease(part(t, .88, 1))); s.rx = 18; s.dial = 288; s.hi = t < .9 ? 'lock' : '';
+    s.lock = 1 - ease(part(t, .1, .2)) + ease(part(t, .32, .42)) - ease(part(t, .74, .84));
+    s.b1 = press(t, .46, .54); s.b2 = press(t, .53, .61); s.b0 = press(t, .6, .68);
+    s.draw = () => s.lock > .5 ? lockedScreen() : gym(7, SENT, 'V6 Tick 1min ago');
+    return s;
+  },
+  finish(t) {
+    const s = base(), [row, a] = turn(t, .24, .42, 0, 3), [yes, b] = turn(t, .6, .7, 0, 1); s.dial = 288 + a + b; s.hi = 'dial';
+    s.knob = ease(part(t, .04, .08)) * (1 - part(t, .17, .21)) + press(t, .46, .54) + press(t, .78, .86);
+    s.draw = () => t < .14 ? gym(7, SENT, 'V6 Tick 1min ago') : t < .5 ? list('Menu', GYM, row) : t < .82 ? askScreen('Gym', 'Finish session?', yes) : shareScreen('Saved');
+    return s;
+  },
+  share(t, now) {
+    const s = base(), e = ease(part(t, .02, .22)), near = ease(part(t, .15, .42)) * (1 - ease(part(t, .84, 1)));
+    s.ry = mix(-8, -42, e); s.rx = 12; s.dial = 360; s.s = mix(1, .86, e);
+    s.phone = near; s.wave = near > .95 ? 1 : 0; s.live = s.wave > 0 && !calm.matches;
+    s.draw = () => shareScreen(t > .6 ? 'On your phone' : 'Saved');
+    return s;
+  },
+  off(t) {
+    const s = base(), [row, a] = turn(t, .3, .52, 0, 3); s.dial = 360 + a; s.hi = t < .7 ? 'dial' : '';
+    s.knob = ease(part(t, .06, .11)) * (1 - part(t, .22, .27)) + press(t, .56, .66);
+    s.draw = () => t < .18 ? shareScreen('On your phone') : t < .61 ? list('Menu', HELD, row) : t < .85 ? bye() : 0;
+    return s;
+  },
+  // the box itself, worked by whoever is reading
+  explore() {
+    const s = base(); s.ry = -24; s.rx = 18; s.s = .94; s.dial = play.dial; s.lock = play.lock;
+    ['knob', 'b0', 'b1', 'b2'].forEach((n) => { s[n] = play[n]; });
+    s.live = play.moving || box.busy(); s.draw = box.draw;
+    return s;
+  },
+};
+// where each scene is held when motion is turned down
+const STILL = { hero: 0, wake: 1, pick: .3, select: 1, ladder: 1, flash4: 1, flash5: 1, fall6: 1, tick6: 1, menu: .5, types: .45, systems: .55, lock: .6, unlock: .3, finish: .75, share: .75, off: .75, explore: 1 };
+
+// =====================================================================
+//  Explore it yourself: the device on screen, or the pad under it
+// =====================================================================
+
+// the parts to touch
+knob.dataset.ctl = 'dial'; parts.lock.dataset.ctl = 'lock';
+buttons.forEach((b, i) => { b.dataset.ctl = ['flash', 'tick', 'fall'][i]; });
+const pad = $('.pad'), lockButton = $('[data-ctl=lock]', pad);
+
+function turnBox(dir) { play.turned += dir * 18; box.step(dir); kick(); }
+
+// down on a control; the function given back lets it go
+function hold(ctl) {
+  const button = $(`[data-ctl=${ctl}]`, pad);
+  if (ctl === 'left' || ctl === 'right') { turnBox(ctl === 'left' ? -1 : 1); return () => {}; }
+  if (ctl === 'lock') { box.lock(!box.locked); lockButton.setAttribute('aria-pressed', String(box.locked)); kick(); return () => {}; }
+  button.classList.add('down'); play.down[ctl] = true;
+  if (ctl === 'dial') box.dial(true); else box.press(ctl, true);
+  kick();
+  return (turned) => {
+    button.classList.remove('down'); play.down[ctl] = false;
+    if (ctl !== 'dial') box.press(ctl, false); else if (turned) box.dialCancel(); else box.dial(false);
+    kick();
+  };
+}
+
+// by finger, as two can be down at once: a dog is tick and fall together
+const touches = new Map();
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-ctl]');
+  if (!el || e.button > 0 || (world.contains(el) && !playing)) return;
+  const touch = { letGo: hold(el.dataset.ctl) };
+  if (el === knob) {
+    const r = parts.dial.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    Object.assign(touch, { x, y, angle: Math.atan2(e.clientY - y, e.clientX - x), turned: 0, turning: false });
+  }
+  touches.set(e.pointerId, touch);
+  if (world.contains(el)) e.preventDefault();
+});
+document.addEventListener('pointermove', (e) => {
+  const touch = touches.get(e.pointerId);
+  if (!touch || touch.angle === undefined) return;
+  const angle = Math.atan2(e.clientY - touch.y, e.clientX - touch.x);
+  let by = (angle - touch.angle) * 180 / Math.PI;
+  if (by > 180) by -= 360; if (by < -180) by += 360;
+  touch.angle = angle; touch.turned += by;
+  // a turn, not a press
+  if (!touch.turning && Math.abs(touch.turned) > 9) { touch.turning = true; touch.letGo(true); }
+  while (touch.turning && Math.abs(touch.turned) >= 18) { const dir = Math.sign(touch.turned); touch.turned -= dir * 18; turnBox(dir); }
+});
+function lift(e) {
+  const touch = touches.get(e.pointerId);
+  if (!touch) return;
+  touches.delete(e.pointerId);
+  if (!touch.turning) touch.letGo(e.type === 'pointercancel');
+}
+['pointerup', 'pointercancel'].forEach((type) => document.addEventListener(type, lift));
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.pad') || touches.size) e.preventDefault(); });
+
+let wheeled = 0;
+stage.addEventListener('wheel', (e) => {
+  if (!playing || !e.target.closest('[data-ctl=dial]')) return;
+  e.preventDefault();
+  wheeled += e.deltaMode ? e.deltaY * 30 : e.deltaY;
+  while (Math.abs(wheeled) >= 50) { const dir = Math.sign(wheeled); wheeled -= dir * 50; turnBox(dir); }
+}, { passive: false });
+
+const keys = {};
+pad.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  if (!e.repeat && !keys[e.key]) keys[e.key] = hold(e.target.dataset.ctl);
+});
+const keyUp = (key) => { if (keys[key]) { keys[key](); delete keys[key]; } };
+pad.addEventListener('keyup', (e) => keyUp(e.key));
+pad.addEventListener('focusout', () => Object.keys(keys).forEach(keyUp));
+
+// the parts follow what is done to them
+function movePlay(dt) {
+  const e = calm.matches ? 1 : 1 - Math.exp(-dt / 45);
+  const to = { dial: play.turned, lock: box.locked ? 1 : 0, knob: play.down.dial ? 1 : 0, b0: play.down.flash ? 1 : 0, b1: play.down.tick ? 1 : 0, b2: play.down.fall ? 1 : 0 };
+  play.moving = false;
+  for (const n in to) { play[n] += (to[n] - play[n]) * e; if (Math.abs(to[n] - play[n]) < .01) play[n] = to[n]; else play.moving = true; }
+}
+// "1min ago" and the like
+setInterval(() => { if (playing) kick(); }, 1000);
+
+// =====================================================================
+//  Scrolling
+// =====================================================================
+
+const lens = $('.lens'), beam = $('.beam polygon'), shadow = $('.shadow'), persp = $('.persp');
+const small = $('canvas', parts.screen), nav = $('nav'), hills = $$('.hills [data-speed]');
+const steps = $$('.step').map((el) => ({ el, copy: $('.copy', el), scene: scenes[el.dataset.scene], name: el.dataset.scene }));
+let u = 6, W, H, wide, k = 3, cx, cy, lensY, from = 0, y = scrollY, last = 0, shown = [], lit = '', playView = false;
+
+function measure() {
+  W = stage.clientWidth; H = stage.clientHeight; wide = innerWidth >= 900;
+  const room = wide ? W * .5 : W - 24;
+  // the lens in whole or half pixels, so its dots stay even
+  k = Math.floor(Math.min(room / 150, H * (wide ? .3 : .36) / 64) * 2) / 2;
+  k = clamp(k, 1, 4);
+  lensY = wide ? H * .07 : 8;
+  const lensH = 64 * k + 16, left = H - lensY - lensH;
+  u = Math.min(room / (wide ? 72 : 75), left / 64);
+  cx = wide ? W * .71 : W / 2; cy = lensY + lensH + left * .53;
+  lens.style.cssText = `width:${128 * k}px;height:${64 * k}px;left:${cx - 64 * k - 8}px;top:${lensY}px`;
+  world.style.fontSize = u + 'px';
+  persp.style.perspective = u * 260 + 'px'; persp.style.perspectiveOrigin = cx + 'px ' + cy + 'px';
+  shadow.style.width = u * 84 + 'px'; shadow.style.height = u * 60 + 'px';
+  steps.forEach((s) => {
+    const r = s.el.getBoundingClientRect(); s.top = r.top + scrollY; s.high = r.height;
+    s.pin = parseFloat(getComputedStyle(s.copy).top) || 0; s.run = Math.max(1, r.height - s.copy.offsetHeight - (parseFloat(getComputedStyle(s.copy).marginBottom) || 0));
+  });
+  kick();
+}
+
+const NUMS = ['rx', 'ry', 'rz', 's', 'lens', 'dial', 'knob', 'b0', 'b1', 'b2', 'lock', 'phone', 'wave', 'big'];
+function frameAt(pos, now) {
+  if (playView) return Object.assign(scenes.explore(), { i: steps.length - 1, big: 0 });
+  let i = 0;
+  // the next step takes over as its words come into view
+  steps.forEach((s, n) => { if (n && s.top - pos < s.pin + innerHeight * .22) i = n; });
+  const s = steps[i];
+  let t = i ? clamp((pos + s.pin - s.top) / s.run) : clamp(pos / (s.high * .72));
+  if (calm.matches) t = STILL[s.name];
+  const f = s.scene(t, now); f.i = i; f.big ??= 0;
+  if (calm.matches) return f;
+  // ease out of the last step's pose into this one
+  const e = i ? ease(part(pos + s.pin + innerHeight * .22 - s.top, 0, innerHeight * .34)) : 1;
+  if (e < 1) { const p = steps[i - 1].scene(1, now); p.big ??= 0; NUMS.forEach((n) => { f[n] = mix(p[n], f[n], e); }); }
+  return f;
+}
+
+function paint(f) {
+  o.clear(); f.draw();
+  if (shown.length && bits.every((v, i) => v === shown[i])) return;
+  shown = bits.slice();
+  const a = lens.getContext('2d'), b = small.getContext('2d'), img = a.createImageData(128, 64);
+  b.fillStyle = '#05070b'; b.fillRect(0, 0, 512, 256); b.fillStyle = '#def2ff';
+  for (let i = 0; i < bits.length; i++) {
+    img.data.set(bits[i] ? [222, 242, 255, 255] : [10, 14, 22, 255], i * 4);
+    if (bits[i]) b.fillRect(i % 128 * 4, (i >> 7) * 4, 3.7, 3.7);
+  }
+  a.putImageData(img, 0, 0);
+}
+
+function show(f, now) {
+  paint(f);
+  const x = cx + f.big * (wide ? W * .02 : 0), yy = cy + f.big * H * (wide ? -.14 : -.03), size = f.s * (wide ? 1 : 1 - f.big * .16);
+  world.style.transform = `translate(${x}px,${yy}px) scale3d(${size},${size},${size}) rotateX(${f.rx}deg) rotateY(${f.ry}deg) rotateZ(${f.rz}deg) translateZ(${D / 2}em)`;
+  shadow.style.transform = `translate(${x - u * 42}px,${yy + u * mix(4, 14, f.big)}px) scale(${f.s},${f.s * .9})`;
+  shadow.style.opacity = wide ? 1 : 1 - f.big;
+  parts.dial.style.transform = `translateZ(9em) rotateZ(${f.dial + 45}deg)`;
+  knob.style.transform = `translateZ(${-f.knob * 1.8}em)`;
+  buttons.forEach((b, i) => { b.style.transform = `translateZ(${-f['b' + i] * 1.9}em)`; });
+  nub.style.transform = `translateY(${f.lock * 3}em)`;
+  phone.style.visibility = f.phone > .01 ? 'visible' : 'hidden';
+  phone.style.transform = `translate3d(${mix(90, 0, f.phone)}em,${mix(50, 0, f.phone)}em,${mix(-60, 0, f.phone)}em) rotateZ(${mix(30, 0, f.phone)}deg)`;
+  waves.forEach((w, i) => {
+    const p = calm.matches ? (i + 1) / 3 : (now / 1500 + i / 3) % 1;
+    w.style.opacity = f.wave * (1 - p) * .9; w.style.transform = `translateZ(${-D - .5}em) scale(${mix(.8, 1.9, p)})`;
+  });
+  if (lit !== f.hi) { for (const n in parts) parts[n].classList.toggle('on', n === f.hi); lit = f.hi; }
+
+  lens.style.opacity = f.lens; lens.style.transform = `translateY(${(1 - f.lens) * 30}px) scale(${mix(.7, 1, f.lens)})`;
+  const r = small.getBoundingClientRect(), g = stage.getBoundingClientRect(), l = cx - 64 * k - 8, b = lensY + 64 * k + 15;
+  beam.setAttribute('points', `${l + 6},${b} ${l + 128 * k + 10},${b} ${r.right - g.left},${r.top - g.top + 2} ${r.left - g.left},${r.top - g.top + 2}`);
+  beam.style.opacity = f.lens;
+  stage.style.setProperty('--solid', calm.matches && f.i ? 1 : clamp(1.6 - f.big * 2.4));
+
+  // words fade as they go, so two steps' never crowd each other
+  steps.forEach((s, i) => {
+    const o = i && !calm.matches && !playView ? clamp(1 - (y + s.pin - s.top - s.run) / (innerHeight * .1)) * clamp(1 - (s.top - y - s.pin - innerHeight * .12) / (innerHeight * .2)) : 1;
+    if (o !== s.shown) s.copy.style.opacity = s.shown = o;
+  });
+}
+
+function loop(now) {
+  const dt = Math.min(60, now - last); last = now;
+  const to = scrollY;
+  y = calm.matches || Math.abs(to - y) > innerHeight * 3 || Math.abs(to - y) < .4 ? to : y + (to - y) * (1 - Math.exp(-dt / 90));
+  movePlay(dt);
+  const f = frameAt(y, now);
+  if (playing !== (steps[f.i].name === 'explore')) { playing = !playing; stage.classList.toggle('playing', playing); }
+  show(f, now);
+  if (!calm.matches && y < innerHeight * 1.2) hills.forEach((h) => { h.style.transform = `translateY(${y * h.dataset.speed}px)`; });
+  from = f.live && !document.hidden || y !== to ? requestAnimationFrame(loop) : 0;
+}
+function kick() { if (!from) { last = performance.now(); from = requestAnimationFrame(loop); } }
+function pickView() {
+  playView = location.hash === '#play';
+  document.documentElement.classList.toggle('playview', playView);
+  $$('a[href^="#"]', nav).forEach((a) => { if (a.hash === (playView ? '#play' : '')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+addEventListener('hashchange', () => {
+  const was = playView; pickView();
+  if (was !== playView) { scrollTo({ top: 0, behavior: 'instant' }); y = 0; measure(); }
+});
+addEventListener('scroll', kick, { passive: true });
+addEventListener('resize', measure);
+document.addEventListener('visibilitychange', kick);
+calm.addEventListener('change', measure);
+document.fonts?.ready.then(measure);
+pickView();
+measure();
+})();
+</script>
+</body>
+</html>

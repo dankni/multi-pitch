@@ -2371,6 +2371,15 @@ describe('Training apps', function () {
             cy.get('body').should('have.attr', 'data-state', 'idle');
         });
 
+        it('logs a dog from the clicker as one', () => {
+            connected([{ t: 'session', a: 'trad', c: '0000fd.' + at + '.90.00000.dHVS-f6b-d6b-t6b-tVS' }, { t: 'doing', a: '' }]);
+            cy.get('#trackedCharts .bar.dog').should('have.length', 2);
+            cy.get('#saveTracked').click();
+            saved('tradLog', (log, win) => {
+                expect(log[0]).to.deep.include({ climbs: ['HVS', 'VS'], sport: ['6b', '6b'], falls: { '6b': 1 }, ascents: { HVS: ['dog'], VS: ['tick'], '6b': ['fall', 'dog', 'tick'] } });
+            });
+        });
+
         it('takes 999 climbs, the most the clicker keeps in a session', () => {
             const marks = Array.from({ length: 999 }, (_, i) => ['tV3', 'bV4', 'fV5', 't6a+'][i % 4]).join('-');
             connected([{ t: 'session', a: 'boulder', c: '0000fc.' + at + '.300.00000.' + marks }, { t: 'doing', a: '' }]);
@@ -2527,8 +2536,8 @@ describe('Training apps', function () {
             cy.visit(trackerUrl);
             cy.get('nav [data-action="openInfoBox"]').click();
             cy.get('#about').should('be.visible').and('contain', 'Climb Tracker Box');
-            cy.get('#about a[href="/training/tracker/guide/"]').should('be.visible');
-            cy.request('/training/tracker/guide/').its('body').should('contain', 'Climb Tracker guide');
+            cy.get('#about a[href="/training/tracker/guide-v2/"]').should('be.visible');
+            cy.request('/training/tracker/guide-v2/').its('body').should('contain', 'href="/training/tracker/"');
         });
 
         it('is given the code on a new clicker, once, and is known by its key after', () => {

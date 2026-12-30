@@ -5,8 +5,8 @@
   NFC board and battery. Wiring: hardware/climb-clicker-compact.html, pins below.
 
   On its own it opens on four apps: Gym, Outside, Tabata and General timer.
-    Gym, Outside: turn = along the grades, press = tick. Tick, Flash and Fall mark the grade on show.
-                  Hold = menu. Kept in flash as it goes; finished, it is shared by NFC or Bluetooth.
+    Gym, Outside: turn = along the grades, press = tick. Tick, Flash and Fall mark the grade on show,
+                  Tick and Fall together a dog (a rest on the rope; not on a boulder). Hold = menu. Kept in flash as it goes; finished, it is shared by NFC or Bluetooth.
     Tabata, General timer: set in the menu, press = start, pause and resume.
   Menu > Test, from the first screen, shows every input; hold the dial to leave it.
   Menu > Firmware update, from the first screen: WiFi (the saved network, or a scan, then WPS or a
@@ -15,7 +15,7 @@
 
   It is shared as a link on the NFC board, which the Tracker app opens as a finished session:
       /training/tracker/#<app>=<id>.<start, epoch seconds or 0>.<minutes long>.<minutes since>.<marks>
-      Gym, Outside: marks joined by -, each t (tick), b (flash) or f (fall) and the app's key: tV3-fV3-bV4
+      Gym, Outside: marks joined by -, each t (tick), b (flash), d (dog) or f (fall) and the app's key: tV3-fV3-bV4
       Tabata: w<work>-r<rest>-n<reps done>-l<seconds it ran>-g<grade>
     The start is 0 until a phone has given it the time ("now" in hi); till then the minutes since
     are kept up to date on the tag, asleep too.
@@ -87,10 +87,11 @@
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.6"        // bump for each release: npm run release-clicker reads it
+#define FW_VERSION       "1.7"        // bump for each release: npm run release-clicker reads it
 #define DIAL_REVERSE     1
 #define DIAL_HALF_STEP   0            // set to 1 if it takes two clicks to move one step
 #define LONG_PRESS_MS    700          // hold this long to open the menu
+#define DOG_MS           250          // Tick or Fall waits this long, or till let go, for the other
 #define AUTO_OFF_MIN     10           // minutes without use before sleeping (0 = never)
 #define MENU_TIMEOUT_MS  20000        // menus close themselves after this long
 #define TEST_TIMEOUT_MS  300000
@@ -122,8 +123,9 @@ NimBLECharacteristic* txChar = nullptr;
 #define TAG_MAX    880      // characters of them the tag has room for: a longer one goes in parts
 #define PAST_MAX   50       // finished sessions kept
 
-enum Style { TICK, FLASH, FALL };
-const char* const STYLE_NAMES[] = { "Tick", "Flash", "Fall" };
+enum Style { TICK, FLASH, FALL, DOG };       // kept in flash, so only ever added to
+const char* const STYLE_NAMES[] = { "Tick", "Flash", "Fall", "Dog" };
+const char STYLE_KEYS[] = "tbfd";            // as shared
 #define UNDONE 0x80         // on a mark's style
 
 struct Mark {
@@ -780,7 +782,7 @@ std::vector<int> tally;      // sends by row
 void countUp() {
   tally.assign(grades.size(), 0);
   for (const Mark& m : marks) {
-    if (m.ladder != kind || m.style >= FALL) continue;       // UNDONE is above them all
+    if (m.ladder != kind || m.style & UNDONE || m.style == FALL) continue;
     int row = m.system == systemOf[kind] ? m.row : rowOf(m, gradeOf(m).key);
     if (row >= 0) tally[row]++;
   }
@@ -1051,7 +1053,7 @@ std::string marksText() {
   for (const Mark& m : marks) {
     if (m.style & UNDONE) continue;
     if (!text.empty()) text += '-';
-    text += "tbf"[m.style];
+    text += STYLE_KEYS[m.style];
     text += gradeOf(m).key;
   }
   return text;
@@ -1526,7 +1528,7 @@ int keyRank(const std::string& key) {
   return -1;
 }
 
-struct Column { int rank; std::string key; int sends, flashes; };
+struct Column { int rank; std::string key; int sends, flashes, dogs; };
 int statsFrom = 0;           // the first column on show, moved by the dial
 
 // Sends by grade, every grade from the easiest to the hardest climbed
@@ -1537,9 +1539,10 @@ std::vector<Column> gradeColumns() {
     int rank = keyRank(key);
     if (rank < 0) continue;
     auto at = std::find_if(cols.begin(), cols.end(), [&](const Column& c) { return c.rank == rank; });
-    if (at == cols.end()) { cols.push_back({ rank, key, 0, 0 }); at = cols.end() - 1; }
+    if (at == cols.end()) { cols.push_back({ rank, key, 0, 0, 0 }); at = cols.end() - 1; }
     if (p[0] != 'f') at->sends++;
     if (p[0] == 'b') at->flashes++;
+    if (p[0] == 'd') at->dogs++;
   }
   std::sort(cols.begin(), cols.end(), [](const Column& a, const Column& b) { return a.rank < b.rank; });
   std::vector<Column> out;
@@ -1547,7 +1550,7 @@ std::vector<Column> gradeColumns() {
     if (i > 0 && cols[i].rank / 100 == cols[i - 1].rank / 100) {
       int k = cols[i].rank / 100;
       const std::vector<Grade>& all = gradesOf(k == 3 ? TRAD : k == 2 ? SPORT : BOULDER, k == 1 ? 2 : 0);
-      for (int r = cols[i - 1].rank + 1; r < cols[i].rank; r++) out.push_back({ r, all[r % 100].key, 0, 0 });
+      for (int r = cols[i - 1].rank + 1; r < cols[i].rank; r++) out.push_back({ r, all[r % 100].key, 0, 0, 0 });
     }
     out.push_back(cols[i]);
   }
@@ -1589,10 +1592,12 @@ void drawStats() {
   for (int i = 0; i < fit; i++) {
     const Column& c = cols[statsFrom + i];
     int x = left + i * w, bw = w - 4;
-    int h = c.sends * (base - top) / most, fh = c.flashes * (base - top) / most;
-    // flashes hollow at the foot, ticks filled above
+    int h = c.sends * (base - top) / most, fh = c.flashes * (base - top) / most, dh = c.dogs * (base - top) / most;
+    // flashes hollow at the foot, ticks filled above, dogs faint on top
     if (fh > 0) oled.drawRect(x + 2, base - fh, bw, fh, SSD1306_WHITE);
-    if (h > fh) oled.fillRect(x + 2, base - h, bw, h - fh, SSD1306_WHITE);
+    if (h - dh > fh) oled.fillRect(x + 2, base - h + dh, bw, h - dh - fh, SSD1306_WHITE);
+    for (int y = base - h; y < base - h + dh; y++)
+      for (int i = y % 2; i < bw; i += 2) oled.drawPixel(x + 2 + i, y, SSD1306_WHITE);
     if (c.sends > 0) {
       std::string n = std::to_string(c.sends);
       oled.setCursor(x + w / 2 - n.size() * 3, base - h - 9);
@@ -1761,11 +1766,17 @@ void drawMain() {
   }
 }
 
-// The whole screen as a climb is marked: a tick drawn in, a flash blinking, a fall dropping
+// The whole screen as a climb is marked: a tick drawn in, a flash blinking, a fall dropping, a dog's Zs one by one
 bool markAnimating() { return markAnimAt != 0 && millis() - markAnimAt < MARK_ANIM_MS; }
 
 void thickLine(int x0, int y0, int x1, int y1, uint16_t c) {
   for (int d = -2; d <= 2; d++) oled.drawLine(x0, y0 + d, x1, y1 + d, c);
+}
+
+void drawZ(int x, int y, int size, int thick) {
+  oled.fillRect(x, y, size, thick, SSD1306_WHITE);
+  oled.fillRect(x, y + size - thick, size, thick, SSD1306_WHITE);
+  for (int d = 0; d < thick + 1; d++) oled.drawLine(x + size - 1 - d, y + thick - 1, x + thick - d, y + size - thick, SSD1306_WHITE);
 }
 
 // lastDone, as markBeep() follows remember(), is the grade and style: "V5 Flash"
@@ -1787,6 +1798,10 @@ void drawMarkAnim() {
       oled.fillTriangle(70, 1, 50, 24, 66, 21, w);
       oled.fillTriangle(60, 19, 76, 16, 54, 41, w);
     }
+  } else if (markAnim == DOG) {
+    drawZ(36, 21, 21, 4);
+    if (t > 1.0f / 3) drawZ(61, 10, 16, 3);
+    if (t > 2.0f / 3) drawZ(81, 2, 11, 2);
   } else {
     int y = (int)(18 * t);
     oled.fillRect(60, y, 9, 12, w);
@@ -2327,6 +2342,7 @@ void markBeep(int style) {
   markAnim = style;
   markAnimAt = millis() | 1;
   if (style == FALL) beep(2000, 80);
+  else if (style == DOG) beep(3000, 80);
   else beep(4000, style == FLASH ? 120 : 40);
 }
 
@@ -2528,7 +2544,7 @@ void reopenShared() {
   int app = sharePage == "trad" ? OUTSIDE : GYM;
   std::vector<Mark> back;
   for (const std::string& p : sharedPieces()) {
-    const char* style = strchr("tbf", p[0]);
+    const char* style = strchr(STYLE_KEYS, p[0]);
     if (!style) continue;
     std::string key = p.substr(1);
     for (const auto& ks : keyed) {
@@ -2538,7 +2554,7 @@ void reopenShared() {
       Mark m = {};
       m.at = finishAt;
       m.ladder = ks[0]; m.system = ks[1]; m.row = at - all.begin();
-      m.style = style - "tbf";
+      m.style = style - STYLE_KEYS;
       back.push_back(m);
       break;
     }
@@ -2641,6 +2657,21 @@ int listCount() {
   }
 }
 
+// Tick and Fall together are a dog on a rope, so there each waits for the other
+int heldStyle = -1;          // TICK or FALL, or -1 for none
+uint32_t heldAt = 0;
+
+bool canDog() { return screen == MAIN && view() == V_LADDER && kind != BOULDER && !pairCode[0]; }
+
+// It was just the one: marked before anything else is done
+void markHeld() {
+  if (heldStyle < 0) return;
+  int style = heldStyle;
+  heldStyle = -1;
+  mark(style);
+  dirty = true;
+}
+
 void onStep(int dir) {
   if (pairCode[0]) return;
   if (screen == UPDATE) updStep(dir);
@@ -2735,6 +2766,7 @@ void pollButton() {
     btnDown = raw;
     btnChangeAt = millis();
     if (btnDown) {
+      markHeld();
       if (btnArmed) { pressActive = true; pressStart = millis(); longFired = false; }
     } else {
       if (pressActive && !longFired) onShortPress();
@@ -2759,17 +2791,26 @@ Button buttons[] = {
 };
 
 void pollButtons() {
+  if (heldStyle >= 0 && (locked || millis() - heldAt > DOG_MS)) markHeld();
   for (Button& b : buttons) {
+    int style = b.pin == PIN_TICK ? TICK : b.pin == PIN_FALL ? FALL : FLASH;
     bool raw = digitalRead(b.pin) == LOW;
     if (raw == b.down || millis() - b.changeAt <= 25) continue;
     b.down = raw;
     b.changeAt = millis();
-    if (!raw) continue;
+    if (!raw) {
+      if (style == heldStyle) markHeld();
+      continue;
+    }
     dirty = true;
     if (locked) continue;
     lastInput = millis();
     if (screen == TEST) tested(b.name);
-    else b.act();
+    else if (style != FLASH && canDog()) {
+      if (heldStyle < 0) { heldStyle = style; heldAt = millis(); }
+      else if (heldStyle != style) { heldStyle = -1; mark(DOG); }
+    }
+    else { markHeld(); b.act(); }
   }
 }
 
@@ -2784,7 +2825,7 @@ void pollLock() {
   dirty = true;
 }
 
-// In the serial monitor, the inputs by letter: left, right, press, hold, flash, x a fall,
+// In the serial monitor, the inputs by letter: left, right, press, hold, flash, x a fall, g a dog,
 // z sleep, d the screen, m no sound till it restarts, and t the time as if from a phone. Anything else reports.
 void typed(char key) {
   lastInput = millis();
@@ -2796,6 +2837,7 @@ void typed(char key) {
     case 'h': onLongPress(); break;
     case 'f': pressFlash(); break;
     case 'x': pressFall(); break;
+    case 'g': if (canDog()) mark(DOG); break;
     case 'z': powerOff(); break;
     case 'm': hushed = true; break;
     case 'd':
@@ -2965,6 +3007,7 @@ void loop() {
   bool ignoreTurns = locked || btnDown || (millis() - btnChangeAt < 150) || millis() < WAKE_TURN_MS;   // the turn that woke it
   if (steps != 0 && !ignoreTurns) {
     int dir = steps > 0 ? 1 : -1;
+    markHeld();
     for (int i = 0; i < abs(steps); i++) onStep(dir);
     lastInput = millis();
     dirty = true;

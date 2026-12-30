@@ -8,7 +8,7 @@
    the one before it for a big release (v180.0). It is the app version shown in
    the apps. */
 
-const CACHE_VERSION = 'v185.38';
+const CACHE_VERSION = 'v185.40';
 const CACHE_NAME = 'training-' + CACHE_VERSION;
 
 // Everything an app needs with no network. Add to it when you add a file.
@@ -155,6 +155,8 @@ const SHELL = [
     '/training/tracker/clicker.js',
     '/training/tracker/main.js',
     '/training/tracker/guide/',
+    '/training/tracker/guide-v2/',
+    '/training/tracker/guide-v2/clicker.js',
 
     // the paper tracker the tick list links to
     '/gilford.pdf',
