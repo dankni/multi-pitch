@@ -31,6 +31,7 @@ var tracked = null;
 var clickerDoing = "";   // the app open on the clicker while connected, or "timer"
 var clickerLive = null;   // the session under way there, { a, c }
 var clickerKept = null;   // those kept there while connected, as its list has them
+var clickerStorage = null;   // { used, room : bytes, max : sessions }, from firmware 1.6 on
 var trackerWidth = 0;    // what the charts were drawn at
 
 function keepTracked(){
@@ -191,7 +192,8 @@ function clearTracked(){
     let from = tracked;
     let clear = () => {
         if(tracked !== from){ return; }   // another took its place while it asked
-        try { localStorage.setItem(trackerClearedKey, clearedMark(from.c)); } catch(err){}
+        // one still under way is to show again as it connects, and once finished
+        if(!from.live){ try { localStorage.setItem(trackerClearedKey, clearedMark(from.c)); } catch(err){} }
         tracked = null;
         keepTracked();
         if(clickerLive !== null){ takeTracked(clickerLive.a, clickerLive.c, true); }
@@ -261,6 +263,8 @@ function onClicker(message){
     } else if(message.t === "list" && Array.isArray(message.s)){
         clickerKept = message.s.map(({ a, c, n, f }) => ({ "a" : a, "c" : String(c), "at" : Date.now(), "live" : true, "sends" : logCount(n), "falls" : logCount(f) }))
             .filter(kept => readTracked(kept) !== null);
+        clickerStorage = [message.used, message.room, message.max].every(Number.isFinite) && message.used + message.room > 0
+            ? { "used" : message.used, "room" : message.room, "max" : message.max } : null;
         drawKept();
     }
 }
@@ -269,6 +273,7 @@ function onClickerGone(){
     clickerDoing = "";
     clickerLive = null;
     clickerKept = null;
+    clickerStorage = null;
     drawTracked();
     drawKept();
 }
@@ -282,8 +287,9 @@ function isPicked(){
 
 function drawKept(){
     let holder = document.getElementById("clickerKept");
-    holder.hidden = clickerKept === null || clickerKept.length === 0;
+    holder.hidden = clickerKept === null || (clickerKept.length === 0 && clickerStorage === null);
     if(holder.hidden){ return; }
+    drawStorage();
     document.getElementById("clickerList").innerHTML = '<div class="log-list">' + clickerKept.map(kept => {
         let read = readTracked(kept);
         let logged = loggedEntry(kept, read);
@@ -297,11 +303,23 @@ function drawKept(){
             "name" : title || trackerApps[kept.a].name,
             "titled" : title !== "",
             "summary" : escapeHtml(joinDetail([done, clockTime(read.start), length])),
-            "face" : imported ? '<span class="kept-imported"><i class="demo-icon icon-ok" aria-hidden="true"></i>Imported</span>' : "",
-            "buttons" : (imported ? "" : `<button type="button" class="link-button" data-action="importKept" data-id="${read.clicker}">Import</button>`)
-                + `<button type="button" class="icon-button demo-icon icon-trash" data-action="removeKept" data-id="${read.clicker}" aria-label="Remove session ${logDate(read.date)}"></button>`
+            // in the face's place, so there is nothing to unfold
+            "face" : '<span class="log-buttons">' + (imported ? '<span class="kept-imported"><i class="demo-icon icon-ok" aria-hidden="true"></i>Imported</span>'
+                    : `<button type="button" class="quiet" data-action="importKept" data-id="${read.clicker}" aria-label="Import session ${logDate(read.date)}">IMPORT</button>`)
+                + `<button type="button" class="icon-button demo-icon icon-trash" data-action="removeKept" data-id="${read.clicker}" aria-label="Remove session ${logDate(read.date)}"></button></span>`
         });
     }).join("") + "</div>";
+}
+
+function drawStorage(){
+    let holder = document.getElementById("clickerStorage");
+    holder.hidden = clickerStorage === null;
+    if(holder.hidden){ return; }
+    let { used, room, max } = clickerStorage;
+    let share = Math.round(used / (used + room) * 100);
+    let kb = bytes => Math.round(bytes / 1024) + " KB";
+    holder.innerHTML = `<div class="storage-bar" role="progressbar" aria-label="Storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${share}"><span style="width: ${share}%"></span></div>
+        <p class="storage-figures"><span>${kb(used)} used</span><span>${clickerKept.length} of ${max} sessions</span><span>${kb(room)} left</span></p>`;
 }
 
 function importKept(button){
@@ -333,6 +351,8 @@ function drawTracked(){
     let logged = state === "finished" && isLogged(tracked, read);
     showState(state);
     document.body.toggleAttribute("data-logged", logged);
+    // one under way comes straight back while connected
+    document.body.toggleAttribute("data-clearable", state === "finished" || (state === "live" && !clickerLink.connected));
     if(state === "idle"){ return; }
     if(state === "parts"){ drawParts(parts); return; }
     document.getElementById("trackedName").innerText = timer ? "Running " + clickerDoing : trackerApps[tracked.a].name;

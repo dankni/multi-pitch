@@ -35,7 +35,7 @@
   </head>
 
   <body data-state="idle" data-cog-hint="off">
-	<nav>
+	<nav data-info>
 		<h1>Tracker</h1>
 	</nav>
 
@@ -67,9 +67,32 @@
 
 		<div id="clickerKept" hidden>
 			<h2 class="log-heading">On the clicker</h2>
+			<div id="clickerStorage" hidden></div>
 			<div id="clickerList"></div>
 		</div>
 	</div>
+
+	<aside id="about" class="overlay">
+		<section class="card-group folds">
+			<details class="card" open>
+				<summary class="card-head">
+					<span class="card-icon" data-page-icon></span>
+					<h3 class="card-label">About this application</h3>
+					<svg class="card-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+				</summary>
+				<div class="card-body">
+					<p>
+						Connects these training apps to the physical Climb Tracker Box. Lets sessions logged on the box be imported to the phone or saved as CSV etc.
+					</p>
+					<p class="panel-links">
+						<a href="/training/tracker/guide/">
+							Climb Tracker guide <i class="demo-icon icon-link-ext"></i>
+						</a>
+					</p>
+				</div>
+			</details>
+		</section>
+	</aside>
 
 	<aside id="settings" class="overlay">
 		<h2>Settings</h2>

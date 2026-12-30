@@ -43,7 +43,7 @@ body:not([data-state="parts"]) #trackedParts,
 body:not([data-state="parts"]) #discardTracked,
 body:not([data-state="finished"]) #saveTracked,
 [data-logged] #saveTracked,
-body:not([data-state="finished"]) #trackedExport,
+body:not([data-clearable]) #trackedExport,
 body:not([data-logged]) #downloadTracked,
 body:not([data-logged]) #shareTracked {
     display: none;
@@ -51,11 +51,45 @@ body:not([data-logged]) #shareTracked {
 #clickerKept {
     margin-top: var(--s6);
 }
-#clickerList .link-button {
-    padding: 0 var(--s3);
+/* as a goal's bar, square ended inside: it is mostly near empty, and a dot there reads as a slider */
+.storage-bar {
+    height: 16px;
+    margin-top: var(--s4);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+}
+.storage-bar span {
+    display: block;
+    min-width: 8px;
+    height: 100%;
+    background: var(--primary);
+}
+.storage-figures {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--s2) 0 var(--s4);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+}
+#clickerList .log-buttons {
+    flex: 0 0 auto;
+    align-items: center;
+}
+#clickerList .quiet {
+    min-height: 40px;
+    margin: 0;
+    padding: 0 var(--s4);
+    font-size: var(--t-sm);
 }
 .kept-imported {
     font-size: var(--t-xs);
     color: var(--ink-2);
     white-space: nowrap;
+}
+#clickerList .kept-imported .demo-icon {
+    margin: 0 var(--s1) 0 0;
+    padding: 0;
+    font-size: inherit;
 }

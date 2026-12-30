@@ -1,6 +1,6 @@
 {
-  "version": "1.5",
-  "bin": "compact-c6-1.5.bin",
-  "size": 1794624,
-  "sha256": "482b8e02c67b091eec522d356531f6f62d28d8d4e8046f7600c7fc74f12490a0"
+  "version": "1.6",
+  "bin": "compact-c6-1.6.bin",
+  "size": 1794992,
+  "sha256": "35406f40d914efe9d5ec8015dd7ae4eb7d2bf2f0684e8bd9ac25ffe5dd855400"
 }

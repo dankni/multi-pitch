@@ -1,16 +1,14 @@
 #include <Arduino.h>
 /*
   Bluetooth Clicker for the multi-pitch.com training apps
-  Two boards, picked by the PlatformIO env:
-    clicker  ESP32-C3 SuperMini + 0.96" SSD1306 OLED + KY-040 rotary encoder (dial)
-    compact  XIAO ESP32C3 (or compact-c6, the XIAO ESP32C6), the same OLED, a bare EC11 dial, Fall/Flash/Tick buttons,
-             lock switch, piezo, NFC board, battery (hardware/climb-clicker-compact.html)
+  A XIAO ESP32C6, 0.96" SSD1306 OLED, bare EC11 dial, Fall/Flash/Tick buttons, lock switch, piezo,
+  NFC board and battery. Wiring: hardware/climb-clicker-compact.html, pins below.
 
   On its own it opens on four apps: Gym, Outside, Tabata and General timer.
     Gym, Outside: turn = along the grades, press = tick. Tick, Flash and Fall mark the grade on show.
                   Hold = menu. Kept in flash as it goes; finished, it is shared by NFC or Bluetooth.
     Tabata, General timer: set in the menu, press = start, pause and resume.
-  Compact: menu > Test, from the first screen, shows every input; hold the dial to leave it.
+  Menu > Test, from the first screen, shows every input; hold the dial to leave it.
   Menu > Firmware update, from the first screen: WiFi (the saved network, or a scan, then WPS or a
     password typed on the dial), then www.multi-pitch.com/firmware/<board>.json; a newer version
     goes into the spare slot and is kept once it has run a few seconds. Releases: npm run release-clicker.
@@ -28,10 +26,6 @@
     that connects. One under way goes too, as it stands, each time it changes: {"t":"session","live":1,...}.
     The app can list those kept, ask for one and remove one, but never change one.
 
-  Wiring (clicker; compact's is in its build sheet, pins below):
-    OLED   GND->G   VDD->3.3   SCK->GPIO6   SDA->GPIO5
-    Dial   GND->G   +->3.3     CLK->GPIO3   DT->GPIO4   SW->GPIO1
-
   Protocol (BLE Nordic UART Service, one line of JSON each way, ending \n):
     Phone -> clicker:
       {"t":"hi","now":<epoch seconds>,"key":<16 hex>}        after connecting; the key is the phone's own
@@ -46,9 +40,11 @@
       {"t":"pair"}                       doesn't: the code is up. "wrong":1 after a wrong one, with a new code up
       {"t":"session","a":"boulder","c":"<id>.<start>...<marks>"}
       {"t":"session","live":1,"v":<n>,"a":"boulder","c":...}
-      {"t":"list","s":[{"a":"boulder","c":"<id>.<start>.<minutes>.<since>.","n":<sends>,"f":<falls>}]}
+      {"t":"list","s":[{"a":"boulder","c":"<id>.<start>.<minutes>.<since>.","n":<sends>,"f":<falls>}],
+       "used":<bytes>,"room":<bytes>,"max":50}
                                          those kept, latest first, on connecting and as they change;
-                                         a tabata's c has its marks too
+                                         a tabata's c has its marks too; used and room are the log's,
+                                         max the most sessions it keeps
       {"t":"doing","a":"boulder"}        what is open: boulder, trad, tabata, timer or "" for none
 */
 
@@ -67,6 +63,7 @@
 #include "esp_partition.h"
 #include "nvs_flash.h"
 #include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include <WiFi.h>
 #include "esp_wps.h"
 #include "esp_http_client.h"
@@ -75,7 +72,6 @@
 #include "mbedtls/sha256.h"
 #include "grades.h"
 // ---------- Pins ----------
-#ifdef COMPACT           // the XIAO's pads, so the C3 and C6 share them
 #define PIN_BUZZER D0
 #define PIN_BATT   D1     // half the battery's volts
 #define PIN_CLK    D2
@@ -85,31 +81,14 @@
 #define PIN_FALL   D6
 #define PIN_DT     D7
 #define PIN_LOCK   D8
-#define PIN_FLASH  D9     // also BOOT on the C3
+#define PIN_FLASH  D9
 #define PIN_TICK   D10
-#else
-#define PIN_SDA   5
-#define PIN_SCL   6
-#define PIN_CLK   3
-#define PIN_DT    4
-#define PIN_SW    1     // must be GPIO 0-5 so it can wake the chip from sleep
-#endif
-#ifdef CONFIG_IDF_TARGET_ESP32C6
-#include "driver/rtc_io.h"
-#define WAKE_ON_TURN        // only D0-D2 can wake a C6, so a turn of the dial does
-#define WAKE_CAUSE ESP_SLEEP_WAKEUP_EXT1
-#else
-#define WAKE_CAUSE ESP_SLEEP_WAKEUP_GPIO
-#endif
+#define WAKE_CAUSE ESP_SLEEP_WAKEUP_EXT1     // only D0-D2 can wake it, so a turn of the dial does
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.5"        // bump for each release: npm run release-clicker reads it
-#ifdef COMPACT
+#define FW_VERSION       "1.6"        // bump for each release: npm run release-clicker reads it
 #define DIAL_REVERSE     1
-#else
-#define DIAL_REVERSE     0            // set to 1 if turning right moves backwards
-#endif
 #define DIAL_HALF_STEP   0            // set to 1 if it takes two clicks to move one step
 #define LONG_PRESS_MS    700          // hold this long to open the menu
 #define AUTO_OFF_MIN     10           // minutes without use before sleeping (0 = never)
@@ -117,11 +96,6 @@
 #define TEST_TIMEOUT_MS  300000
 #define COUNT_IN_S       5
 #define WAKE_TURN_MS     800          // turns this soon after waking are the wake, not a choice
-
-// Compact only
-#ifndef HAS_BATTERY
-#define HAS_BATTERY      0            // set in platformio.ini once one is soldered in
-#endif
 #define BEEPS            1            // 0 = silent
 #define LOCKED_LEVEL     LOW          // HIGH if it locks at the wrong end of the switch
 #define BATT_EMPTY_MV    3300         // sleeps below this
@@ -255,7 +229,6 @@ void showToast(const char* msg) {
   dirty = true;
 }
 
-#ifdef COMPACT
 bool lockWired = false;
 bool locked    = false;
 bool nfcFound  = false;
@@ -410,7 +383,7 @@ void report() {
     digitalRead(PIN_TICK), digitalRead(PIN_FLASH), digitalRead(PIN_FALL));
   Serial.printf("OLED %s, NFC %s, lock %s, battery %s %d mV\n",
     i2cThere(0x3C) ? "ok" : "missing", nfcFound ? "ok" : "missing",
-    !lockWired ? "not wired" : locked ? "on" : "off", !HAS_BATTERY ? "off" : charging ? "charging" : "on", readBattery());
+    !lockWired ? "not wired" : locked ? "on" : "off", charging ? "charging" : "on", readBattery());
 }
 
 void tested(const char* what) {
@@ -418,14 +391,6 @@ void tested(const char* what) {
   Serial.printf("%s, dial %d\n", what, testDial);
   beep(4000, 40);
 }
-#else
-const bool locked = false, charging = false, nfcFound = false;
-void beep(int, int) {}
-int battPercent() { return 0; }
-bool i2cThere(uint8_t) { return false; }
-bool putLink(const std::string&) { return false; }
-void report() {}
-#endif
 
 // =====================================================================
 //  Grades. Each is as shown, then = and the one the app keeps it as where
@@ -1033,9 +998,7 @@ void saveSettings() {
   uint16_t now[] = { systemOf[0], systemOf[1], systemOf[2], (uint16_t)work, (uint16_t)rest, (uint16_t)reps, (uint16_t)gradeType, (uint16_t)gradeRow, (uint16_t)countdownS };
   uint16_t was[9] = {};
   if (prefs.getBytes("set", was, sizeof(was)) != sizeof(was) || memcmp(now, was, sizeof(was)) != 0) prefs.putBytes("set", now, sizeof(now));
-#ifdef COMPACT
   prefs.putBool("mute", muted);
-#endif
   prefs.end();
 }
 
@@ -1047,9 +1010,7 @@ void loadSettings() {
     for (int i = 0; i < 3; i++) systemOf[i] = s[i] < KINDS_OF[i].count ? s[i] : 0;
     work = s[3]; rest = s[4]; reps = s[5]; gradeType = s[6] & 3; gradeRow = s[7]; countdownS = s[8];
   }
-#ifdef COMPACT
   muted = prefs.getBool("mute", false);
-#endif
   // the older firmware's, which would leave no room for the log
   for (const char* key : { "t_boulder", "t_trad", "t_gilford", "t_dansloft" }) if (prefs.isKey(key)) prefs.remove(key);
   prefs.end();
@@ -1215,7 +1176,11 @@ void pollList() {
     line += std::string("{\"a\":\"") + p.head.page + "\",\"c\":\"" + codeOf(p.id.c_str(), p.head.start, p.head.finish, tabata ? text : "")
       + "\",\"n\":" + std::to_string(sends) + ",\"f\":" + std::to_string(falls) + "}";
   }
-  tell((line + "]}").c_str());
+  nvs_stats_t log = {};
+  nvs_get_stats("spiffs", &log);
+  const size_t ENTRY = 32, SPARE = 126;        // bytes, and the page of them NVS keeps free
+  size_t room = log.free_entries > SPARE ? log.free_entries - SPARE : 0;
+  tell((line + "],\"used\":" + std::to_string(log.used_entries * ENTRY) + ",\"room\":" + std::to_string(room * ENTRY) + ",\"max\":" + std::to_string(PAST_MAX) + "}").c_str());
 }
 
 // One of them, asked for by the app
@@ -1238,9 +1203,7 @@ void turnPart(int dir) {
 // The tag as it should be: the session to share, or the apps' address, which is written
 // once so that one put there by phone stays
 void writeNfc() {
-#ifdef COMPACT
   nfcFound = i2cThere(0x53);
-#endif
   if (!nfcFound) return;
   Preferences prefs;
   prefs.begin("clicker");
@@ -1344,17 +1307,14 @@ void sleepNow();
 
 uint8_t dialRest() { return digitalRead(PIN_CLK) << 1 | digitalRead(PIN_DT); }
 
-#ifdef COMPACT
 // Awake for a moment only to put the minutes since right, the screen left off. Starts up
 // properly if the dial has moved or been pressed, or it is plugged into a computer: there
 // is no reset to reach in the case, should a turn ever fail to wake it
 void wokenByTimer() {
   Wire.begin(PIN_SDA, PIN_SCL, I2C_HZ);
   pinMode(PIN_SW, INPUT_PULLUP);
-#ifdef WAKE_ON_TURN
   rtc_gpio_hold_dis((gpio_num_t)PIN_CLK);
   rtc_gpio_deinit((gpio_num_t)PIN_CLK);
-#endif
   pinMode(PIN_CLK, INPUT_PULLUP);
   pinMode(PIN_DT, INPUT_PULLUP);
   delay(2);
@@ -1367,7 +1327,6 @@ void wokenByTimer() {
   }
   if (!moved) sleepNow();
 }
-#endif
 
 // =====================================================================
 //  Drawing: the app, battery and link along the top, the rest to the app
@@ -1401,18 +1360,16 @@ void drawHeader(const char* left) {
     oled.drawLine(120, 1, 125, 6, SSD1306_WHITE);
     oled.drawLine(125, 1, 120, 6, SSD1306_WHITE);
   }
-  if (HAS_BATTERY) {
-    char pct[6];
-    snprintf(pct, sizeof(pct), "%d%%", battPercent());
-    int x = 98 - strlen(pct) * 6;
-    if (!said && (int)strlen(left) * 6 < x - 2) { oled.setCursor(x, 0); oled.print(pct); }
-    oled.fillRect(99, 0, 18, 8, SSD1306_BLACK);
-    if (charging) oled.drawBitmap(104, 0, BOLT, 8, 8, SSD1306_WHITE);
-    else {
-      oled.drawRect(101, 0, 13, 7, SSD1306_WHITE);
-      oled.fillRect(114, 2, 2, 3, SSD1306_WHITE);
-      oled.fillRect(102, 1, (battPercent() * 11 + 50) / 100, 5, SSD1306_WHITE);
-    }
+  char pct[6];
+  snprintf(pct, sizeof(pct), "%d%%", battPercent());
+  int x = 98 - strlen(pct) * 6;
+  if (!said && (int)strlen(left) * 6 < x - 2) { oled.setCursor(x, 0); oled.print(pct); }
+  oled.fillRect(99, 0, 18, 8, SSD1306_BLACK);
+  if (charging) oled.drawBitmap(104, 0, BOLT, 8, 8, SSD1306_WHITE);
+  else {
+    oled.drawRect(101, 0, 13, 7, SSD1306_WHITE);
+    oled.fillRect(114, 2, 2, 3, SSD1306_WHITE);
+    oled.fillRect(102, 1, (battPercent() * 11 + 50) / 100, 5, SSD1306_WHITE);
   }
 }
 
@@ -1730,9 +1687,7 @@ Line menuLine(int i) {
     case I_TIME:    return { "Time", clockText(countdownS), false };
     case I_TEST:    return { "Test", "", false };
     case I_UPDATE:  return { "Firmware update", "v" FW_VERSION, false };
-#ifdef COMPACT
     case I_MUTE:    return { "Mute", muted ? "On" : "Off", false };
-#endif
     case I_POWER:   return { "Power Off", "", false };
     case I_CLOSE:   return { "Close menu", "", false };
   }
@@ -1771,8 +1726,8 @@ void drawAsk() {
   oled.setTextColor(SSD1306_WHITE);
   centred(askText(), 17, 1);
   if (question == Q_CLEAR) {
-    // too long for buttons: one under the other, Clear session first
-    const char* opts[2] = { "Clear session", "Re-open session" };
+    // too long for buttons: one under the other, Close Session first
+    const char* opts[2] = { "Close Session", "Re-open session" };
     for (int i = 0; i < 2; i++) {
       bool sel = i == confirmPos;
       int y = 30 + i * 17;
@@ -1841,7 +1796,6 @@ void drawMarkAnim() {
   centred(lastDone.c_str(), lastDone.size() * 12 <= 128 ? 47 : 51, lastDone.size() * 12 <= 128 ? 2 : 1);
 }
 
-#ifdef COMPACT
 void drawTest() {
   drawHeader("Test");
   oled.setTextSize(1);
@@ -1851,10 +1805,8 @@ void drawTest() {
   oled.printf("Last  %s\n", testLast);
   oled.printf("Lock  %s\n", !lockWired ? "not wired" : locked ? "on" : "off");
   oled.printf("NFC   %s\n", nfcFound ? "ok" : "missing");
-  if (HAS_BATTERY) oled.printf("Batt  %d.%02d V  %d%%\n", battMv / 1000, battMv % 1000 / 10, battPercent());
-  else             oled.print("Batt  none");
+  oled.printf("Batt  %d.%02d V  %d%%\n", battMv / 1000, battMv % 1000 / 10, battPercent());
 }
-#endif
 
 // =====================================================================
 //  Firmware update over WiFi, from the first screen's menu: the saved
@@ -1863,13 +1815,7 @@ void drawTest() {
 // =====================================================================
 
 #define FW_HOST "https://www.multi-pitch.com/firmware/"
-#ifndef COMPACT
-#define FW_BOARD "clicker"
-#elif defined(CONFIG_IDF_TARGET_ESP32C6)
 #define FW_BOARD "compact-c6"
-#else
-#define FW_BOARD "compact"
-#endif
 #define UPDATE_MIN_BATT   30          // percent, unless charging
 #define JOIN_MS           15000
 #define WPS_MS            120000
@@ -2035,7 +1981,7 @@ void keyPress() {
 
 void startUpdate() {
   screen = MAIN;
-  if (HAS_BATTERY && battPercent() < UPDATE_MIN_BATT && !charging) { showToast("Battery low"); return; }
+  if (battPercent() < UPDATE_MIN_BATT && !charging) { showToast("Battery low"); return; }
   screen = UPDATE;
   restarting = false;
   bleQuiet = true;
@@ -2305,9 +2251,7 @@ void drawUpdate() {
 void draw() {
   oled.clearDisplay();
   if (screen == TEST) {
-#ifdef COMPACT
     drawTest();
-#endif
   }
   else if (pairCode[0])       drawPair();
   else if (locked)            drawLocked();
@@ -2325,7 +2269,7 @@ void draw() {
 }
 
 // =====================================================================
-//  Power off (deep sleep) - a dial press wakes it (a turn on the C6)
+//  Power off (deep sleep) - a turn of the dial wakes it
 // =====================================================================
 
 void finishTimer();
@@ -2359,12 +2303,9 @@ void powerOff(const char* why = "Bye") {
 
 void sleepNow() {
   markGood();                          // a wake is a restart, which would go back to the last version
-#ifdef COMPACT
   bool counting = toShare && !clockSet(startAt) && minutesSince() < SHARE_FOR_MIN;
   esp_sleep_enable_timer_wakeup((counting ? SHARE_EVERY_S : CHECK_EVERY_S) * 1000000ULL);
   dialAsleep = dialRest();
-#endif
-#ifdef WAKE_ON_TURN
   // the dial can rest with this contact open or closed, so wake as it changes
   gpio_num_t pin = (gpio_num_t)PIN_CLK;
   bool high = digitalRead(PIN_CLK);
@@ -2375,11 +2316,6 @@ void sleepNow() {
   rtc_gpio_pullup_en(pin);
   esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // keeps the pull-up
   esp_sleep_enable_ext1_wakeup_io(1ULL << pin, high ? ESP_EXT1_WAKEUP_ANY_LOW : ESP_EXT1_WAKEUP_ANY_HIGH);
-#else
-  gpio_pullup_en((gpio_num_t)PIN_SW);
-  gpio_pulldown_dis((gpio_num_t)PIN_SW);
-  esp_deep_sleep_enable_gpio_wakeup(1ULL << PIN_SW, ESP_GPIO_WAKEUP_GPIO_LOW);
-#endif
   esp_deep_sleep_start();
 }
 
@@ -2551,14 +2487,10 @@ void openMenu() {
     menuItems.push_back(I_FINISH);
     menuItems.push_back(I_DISCARD);
   } else {
-#ifdef COMPACT
     menuItems.push_back(I_TEST);
-#endif
     menuItems.push_back(I_UPDATE);
   }
-#ifdef COMPACT
   menuItems.push_back(I_MUTE);
-#endif
   menuItems.push_back(I_POWER);
   menuItems.push_back(I_CLOSE);
   menuPos = 0;
@@ -2683,15 +2615,11 @@ void pickItem() {
       if (!changing) saveSettings();
       break;
     case I_UPDATE:  startUpdate(); break;
-#ifdef COMPACT
     case I_MUTE:    muted = !muted; saveSettings(); break;
-#endif
     case I_POWER:   screen = MAIN; powerOff(); break;
     case I_CLOSE:   screen = MAIN; break;
     case I_TEST:
-#ifdef COMPACT
       screen = TEST; testDial = 0; testLast = "-"; report();
-#endif
       break;
   }
 }
@@ -2726,12 +2654,10 @@ void onStep(int dir) {
   } else if (screen == STATS) statsFrom += dir;
   else if (screen == MENU && changing) changeValue(dir);
   else if (listCount() > 0) menuPos = (menuPos + dir + listCount()) % listCount();
-#ifdef COMPACT
   else if (screen == TEST) {
     testDial += dir;
     tested(dir > 0 ? "Dial right" : "Dial left");
   }
-#endif
   else confirmPos = 1 - confirmPos;
 }
 
@@ -2771,9 +2697,7 @@ void onShortPress() {
       if (menuPos == 1) { endLocal(true, lastAt); homeOpen = true; }   // the old one finished where it was left, to share
       break;
     case TEST:
-#ifdef COMPACT
       tested("Dial push");
-#endif
       break;
   }
 }
@@ -2791,13 +2715,11 @@ void onLongPress() {
   else if (screen != RESUME) closeMenus();
 }
 
-#ifdef COMPACT
 // typing a password: Flash the next set, Fall delete, Tick done
 bool typing() { return screen == UPDATE && upd == U_KEYS; }
 void pressFlash() { if (refusePair()) return; if (screen == RESUME) return; if (typing()) nextSet(false); else if (screen == MAIN) mark(FLASH); else closeMenus(); }
 void pressFall()  { if (refusePair()) return; if (screen == RESUME) return; if (typing()) { if (!password.empty()) password.pop_back(); } else if (screen == MAIN) mark(FALL); else closeMenus(); }
 void pressTick()  { if (typing()) keysDone(); else onShortPress(); }
-#endif
 
 // Dial button: short press vs long press, with debounce
 bool     btnDown     = false;   // debounced physical state
@@ -2829,7 +2751,6 @@ void pollButton() {
   }
 }
 
-#ifdef COMPACT
 struct Button { uint8_t pin; const char* name; void (*act)(); bool down; uint32_t changeAt; };
 Button buttons[] = {
   { PIN_TICK,  "Tick",  pressTick,    false, 0 },
@@ -2940,7 +2861,7 @@ void pollCharging() {
 void pollBattery() {
   static uint32_t last = 0;
   static uint8_t low = 0;
-  if (!HAS_BATTERY || (last != 0 && millis() - last < 2000)) return;
+  if (last != 0 && millis() - last < 2000) return;
   last = millis();
   battMv = (battMv * 7 + readBattery() * 3) / 10;
   pollCharging();
@@ -2948,7 +2869,6 @@ void pollBattery() {
   low = battMv < BATT_EMPTY_MV && !charging ? low + 1 : 0;
   if (low >= 15) powerOff("Low batt");
 }
-#endif
 
 // =====================================================================
 //  Setup / loop
@@ -2956,20 +2876,16 @@ void pollBattery() {
 
 void setup() {
   Serial.begin(115200);
-#ifdef COMPACT
   Serial.setTxTimeoutMs(0);      // never waits on a computer that isn't listening
   if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) wokenByTimer();
-  if (HAS_BATTERY) wakeBattery();
+  wakeBattery();
   for (Button& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   findLock();
   locked = readLock();
-#endif
   rxLock = xSemaphoreCreateMutex();
 
-#ifdef WAKE_ON_TURN
   rtc_gpio_hold_dis((gpio_num_t)PIN_CLK);
   rtc_gpio_deinit((gpio_num_t)PIN_CLK);
-#endif
   pinMode(PIN_CLK, INPUT_PULLUP);
   pinMode(PIN_DT,  INPUT_PULLUP);
   pinMode(PIN_SW,  INPUT_PULLUP);
@@ -2985,12 +2901,10 @@ void setup() {
   if (!oled.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
     Serial.println("OLED not found (check wiring / address 0x3C)");
   }
-#ifdef COMPACT
   // knocked awake in a pocket
   if (locked && esp_sleep_get_wakeup_cause() == WAKE_CAUSE) powerOff(nullptr);
   nfcFound = i2cThere(0x53);
   report();
-#endif
 
   oled.setTextWrap(false);
   loadSettings();
@@ -3035,11 +2949,9 @@ void loop() {
   pollList();
   pollDoing();       // after the session it ends has gone
 
-#ifdef COMPACT
   pollLock();
   pollBattery();
   while (Serial.available()) typed(Serial.read());
-#endif
 
   // Dial turns
   int32_t steps;
@@ -3059,11 +2971,9 @@ void loop() {
   }
 
   if (!locked) pollButton();
-#ifdef COMPACT
   pollButtons();
   if (locked) { pressActive = false; btnArmed = false; btnDown = digitalRead(PIN_SW) == LOW; }
   else if (!btnDown) btnArmed = true;
-#endif
 
   if (screen == UPDATE) pollUpdate();
   if (millis() > 5000) markGood();
@@ -3076,10 +2986,8 @@ void loop() {
   }
 
   // Auto power-off
-#ifdef COMPACT
   if (Serial.isPlugged()) {}     // asleep, its USB port goes and it can't be flashed
   else
-#endif
   if (AUTO_OFF_MIN > 0 && millis() - lastInput > (uint32_t)AUTO_OFF_MIN * 60000UL) {
     powerOff();
   }

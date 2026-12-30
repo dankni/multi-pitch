@@ -2418,16 +2418,17 @@ describe('Training apps', function () {
             const kept = [{ a: 'tabata', c: '00000c.' + (at + 7200) + '.40.00000.w60-r30-n12-l1050', n: 0, f: 0 },
                 { a: 'boulder', c: '00000b.' + at + '.90.00000.', n: 2, f: 1 }, { a: 'trad', c: '00000a.' + (at - 86400) + '.60.00000.', n: 1, f: 0 }];
             const live = { t: 'session', live: 1, v: 3, a: 'boulder', c: '00000d.' + (at + 9000) + '.5.00000.tV1' };
-            connected([live, { t: 'doing', a: 'boulder' }, { t: 'list', s: kept }], (win) => {
+            connected([live, { t: 'doing', a: 'boulder' }, { t: 'list', s: kept, used: 5120, room: 119808, max: 50 }], (win) => {
                 win.localStorage.setItem('tradLog', JSON.stringify([{ id: 5, date: '2026-11-30', clicker: '00000a', climbs: ['VS'], start: (at - 86400) * 1000, finish: (at - 82800) * 1000, title: 'Stanage' }]));
             });
             const row = (n) => cy.get('#clickerList .log-entry').eq(n);
             cy.get('#clickerList .log-entry').should('have.length', 3);
+            cy.get('#clickerStorage').should('contain', '5 KB used').and('contain', '3 of 50 sessions').and('contain', '117 KB left')
+                .find('[role="progressbar"]').should('have.attr', 'aria-valuenow', '4');
             row(0).should('contain', 'Tabata').and('contain', '12 reps').and('not.contain', 'Imported');
             row(1).should('contain', 'Gym').and('contain', '2 climbs').and('contain', '1 fall');
             row(2).should('contain', 'Stanage').and('contain', 'Imported').find('[data-action="importKept"]').should('not.exist');
-            row(1).find('summary').click();
-            row(1).find('[data-action="importKept"]').click();
+            row(1).find('[data-action="importKept"]').should('be.visible').click();
             cy.window().should((win) => expect(win.toClicker.pop()).to.deep.equal({ t: 'get', id: '00000b' }));
             says({ t: 'session', past: 1, a: 'boulder', c: kept[1].c + 'tV3-fV4-bV4' });
             cy.get('body').should('have.attr', 'data-state', 'finished');
@@ -2439,7 +2440,7 @@ describe('Training apps', function () {
             saved('boulderLog', (log) => expect(log[0]).to.deep.include({ clicker: '00000b', climbs: ['V3', 'V4'], falls: { V4: 1 }, title: 'Slabs' }));
             row(1).should('contain', 'Slabs').and('contain', 'Imported');
             // the tabata, picked and dropped, then imported
-            const pick = () => { row(0).find('summary').click(); row(0).find('[data-action="importKept"]').click(); says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c }); };
+            const pick = () => { row(0).find('[data-action="importKept"]').click(); says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c }); };
             pick();
             cy.get('#saveTracked').should('have.text', 'SAVE TO TABATA');
             cy.get('#clearTracked').click();
@@ -2447,12 +2448,10 @@ describe('Training apps', function () {
             cy.get('.toast.danger .toast-confirm').click();
             cy.get('body').should('have.attr', 'data-state', 'live');
             cy.tick(1000);
-            cy.window().then((win) => win.importKept({ dataset: { id: '00000c' } }));
-            says({ t: 'session', past: 1, a: 'tabata', c: kept[0].c });
+            pick();
             cy.get('#saveTracked').click();
             saved('tabataLog', (log) => expect(log[0]).to.deep.include({ clicker: '00000c', work: 60, rest: 30, reps: 12, seconds: 1050 }));
             // removed only by REMOVE in the toast, and gone once the clicker says so
-            row(2).find('summary').click();
             row(2).find('.icon-trash').click();
             cy.tick(100);
             cy.get('.toast.danger .toast-reject').click();
@@ -2464,6 +2463,9 @@ describe('Training apps', function () {
             cy.window().should((win) => expect(win.toClicker.pop()).to.deep.equal({ t: 'remove', id: '00000a' }));
             says({ t: 'list', s: kept.slice(0, 2) });
             cy.get('#clickerList .log-entry').should('have.length', 2);
+            cy.get('#clickerStorage').should('not.be.visible');   // firmware before 1.6 doesn't say
+            says({ t: 'list', s: [], used: 0, room: 124928, max: 50 });
+            cy.get('#clickerStorage').should('be.visible').and('contain', '0 of 50 sessions');
             saved('tradLog', (log) => expect(log).to.have.length(1));
             cy.get('#clickerSwitch').uncheck({ force: true });
             cy.get('#clickerKept').should('not.be.visible');
@@ -2500,6 +2502,33 @@ describe('Training apps', function () {
             cy.window().should((win) => expect(answers(win).pop()).to.deep.equal({ t: 'got', id: '0000fe', ok: 1 }));
             cy.get('body').should('have.attr', 'data-state', 'idle');
             saved('boulderLog', (log) => expect(log).to.have.length(1));
+        });
+
+        it('can clear one left under way once disconnected, which shows again as it connects', () => {
+            const live = { t: 'session', live: 1, v: 1, a: 'boulder', c: '0000fd.' + at + '.30.00000.tV3' };
+            connected([live, { t: 'doing', a: 'boulder' }]);
+            cy.get('body').should('have.attr', 'data-state', 'live');
+            cy.get('#clearTracked').should('not.be.visible');
+            cy.get('#clickerSwitch').uncheck({ force: true });
+            cy.get('#shareTracked, #downloadTracked').should('not.be.visible');
+            cy.get('#clearTracked').should('be.visible').click();
+            cy.tick(100);
+            cy.get('.toast.danger .toast-confirm').click();
+            cy.get('body').should('have.attr', 'data-state', 'idle');
+            cy.get('#trackedCharts').should('not.be.visible');
+            connectClicker();
+            cy.get('body').should('have.attr', 'data-state', 'live');
+            // finished with nothing more on it
+            says({ t: 'session', a: 'boulder', c: live.c });
+            cy.get('body').should('have.attr', 'data-state', 'finished');
+        });
+
+        it('has an info box behind the i', () => {
+            cy.visit(trackerUrl);
+            cy.get('nav [data-action="openInfoBox"]').click();
+            cy.get('#about').should('be.visible').and('contain', 'Climb Tracker Box');
+            cy.get('#about a[href="/training/tracker/guide/"]').should('be.visible');
+            cy.request('/training/tracker/guide/').its('body').should('contain', 'Climb Tracker guide');
         });
 
         it('is given the code on a new clicker, once, and is known by its key after', () => {
