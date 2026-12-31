@@ -1,10 +1,10 @@
-/* Injuries: each one's name, when it started and whether it has healed, with its
+/* Injuries: each one's title and subtitle, when it started and whether it has healed, with its
    scores after each session on a line. Kept by common/bio.js. */
 function addInjury(form){
     let name = document.getElementById("injuryName").value.trim();
     let date = document.getElementById("injuryStarted").value;
     if(name === "" || date === ""){ return; }
-    if(!saveBio(bioInjuriesKey, { "id" : newBioId(bioInjuriesKey), "name" : name, "date" : date, "healed" : false })){ return; }
+    if(!saveBio(bioInjuriesKey, { "id" : newBioId(bioInjuriesKey), "name" : name, "detail" : document.getElementById("injuryDetail").value.trim(), "date" : date, "healed" : false })){ return; }
     form.reset();
     document.getElementById("injuryStarted").value = today();
     drawBioPage();
@@ -21,6 +21,10 @@ function setInjuryName(input){
     let name = input.value.trim();
     if(name === ""){ input.value = injury.name; return; }
     saveBio(bioInjuriesKey, Object.assign(injury, { "name" : name }));
+}
+
+function setInjuryDetail(input){
+    saveBio(bioInjuriesKey, Object.assign(shownInjury(input), { "detail" : input.value.trim() }));
 }
 
 function setInjuryStarted(input){
@@ -51,7 +55,8 @@ function drawBioPage(){
         let points = scores.filter(entry => entry.injury === injury.id).slice(-bioChartPoints)
             .map(entry => ({ "date" : entry.date, "value" : entry.score, "title" : `${logDate(entry.date)}: ${entry.score}/10` }));
         return `<section class="card injury" data-injury="${injury.id}">
-            <input type="text" class="field" maxlength="40" value="${escapeHtml(injury.name)}" data-change="setInjuryName" aria-label="Name" />
+            <input type="text" class="field" maxlength="16" value="${escapeHtml(injury.name)}" data-change="setInjuryName" aria-label="Title" />
+            <input type="text" class="field" maxlength="40" value="${escapeHtml(injury.detail || "")}" data-change="setInjuryDetail" placeholder="Subtitle (optional)" aria-label="Subtitle" />
             <div class="injury-row">
                 <label>Started <input type="date" class="field" value="${escapeHtml(injury.date)}" data-change="setInjuryStarted" /></label>
                 <label>Healed <input type="checkbox" data-change="setInjuryHealed" data-untracked${injury.healed ? " checked" : ""} /></label>

@@ -5,7 +5,7 @@
    Three lists, kept as the session logs are so a merge carries them
    (common/backup.js), but only in the account's copy with Sync to profile on:
      bioWeights  : { id, date, kg }
-     bioInjuries : { id, date (started), name, healed }
+     bioInjuries : { id, date (started), name, detail (a subtitle), healed }
      bioScores   : { id, date, key (the session's log), session (its id), injury, score (0 to 10) }
    Scores are kept out of the session itself, which syncs whatever the switch says. */
 var bioWeightsKey = "bioWeights";
@@ -112,7 +112,7 @@ function drawInjuryScores(){
                 options += `<button type="button" class="icon-button pain-option rating-${i <= 3 ? 4 : i <= 6 ? 2 : 1}${picked ? " active" : ""}" data-action="scoreInjury"
                     data-score="${i}" aria-pressed="${picked}" aria-label="${escapeHtml(injury.name)} pain ${i} of 10">${i}</button>`;
             }
-            return `<div class="rating-row pain-row"><p class="save-title">${escapeHtml(injury.name)} pain</p>`
+            return `<div class="rating-row pain-row"><p class="save-title">${escapeHtml(injury.name)}<small>${escapeHtml(injury.detail || "Pain")}</small></p>`
                 + `<div class="rating-bar pain-bar" data-injury="${injury.id}">${options}</div></div>`;
         }).join("");
 }

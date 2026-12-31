@@ -4520,10 +4520,11 @@ describe('Training apps', function () {
 
         it('adds an injury, asks for its pain at the finish, and shows it on the log and the injury', () => {
             cy.visit(appUrl + '/training/injuries/');
-            cy.get('#injuryName').type('Left <b>finger</b>');
+            cy.get('#injuryName').type('My <b>knee</b>');
+            cy.get('#injuryDetail').type('A2 pulley');
             cy.get('#injuryStarted').type('2026-09-05');
             cy.contains('button', 'ADD INJURY').click();
-            cy.get('.injury').should('have.length', 1).find('input[type=text]').should('have.value', 'Left <b>finger</b>');
+            cy.get('.injury').should('have.length', 1).find('input[type=text]').first().should('have.value', 'My <b>knee</b>');
             cy.get('.injury .chart').should('not.exist');
 
             cy.visit(appUrl + '/training/boulder/', seed({ boulderCurrent: { id: 77, date: '2026-09-13', climbs: ['V2'], rating: 4, title: 'Ok', comment: '' } }));
@@ -4532,6 +4533,13 @@ describe('Training apps', function () {
             cy.get('#sessionTitle').should('not.be.visible');
             cy.get('body').then((body) => { if (body.find('#finishSummary[data-step]').length) { cy.get('#summaryNext').click(); } });
             cy.get('#summaryInjuries .pain-option').should('have.length', 11).and('be.visible');
+            cy.get('#summaryInjuries small').should('have.text', 'A2 pulley');
+            // the bar on the title's line
+            cy.get('#summaryInjuries .pain-row').should((row) => {
+                const [title, bar] = [...row[0].children].map((part) => part.getBoundingClientRect());
+                expect(bar.left).to.be.at.least(title.right);
+                expect(bar.top).to.be.below(title.bottom);
+            });
             bio('bioScores').should('have.length', 0);   // never guessed
             cy.get('#summaryInjuries [data-score="0"]').click().should('have.attr', 'aria-pressed', 'true');
             bio('bioScores').then((scores) => expect(scores[0]).to.include({ session: 77, key: 'boulderLog', score: 0 }));
@@ -4544,11 +4552,11 @@ describe('Training apps', function () {
             cy.document().trigger('pointerup');
             cy.get('#summaryInjuries [data-score="4"]').should('have.class', 'active');
             cy.get('#saveSession').click();
-            cy.get('#log .log-summary').first().should('contain', 'Left <b>finger</b> 4/10');
-            cy.window().then((win) => expect(win.localStorage.getItem('boulderLog')).not.to.contain('finger').and.not.to.contain('injury'));
+            cy.get('#log .log-summary').first().should('contain', 'My <b>knee</b> 4/10');
+            cy.window().then((win) => expect(win.localStorage.getItem('boulderLog')).not.to.contain('knee').and.not.to.contain('injury'));
 
             cy.visit(appUrl + '/training/progress/');
-            cy.get('#allLogs .log-summary').first().should('contain', 'Left <b>finger</b> 4/10');
+            cy.get('#allLogs .log-summary').first().should('contain', 'My <b>knee</b> 4/10');
             cy.visit(appUrl + '/training/injuries/');
             cy.get('.injury .dot').should('have.length', 1);
             cy.get('.injury input[type=checkbox]').check({ force: true });
@@ -4572,7 +4580,7 @@ describe('Training apps', function () {
         ['rings', 'nohangs', 'tabata', 'loft', 'endurance', 'timer', 'gilford', 'dansloft', 'maxpull', 'tracker', 'gaps', 'entorns'].forEach((app) => {
             it(`has a place to score an injury in ${app}`, () => {
                 cy.visit(appUrl + `/training/${app}/`, seed({ bioInjuries: [injury(), injury({ id: 7, name: 'Knee', healed: true })] }));
-                cy.get('#injuryScores .pain-row').should('have.length', 1).and('contain', 'Finger pain');
+                cy.get('#injuryScores .pain-row').should('have.length', 1).and('contain', 'Finger');
             });
         });
 

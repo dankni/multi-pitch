@@ -14,11 +14,11 @@
 #weightKg {
     width: 96px;
 }
-#injuryName, .injury > .field {
+#injuryName, #injuryDetail, .injury > .field {
     display: block;
     width: 100%;
 }
-#injuryName {
+#injuryName, #injuryDetail, .injury > .field:first-child {
     margin-bottom: var(--s3);
 }
 .weight-chart {

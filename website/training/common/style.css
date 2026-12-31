@@ -1270,15 +1270,24 @@ nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon
 .rating-option:focus-visible, .pain-option:focus-visible {
     outline-offset: -3px;
 }
-/* An injury's pain, 0 to 10, tapped or slid along: the same bar under its name (common/bio.js) */
+/* An injury's pain, 0 to 10, tapped or slid along: the same bar beside its title and subtitle (common/bio.js) */
 .pain-row {
-    flex-direction: column;
-    align-items: stretch;
     gap: var(--s2);
 }
 .pain-row .save-title {
+    flex: 0 0 76px;   /* the same for each, so the bars line up */
+    min-width: 0;
+    font-size: var(--t-sm);
+    line-height: 1.2;
+    text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
+}
+.pain-row small {
+    display: block;
+    font-size: var(--t-xs);
+    font-weight: 400;
+    color: var(--ink-2);
 }
 .pain-bar {
     touch-action: pan-y;
@@ -1287,7 +1296,7 @@ nav .icon-resize-full, nav .icon-resize-normal, nav .icon-volume-high, nav .icon
     min-width: 0;
     height: 44px;
     padding: 0;
-    font-size: var(--t-sm);
+    font-size: var(--t-xs);
     font-weight: 600;
     opacity: 1;
 }

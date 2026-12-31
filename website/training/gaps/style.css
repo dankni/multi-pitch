@@ -491,10 +491,17 @@ body:has(.toast.warn.shown) #noBluetoothSettings {
 #injuryScores .pain-row {
     width: min(90vw, 420px);
 }
+#injuryScores .save-title, #injuryScores small {
+    color: #1d2951;
+    text-shadow: none;
+    font-size: 12px;
+}
 #injuryScores .pain-option {
     margin: 0;
     padding: 0;
-    border-width: 0 0 0 2px;
+    border-width: 0 0 0 1px;
+    font-size: 12px;
+    letter-spacing: 0;
     box-shadow: none;
 }
 #injuryScores .pain-option:first-child {
