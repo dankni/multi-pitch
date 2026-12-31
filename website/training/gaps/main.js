@@ -32,6 +32,7 @@
    Under the cog, the game can be swapped for a max hang routine (routine). */
 
 const app = { "logKey" : "gapsLog" };
+const progressor = makeProgressor();
 const maxPullKey = "gapsMaxPull";
 const climberKey = "gapsClimber";
 const previewSize = [48, 64];   // px, as .climber-preview in style.css

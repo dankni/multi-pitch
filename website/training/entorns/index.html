@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+	<!-- a hidden app: unlinked, out of the sitemap, and added from the Apps page's cog -->
+	<meta name="robots" content="noindex, nofollow">
+	<link rel="manifest" href="/training/manifest.json" />
+	<meta name="theme-color" content="#121212">
+	<!-- iOS has no manifest support worth the name: it wants these, and Add to
+	     Home Screen by hand from the share sheet -->
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="Training">
+	<link rel="apple-touch-icon" href="/img/favicon/apple-icon-180x180.png">
+	<link rel="icon" href="/img/favicon/android-icon-192x192.png">
+	<link href="/training/common/fontello.css" rel="stylesheet" />
+	<link href="/training/common/style.css" rel="stylesheet" />
+	<link href="/training/gaps/style.css" rel="stylesheet" />
+	<link href="/training/entorns/style.css" rel="stylesheet" />
+	<script src="/training/common/functions.js" ></script>
+	<script src="/training/common/bio.js" ></script>
+	<script src="/training/common/bottom-nav.js" defer></script>
+	<script src="/training/gaps/progressor.js" ></script>
+	<script src="/training/gaps/figure.js" ></script>
+	<script src="/training/entorns/main.js" ></script>
+    <title>Entorns</title>
+  </head>
+
+  <body data-state="idle">
+	<nav data-info data-sound>
+		<h1>Entorns</h1>
+	</nav>
+
+	<div class="game">
+		<span class="cloud" aria-hidden="true"></span>
+		<span class="cloud" aria-hidden="true"></span>
+		<span class="cloud" aria-hidden="true"></span>
+		<canvas id="course" aria-label="The course"></canvas>
+		<div class="score">
+			<div>
+				<div class="run">
+					<span id="score">0</span>
+					<span class="lives" id="lives">
+						<img src="/training/gaps/img/heart-full.png" alt="" /><img src="/training/gaps/img/heart-full.png" alt="" />
+					</span>
+				</div>
+				<span id="timer">0:00</span>
+			</div>
+			<span id="best"></span>
+		</div>
+		<div class="screen">
+			<div class="over" id="over">
+				<h2>Game over</h2>
+				<p id="overBest" hidden>A new high score</p>
+				<dl class="run-stats" id="overStats"></dl>
+				<div id="injuryScores" hidden></div>
+			</div>
+			<h2 class="paused-title">Paused</h2>
+			<button type="button" id="primaryButton" data-action="startGame"><i class="demo-icon icon-play"></i>START</button>
+			<button type="button" id="resume" data-action="togglePause"><i class="demo-icon icon-play"></i>RESUME</button>
+			<div class="over-buttons">
+				<button type="button" id="restart" data-action="restartGame"><i class="demo-icon icon-ccw"></i>RESTART</button>
+				<button type="button" id="share" data-action="shareScore"><i class="demo-icon icon-share"></i>SHARE</button>
+				<button type="button" id="forceButton" data-action="showForces" hidden>FORCE GRAPH</button>
+			</div>
+		</div>
+		<button type="button" id="pause" class="icon-button demo-icon icon-pause" data-action="togglePause" aria-label="Pause"></button>
+		<button type="button" id="maximise" class="icon-button demo-icon icon-resize-full" data-action="toggleMaximise" aria-label="Fill the screen with the game"></button>
+		<!-- a gauge each side: the pull, with a line at the kg the wall wants of it and the band that climbs -->
+		<div class="force force-left" id="force-left">
+			<div class="force-track">
+				<div class="force-bar"><span class="force-fill"></span><span class="force-band"></span></div>
+				<i class="force-mark"><span class="force-need"></span></i>
+			</div>
+			<span class="force-text"></span>
+		</div>
+		<div class="force force-right" id="force-right">
+			<div class="force-track">
+				<div class="force-bar"><span class="force-fill"></span><span class="force-band"></span></div>
+				<i class="force-mark"><span class="force-need"></span></i>
+			</div>
+			<span class="force-text"></span>
+		</div>
+	</div>
+
+	<aside id="about" class="overlay">
+		<section class="card-group folds">
+			<details class="card" open>
+				<summary class="card-head">
+					<span class="card-icon"><i class="demo-icon icon-menu"></i></span>
+					<h3 class="card-label">Activity Log</h3>
+					<svg class="card-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4"/></svg>
+				</summary>
+				<div class="card-body">
+		<div class="picker" id="logPicker" role="radiogroup" aria-label="Runs">
+			<input type="radio" name="logKind" class="nice-radios" id="log-tindeq" value="tindeq" data-change="setLogKind" checked />
+			<label for="log-tindeq">Tindeq</label>
+			<input type="radio" name="logKind" class="nice-radios" id="log-tap" value="tap" data-change="setLogKind" />
+			<label for="log-tap">Fake</label>
+		</div>
+		<p id="stats"></p>
+		<div id="log"></div>
+				</div>
+			</details>
+		</section>
+	</aside>
+
+	<aside id="forces" class="overlay">
+		<h2>Force</h2>
+		<div id="forceGraph"></div>
+		<button type="button" class="icon-button close" data-action="hideForces" aria-label="Close the force graph"></button>
+	</aside>
+
+	<aside id="settings" class="overlay">
+		<h2>Settings</h2>
+		<fieldset class="setting-group">
+			<legend>Climber</legend>
+			<div class="picker climber-picker">
+				<input type="radio" name="climber" class="nice-radios" id="climber-girl" value="girl" data-change="setClimber" checked />
+				<label for="climber-girl"><canvas class="climber-preview" data-figure="girl" aria-hidden="true"></canvas>Girl</label>
+				<input type="radio" name="climber" class="nice-radios" id="climber-boy" value="boy" data-change="setClimber" />
+				<label for="climber-boy"><canvas class="climber-preview" data-figure="boy" aria-hidden="true"></canvas>Boy</label>
+			</div>
+		</fieldset>
+		<fieldset class="setting-group">
+			<legend>Max pull (one arm)</legend>
+			<div class="field-group">
+				<input type="number" class="field" id="maxPull" min="2" max="200" step="1" inputmode="numeric" data-change="setMaxPull" aria-label="Max pull for one arm in kg" />
+				<span class="unit">kg</span>
+			</div>
+		</fieldset>
+		<fieldset class="setting-group progressor-setup">
+			<legend>Left Progressor</legend>
+			<p class="device-status" id="leftStatus" data-status="off" role="status">
+				<span class="status-dot" aria-hidden="true"></span><span id="leftStatusText">Not connected</span>
+			</p>
+			<p class="device-detail" id="leftDetail" hidden></p>
+			<p class="device-error" id="leftError" hidden></p>
+			<div class="device-buttons">
+				<button type="button" class="quiet" id="leftConnect" data-action="connectGauge" data-side="left">Connect</button>
+				<button type="button" class="quiet" id="leftDisconnect" data-action="disconnectGauge" data-side="left" hidden>Disconnect</button>
+				<button type="button" class="quiet" id="leftTare" data-action="tareGauge" data-side="left" hidden>Zero it</button>
+			</div>
+		</fieldset>
+		<fieldset class="setting-group progressor-setup">
+			<legend>Right Progressor</legend>
+			<p class="device-status" id="rightStatus" data-status="off" role="status">
+				<span class="status-dot" aria-hidden="true"></span><span id="rightStatusText">Not connected</span>
+			</p>
+			<p class="device-detail" id="rightDetail" hidden></p>
+			<p class="device-error" id="rightError" hidden></p>
+			<div class="device-buttons">
+				<button type="button" class="quiet" id="rightConnect" data-action="connectGauge" data-side="right">Connect</button>
+				<button type="button" class="quiet" id="rightDisconnect" data-action="disconnectGauge" data-side="right" hidden>Disconnect</button>
+				<button type="button" class="quiet" id="rightTare" data-action="tareGauge" data-side="right" hidden>Zero it</button>
+			</div>
+		</fieldset>
+		<label class="switch-label">
+			<input type="checkbox" data-change="toggleDarkMode" id="darkMode"/>
+			<span class="label-content">
+				<i class="demo-icon icon-moon"></i> Dark Mode <span class="switch-state"></span>
+			</span>
+		</label>
+		<label class="switch-label">
+			<input type="checkbox" data-change="togglePreventSleep" id="preventSleep" checked />
+			<span class="label-content">
+				<i class="demo-icon icon-sun"></i> Prevent Screen Sleep <span class="switch-state"></span>
+			</span>
+		</label>
+	</aside>
+  </body>
+</html>

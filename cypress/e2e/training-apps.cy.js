@@ -2716,6 +2716,147 @@ describe('Training apps', function () {
         });
     });
 
+    describe('Entorns', function () {
+        const entornsUrl = appUrl + '/training/entorns/';
+
+        function visitEntorns() {
+            cy.visit(entornsUrl, { onBeforeLoad: (win) => { win.Math.random = () => 0; } });
+        }
+        function play(ms) {
+            cy.tick(ms);
+            cy.wait(50);
+        }
+        // the gauges held where a test puts them, rather than rising and falling with the screen
+        function pull(left, right) {
+            cy.window().then((win) => win.eval(`stepFakeKg = () => {}; fake.left = ${left}; fake.right = ${right};`));
+        }
+        const read = (expression) => cy.window().then((win) => win.eval(expression));
+        function start() {
+            visitEntorns();
+            pull(0, 0);
+            cy.get('#primaryButton').click();
+        }
+
+        it('stays off the apps list until its name is typed, and has its files kept for offline use once it is', () => {
+            cy.visit(appUrl + '/training/', {
+                onBeforeLoad(win) {
+                    win.posted = [];
+                    win.navigator.serviceWorker.ready = Promise.resolve({ active: { postMessage: (message) => win.posted.push(message) } });
+                }
+            });
+            cy.get('a[href="/training/entorns/"]').should('not.exist');
+            cy.window().its('posted').should('deep.equal', []);
+            cy.get('nav .icon-cog').click();
+            cy.get('#hiddenApp').type('Entorns');
+            cy.get('.apps li#app-entorns a').should('have.attr', 'href', '/training/entorns/').and('contain', 'Entorns');
+            cy.window().its('posted').should('deep.equal', [{ cache: 'entorns' }]);
+        });
+
+        it('walks the way of the gauge over 1 kg, or of the one 1 kg ahead, and stands still between', () => {
+            start();
+            pull(0, 2);
+            play(1000);
+            read('game.x').should('be.within', 2.9, 3.1);
+            read('game.facing').should('equal', 1);
+            pull(2, 2.5);
+            play(1000);
+            read('game.x').should('be.within', 2.9, 3.1);
+            pull(0.9, 0.9);
+            play(1000);
+            read('game.x').should('be.within', 2.9, 3.1);
+            pull(2.5, 1.2);
+            play(500);
+            read('game.x').should('be.within', 1.4, 1.6);
+            read('game.facing').should('equal', -1);
+            // no further back than a little behind the start
+            play(5000);
+            read('game.x').should('equal', -5);
+        });
+
+        it('jumps on a 3 kg pull on either gauge', () => {
+            start();
+            pull(0, 2.9);
+            play(200);
+            read('game.air').should('equal', 0);
+            pull(0, 3);
+            play(200);
+            read('game.air').should('be.above', 0);
+            play(1000);
+            read('game.air').should('equal', 0);
+            pull(0, 0);
+            play(100);
+            pull(3, 0);
+            play(200);
+            read('game.air').should('be.above', 0);
+        });
+
+        it('climbs a right wall on the right gauge alone, faster the higher up its band, and falls when it lets go', () => {
+            start();
+            pull(0, 2);
+            play(6000);
+            read('game.state').should('equal', 'climbing');
+            read('ahead().kg').should('equal', 2);
+            // the bottom of the band: 3 m a second, whatever the left gauge says
+            pull(20, 2);
+            read('game.y').then((from) => {
+                play(1000);
+                read('game.y').should('be.within', from + 2.9, from + 3.1);
+            });
+            // near its top, 20% faster
+            pull(0, 6.5);
+            read('game.y').then((from) => {
+                play(400);
+                read('game.y').should('be.within', from + 1.38, from + 1.46);
+            });
+            cy.get('#force-right .force-mark').should('be.visible');
+            cy.get('#force-left .force-mark').should('not.be.visible');
+            pull(0, 0);
+            play(600);
+            read('game.state').should('equal', 'falling');
+            play(1500);
+            read('game.state').should('equal', 'running');
+            read('game.lives').should('equal', 1);
+        });
+
+        it('climbs a chimney only on both gauges, and tops out onto the floor above, running back the other way', () => {
+            start();
+            // to the foot of the first floor's chimney
+            cy.window().then((win) => win.eval(`
+                game.next = game.floors[0].walls.length;
+                game.y = ahead().base;
+                game.x = ahead().edge - 3;`));
+            read('ahead().kind').should('equal', 'chimney');
+            pull(0, 2);
+            play(2000);
+            read('game.state').should('equal', 'running');
+            cy.get('#force-left .force-mark').should('be.visible');
+            // both together stand still, and climb
+            pull(2, 2);
+            play(200);
+            read('game.state').should('equal', 'chimney');
+            play(3500);
+            read('game.state').should('equal', 'running');
+            read('floorNow().index').should('equal', 1);
+            read('floorNow().dir').should('equal', -1);
+            read('game.facing').should('equal', -1);
+            read('game.y').then((y) => read('game.floors[1].base').should('equal', y));
+            // the left gauge now walks it on along the floor, and its walls are left walls
+            pull(2, 0);
+            read('game.x').then((from) => {
+                play(1000);
+                read('game.x').should('be.within', from + 2.9, from + 3.1);
+            });
+            read('sideOf(floorNow())').should('equal', 'left');
+        });
+
+        it('turns every floor round the way the last one came, each above the one before', () => {
+            visitEntorns();
+            read('game.floors.map(floor => floor.dir)').should('deep.equal', [1, -1, 1]);
+            read('game.floors.every((floor, n) => n === 0 || floor.underside > game.floors[n - 1].top)').should('equal', true);
+            read('game.floors.every(floor => floor.walls.length >= 2 && floor.walls.length <= 4)').should('equal', true);
+        });
+    });
+
     describe('One app', function () {
         const pages = ['/training/', '/training/progress/', '/training/rings/', '/training/timer/',
             '/training/gilford/', '/training/boulder/', '/training/endurance/', '/training/loft/', '/training/trad/', '/training/nohangs/', '/training/tabata/', '/training/gaps/',
@@ -4428,7 +4569,7 @@ describe('Training apps', function () {
         });
 
         // the apps with no summary, by their own way to the save panel
-        ['rings', 'nohangs', 'tabata', 'loft', 'endurance', 'timer', 'gilford', 'dansloft', 'maxpull', 'tracker', 'gaps'].forEach((app) => {
+        ['rings', 'nohangs', 'tabata', 'loft', 'endurance', 'timer', 'gilford', 'dansloft', 'maxpull', 'tracker', 'gaps', 'entorns'].forEach((app) => {
             it(`has a place to score an injury in ${app}`, () => {
                 cy.visit(appUrl + `/training/${app}/`, seed({ bioInjuries: [injury(), injury({ id: 7, name: 'Knee', healed: true })] }));
                 cy.get('#injuryScores .pain-row').should('have.length', 1).and('contain', 'Finger pain');

@@ -29,7 +29,7 @@ function ranFor(entry, fullSeconds){
 }
 
 /* The timed apps save minutes; the lap timer, Twister, the arcade and the two
-   workouts say how long in their own units. Neither Tindeq app counts towards a
+   workouts say how long in their own units. No Tindeq app counts towards a
    target, and only a run pulled on a Progressor is a session at all. */
 var trainingLogs = [
     { "key" : "boulderLog", "name" : "Gym Session", "href" : "/training/boulder/",
@@ -48,6 +48,8 @@ var trainingLogs = [
     { "key" : "noHangsLog", "name" : "No Hangs", "href" : "/training/nohangs/", "minutes" : entry => ranFor(entry, 20 * 30 - 20) },
     { "key" : "tabataLog", "name" : "Tabata", "href" : "/training/tabata/", "minutes" : entry => ranFor(entry, tabataSeconds(entry)) },
     { "key" : "gapsLog", "name" : "Tindeq Arcade", "href" : "/training/gaps/", "keep" : entry => entry.input === "tindeq",
+      "minutes" : entry => logCount(entry.time) / 60, "noTargets" : true },
+    { "key" : "entornsLog", "name" : "Entorns", "href" : "/training/entorns/", "keep" : entry => entry.input === "tindeq",
       "minutes" : entry => logCount(entry.time) / 60, "noTargets" : true },
     { "key" : "maxPullLog", "name" : "Max Pull", "href" : "/training/maxpull/", "minutes" : () => 0, "noTargets" : true }
 ];

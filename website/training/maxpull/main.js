@@ -20,6 +20,7 @@ var kinds = {
     "hang"  : { "name" : "Max hang",  "cls" : "pull-hang",  "axis" : "right" }
 };
 
+var progressor = makeProgressor();   // gaps/progressor.js
 var trace = [];        // [{ at, kg }] for the last few seconds off the Progressor
 var peaks = { "left" : 0, "right" : 0, "hang" : 0 };   // the most pulled on each since connecting, zeroing or another day or edge
 var traceFrame = null;

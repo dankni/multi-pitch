@@ -3,9 +3,10 @@
    data point. The Progressor's protocol is Tindeq's sample client,
    github.com/blims/Tindeq-Progressor-API: a response code, a length, then the
    payload, all little endian. PullForce (gaps/pull_force_ble.ino) sends kg as
-   text, all the time it's connected, and has no start, stop or battery. */
+   text, all the time it's connected, and has no start, stop or battery.
+   One a call, so Entorns can have a left and a right; label names it in a toast. */
 
-var progressor = (function(){
+function makeProgressor(label = "Progressor"){
     const response = { "reply" : 0, "weight" : 1, "lowPower" : 4 };
 
     const tindeq = {
@@ -93,7 +94,7 @@ var progressor = (function(){
             batteryAsked = false;
             self.onChange();
         } else if(code === response.lowPower){
-            toast("The Progressor's battery is low", null, true, true);   // up until closed, so it isn't missed mid-pull
+            toast("The " + label + "'s battery is low", null, true, true);   // up until closed, so it isn't missed mid-pull
         }
     }
 
@@ -103,7 +104,7 @@ var progressor = (function(){
         self.kg = 0;
         self.batteryMv = null;
         setStatus("off");
-        if(!leaving){ toast("The Progressor disconnected"); }
+        if(!leaving){ toast("The " + label + " disconnected"); }
         leaving = false;
     }
 
@@ -170,4 +171,4 @@ var progressor = (function(){
     window.addEventListener("trainingleave", disconnect);
 
     return self;
-})();
+}

@@ -34,6 +34,10 @@ newest at the top. Sources are under `website/training/` — search the file for
 | Tindeq Arcade | This browser can't connect to a Tindeq Progressor. Use Chrome or Edge on Android or a computer - or hold the screen to play. | Warning | Until closed | The page opens in a browser without Web Bluetooth | gaps/main.js | Yes | Text, with its link, is the `#noBluetoothToast` template in gaps/index.html |
 | Tindeq Arcade, Max Pull | The Progressor's battery is low | Warning | Until closed | The Progressor reports low power | gaps/progressor.js | No | |
 | Tindeq Arcade, Max Pull | The Progressor disconnected | Info | 5.2 s | The Progressor drops out without being disconnected in the app | gaps/progressor.js | Yes | |
+| Entorns | Zeroed | Info | 5.2 s | Zeroing either Progressor from the cog | entorns/main.js | No | |
+| Entorns | The left Progressor's battery is low / The right Progressor's battery is low | Warning | Until closed | That Progressor reports low power | gaps/progressor.js | No | The Arcade's, with the side named |
+| Entorns | The left Progressor disconnected / The right Progressor disconnected | Info | 5.2 s | That Progressor drops out without being disconnected in the app | gaps/progressor.js | No | The Arcade's, with the side named |
+| Entorns | New high score | Info | 5.2 s | A run's score passes the best on the device, of its kind | entorns/main.js | No | As the Arcade's |
 | Max Pull | This browser can't connect to a Tindeq Progressor. | Warning | Until closed | The Tindeq switch is turned on in a browser without Web Bluetooth; the switch goes back off | maxpull/main.js | Yes | |
 | Max Pull | Zeroed | Info | 5.2 s | Zero it, while the Progressor is connected | maxpull/main.js | No | |
 | No Hangs, Tabata | This device can't vibrate. | Warning | Until closed | Vibration disabled is switched off on a device without vibration; it stays on | common/functions.js | Yes | |

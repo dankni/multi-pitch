@@ -97,7 +97,8 @@
           "line" : entry => ({ "title" : joinDetail([count(entry.left) ? "L " + entry.left + " kg" : "", count(entry.right) ? "R " + entry.right + " kg" : ""]),
                                "detail" : count(entry.hang) ? "max hang " + entry.hang + " kg" : "", "unrated" : true }) },
         // a run on the screen is a game, not training
-        "gapsLog" : { "kind" : "Other", "line" : gapsSession }
+        "gapsLog" : { "kind" : "Other", "line" : gapsSession },
+        "entornsLog" : { "kind" : "Other", "line" : gapsSession }
     };
     const apps = trainingLogs.map(log => Object.assign({}, log, lines[log.key]));
 

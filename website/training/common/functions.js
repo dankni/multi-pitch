@@ -643,6 +643,8 @@ var trainingAppIcons = {
         </g>
         <path fill="currentColor" d="M50,56 V30 A26,26 0 0 1 72.5,69 Z"/>` },
     "gaps" : { "viewBox" : "0 0 100 100", "inner" : `<path fill="none" stroke="currentColor" stroke-width="8" d="M44,43.7 L34.6,28.3 L8,71.7 H38.8 L65.4,28.3 L92,71.7 H47.2"/>` },
+    // a chimney: the ledge on one side, the higher pillar on the other
+    "entorns" : { "viewBox" : "0 0 100 100", "inner" : `<path fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" d="M14,92 V34 H40 V92 M60,92 V12 H86 V92"/>` },
     "maxpull" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"><path d="M14,72 A38,38 0 1 1 86,72"/><path d="M50,62 L68,36"/></g><circle fill="currentColor" cx="50" cy="62" r="7"/>` },
     // the clicker's face: its screen, dial and three buttons
     "tracker" : { "viewBox" : "0 0 100 100", "inner" : `<g fill="none" stroke="currentColor" stroke-width="6">
