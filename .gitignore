@@ -88,3 +88,5 @@ docs/**/*.png
 
 # which source each .webp was made from - see generateWebP.js
 .webp-hashes.json
+website/training/entorns
+website/data/terms

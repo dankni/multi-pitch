@@ -2716,7 +2716,7 @@ describe('Training apps', function () {
         });
     });
 
-    describe('Entorns', function () {
+    (Cypress.env('entorns') ? describe : describe.skip)('Entorns', function () {
         const entornsUrl = appUrl + '/training/entorns/';
 
         function visitEntorns() {
@@ -4577,7 +4577,7 @@ describe('Training apps', function () {
         });
 
         // the apps with no summary, by their own way to the save panel
-        ['rings', 'nohangs', 'tabata', 'loft', 'endurance', 'timer', 'gilford', 'dansloft', 'maxpull', 'tracker', 'gaps', 'entorns'].forEach((app) => {
+        ['rings', 'nohangs', 'tabata', 'loft', 'endurance', 'timer', 'gilford', 'dansloft', 'maxpull', 'tracker', 'gaps'].concat(Cypress.env('entorns') ? 'entorns' : []).forEach((app) => {
             it(`has a place to score an injury in ${app}`, () => {
                 cy.visit(appUrl + `/training/${app}/`, seed({ bioInjuries: [injury(), injury({ id: 7, name: 'Knee', healed: true })] }));
                 cy.get('#injuryScores .pain-row').should('have.length', 1).and('contain', 'Finger');

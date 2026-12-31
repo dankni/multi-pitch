@@ -1,4 +1,5 @@
 import { spawn, execSync } from 'child_process';
+import { existsSync } from 'fs';
 
 let serveProcess;
 // Not 9000, so npm start can stay up while the tests run
@@ -46,7 +47,8 @@ export default {
   e2e: {
     // Nothing here waits on an animation, and the apps' clocks are frozen in the tests
     waitForAnimations: false,
-    env: { appUrl: 'localhost:' + port },
+    // Entorns is gitignored for now, so CI hasn't got it
+    env: { appUrl: 'localhost:' + port, entorns: existsSync('./website/training/entorns') },
     setupNodeEvents(on, config) {
       on('before:run', async () => {
         await waitForPortFree();
