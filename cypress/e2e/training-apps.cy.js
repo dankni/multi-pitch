@@ -2737,19 +2737,13 @@ describe('Training apps', function () {
             cy.get('#primaryButton').click();
         }
 
-        it('stays off the apps list until its name is typed, and has its files kept for offline use once it is', () => {
-            cy.visit(appUrl + '/training/', {
-                onBeforeLoad(win) {
-                    win.posted = [];
-                    win.navigator.serviceWorker.ready = Promise.resolve({ active: { postMessage: (message) => win.posted.push(message) } });
-                }
-            });
-            cy.get('a[href="/training/entorns/"]').should('not.exist');
-            cy.window().its('posted').should('deep.equal', []);
+        it('can not be added to the apps list', () => {
+            cy.visit(appUrl + '/training/');
             cy.get('nav .icon-cog').click();
-            cy.get('#hiddenApp').type('Entorns');
-            cy.get('.apps li#app-entorns a').should('have.attr', 'href', '/training/entorns/').and('contain', 'Entorns');
-            cy.window().its('posted').should('deep.equal', [{ cache: 'entorns' }]);
+            cy.get('#hiddenApp').type('Entorns').blur();
+            cy.tick(50);
+            cy.get('.toast').should('contain', 'No hidden app by that name');
+            cy.get('a[href="/training/entorns/"]').should('not.exist');
         });
 
         it('walks the way of the gauge over 1 kg, or of the one 1 kg ahead, and stands still between', () => {
