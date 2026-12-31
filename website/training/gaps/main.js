@@ -859,11 +859,21 @@ function togglePause(){
     showState(game.paused ? "paused" : game.state === "choosing" ? "choosing" : "running");
 }
 
+let lastRun = null;   // the entry the last run saved, if it did
+
+// an injury scored on the last screen - from storeChange()
+function storeFinished(){
+    if(lastRun !== null){ saveToLog(app.logKey, lastRun); }
+}
+
 function endGame(){
     game.state = "over";
     releaseWakeLock();
     let tindeq = game.input === "tindeq";
+    lastRun = null;
+    clearInjuryScores();
     let stats = game.hangs ? finishRoutine(tindeq) : finishGame(tindeq);
+    document.getElementById("injuryScores").hidden = lastRun === null;
     if(tindeq){ stats.push(["Max pull", roundKg(game.peakKg) + " kg"]); }
     document.getElementById("overTitle").innerText = game.hangs ? "Routine done" : "Game over";
     document.getElementById("overStats").innerHTML = stats.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join("");
@@ -883,7 +893,7 @@ function noteRunSaved(){
 // Every hang done, logged with the game's runs but never scored against them
 function finishRoutine(tindeq){
     if(tindeq){ track("tindeq_arcade_max_hangs", { "max_pull" : game.maxPull }); }
-    saveToLog(app.logKey, { "id" : Date.now(), "date" : today(), "routine" : "maxHang", "seconds" : game.seconds,
+    saveToLog(app.logKey, lastRun = { "id" : Date.now(), "date" : today(), "routine" : "maxHang", "seconds" : game.seconds,
                             "time" : Math.round(game.time), "walls" : game.cleared, "input" : game.input, "maxPull" : game.maxPull,
                             ...(tindeq ? { "peakKg" : roundKg(game.peakKg) } : {}) });
     showLogKind(game.input);
@@ -902,7 +912,7 @@ function finishGame(tindeq){
     }
     // a run that climbed nothing isn't worth a line in the log
     if(score > 0){
-        saveToLog(app.logKey, { "id" : Date.now(), "date" : today(), "score" : score, "seconds" : game.seconds,
+        saveToLog(app.logKey, lastRun = { "id" : Date.now(), "date" : today(), "score" : score, "seconds" : game.seconds,
                                 "time" : Math.round(game.time), "walls" : game.cleared, "coins" : game.collected, "input" : game.input, "maxPull" : game.maxPull,
                                 ...(tindeq ? { "peakKg" : roundKg(game.peakKg) } : {}), ...(game.level === 2 ? { "level" : 2 } : {}) });
         showLogKind(game.input);

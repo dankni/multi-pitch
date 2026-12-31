@@ -115,6 +115,42 @@ function columnChart(groups, ariaLabel, width){
     return svg + `</svg>`;
 }
 
+/* One series over time, spaced by date: body weight, or an injury's scores.
+
+   points : [{ date, value, title }], in order
+   range  : [least, most] of the axis; left out, whole steps round the values */
+function lineChart(points, ariaLabel, width, range){
+    if(points.length === 0){ return ""; }
+    const height = 200;
+    const left = 32, right = 8, top = 12, bottom = 22;
+    let values = points.map(point => point.value);
+    let [least, most] = range || [Math.min(...values), Math.max(...values)];
+    let step = niceStep((most - least) / 4);
+    let floor = Math.floor(least / step) * step;
+    let ceiling = Math.max(floor + step, Math.ceil(most / step) * step);
+    let yOf = value => top + (height - top - bottom) * (1 - (value - floor) / (ceiling - floor));
+    let first = Date.parse(points[0].date), days = Date.parse(points[points.length - 1].date) - first;
+    // all on one day: spread evenly
+    let xOf = (point, index) => left + (width - left - right) * (days > 0 ? (Date.parse(point.date) - first) / days
+        : points.length > 1 ? index / (points.length - 1) : 0.5);
+
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(ariaLabel)}">`;
+    for(let tick = floor; tick <= ceiling; tick += step){
+        svg += `<line class="${tick === floor ? "axis" : "grid"}" x1="${left}" x2="${width - right}" y1="${yOf(tick)}" y2="${yOf(tick)}" />`
+            + `<text class="tick" x="${left - 6}" y="${yOf(tick) + 4}" text-anchor="end">${tick}</text>`;
+    }
+    let at = points.map((point, index) => [xOf(point, index).toFixed(1), yOf(point.value).toFixed(1)]);
+    svg += `<polyline class="line" points="${at.map(spot => spot.join(",")).join(" ")}" />`;
+    points.forEach((point, index) => {
+        svg += `<circle class="dot" cx="${at[index][0]}" cy="${at[index][1]}" r="3.5"><title>${escapeHtml(point.title)}</title></circle>`;
+    });
+    // the first day and the last
+    let label = (point, x, anchor) => `<text class="label" x="${x}" y="${height - 6}" text-anchor="${anchor}">${escapeHtml(logDate(point.date))}</text>`;
+    svg += days > 0 ? label(points[0], left, "start") + label(points[points.length - 1], width - right, "end")
+        : label(points[0], left + (width - left - right) / 2, "middle");
+    return svg + `</svg>`;
+}
+
 /* Columns side by side in each group, a colour a series, each series against the
    axis it names - left or right - so two scales can share one chart.
 

@@ -99,6 +99,7 @@
     display: block;
 }
 #finishSummary[data-step] #summaryCharts, #finishSummary[data-step] #summarySave,
+#finishSummary[data-step] #summaryInjuries,
 #finishSummary[data-step] #saveSession, #finishSummary[data-step] .summary-share-icon {
     display: none;
 }

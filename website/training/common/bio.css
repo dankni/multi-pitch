@@ -1,0 +1,47 @@
+/* The two Bio pages, weight/ and injuries/ */
+.bio-page {
+    padding: var(--s4) 0 var(--s6);
+}
+.bio-form {
+    padding: var(--s4);
+}
+.bio-form .field-group {
+    margin: 0;
+}
+.bio-form .button-row {
+    margin: var(--s4) 0 0;
+}
+#weightKg {
+    width: 96px;
+}
+#injuryName, .injury > .field {
+    display: block;
+    width: 100%;
+}
+#injuryName {
+    margin-bottom: var(--s3);
+}
+.weight-chart {
+    margin: var(--s4) 0;
+}
+.bio-page .card-rows li:first-child {
+    border-top: 0;
+}
+.injury {
+    margin-bottom: var(--s3);
+    padding: var(--s4);
+}
+.injury-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    margin: var(--s3) 0;
+}
+.injury figure {
+    margin: 0 0 var(--s3);
+}
+.injury figcaption {
+    font-weight: 600;
+}

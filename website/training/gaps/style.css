@@ -486,3 +486,21 @@ body:has(.toast.warn.shown) #noBluetoothSettings {
 .force-key span + span {
     margin-left: 12px;
 }
+
+/* an injury's pain (common/bio.js), its bar fitted to the screen rather than the arcade's big buttons */
+#injuryScores .pain-row {
+    width: min(90vw, 420px);
+}
+#injuryScores .pain-option {
+    margin: 0;
+    padding: 0;
+    border-width: 0 0 0 2px;
+    box-shadow: none;
+}
+#injuryScores .pain-option:first-child {
+    border-left: 0;
+}
+#injuryScores .pain-option.active {
+    background: #1d2951;
+    color: #fff;
+}

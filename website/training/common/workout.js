@@ -126,6 +126,7 @@ function editSession(id){
     hideAbout();
     app.onEditOpen(entry);
     setStar(entry.rating || 0);
+    openInjuryScores(app.logKey, entry.id, entry.date);
     setSessionComment(entry.comment);
     setSessionTitle(entry.title);
     document.getElementById("saveSession").innerText = "UPDATE SESSION";

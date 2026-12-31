@@ -22,7 +22,7 @@ var accountConfig = {
 var accountEmailKey = "accountEmail";
 var accountIdentityKey = "accountIdentity";
 var accountLastSyncKey = "accountLastSync";
-var accountUsedKey = "accountUsed";     // signed in here at least once: the account goes above the backup
+var accountUsedKey = "accountUsed";     // signed in here at least once, so the server may hold a copy
 
 var syncDelay = 5000;
 var syncTries = 3;
@@ -215,8 +215,10 @@ async function runSync(){
         // merged again with this phone as it is now, in case a session was saved while waiting
         let added = applyBackup(mergeBackup(backupData(), merged));
 
-        if(remote === null || !sameBackup(merged, remote)){
-            let packed = await gzip(JSON.stringify(merged));
+        // Bio switched off since: its last copy is merged in above, then goes from the server
+        let copy = accountCopy(merged);
+        if(remote === null || !sameBackup(copy, remote)){
+            let packed = await gzip(JSON.stringify(copy));
             if(packed.length > itemLimit){ throw new Error("Too much to sync"); }
             try {
                 await dynamo("PutItem", {
@@ -251,9 +253,9 @@ function showSynced(){
    An overlay behind the person in the nav, built the first time it is opened: a
    column of cards, each headed by an icon, its title and, where it has them, its
    status and a chevron to fold it. The account - signed out, waiting for an
-   emailed code, or signed in, one at a time - then the backup file, then the
-   preferred grades, then the goals switch, then the UKC logbook, then, signed in, deleting the account. Once this device has ever
-   signed in, the account comes first. */
+   emailed code, or signed in, one at a time - then Bio, the preferred grades, the
+   goals switch, the backup file, the UKC logbook and, signed in, deleting the
+   account. */
 
 // an open eye, struck through while the password shows
 var eyeIcon = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">'
@@ -319,6 +321,49 @@ var accountPanel = `<aside id="account" class="overlay open">
             </ul>
         </div>
     </section>
+    <!-- weight and injuries, kept by common/bio.js -->
+    <section class="card-group" id="bioCard">
+        <div class="card">
+            <div class="card-head">
+                <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.5 2.7 8.2a3.2 3.2 0 0 1 4.6-4.5l.7.7.7-.7a3.2 3.2 0 0 1 4.6 4.5z"/></svg></span>
+                <h3 class="card-label">Bio</h3>
+            </div>
+            <ul class="card-rows">
+                <li><span>Weight</span><a href="/training/weight/" id="bioWeightLink"></a></li>
+                <li><span>Injuries</span><a href="/training/injuries/" id="bioInjuriesLink"></a></li>
+            </ul>
+            <label class="switch-label">
+                <input type="checkbox" id="bioSync" data-change="setBioSync" aria-describedby="bioSyncNote" />
+                <span class="label-content">Sync to profile <span class="switch-state"></span></span>
+            </label>
+            <p class="card-note" id="bioSyncNote">
+                Leave this off to keep this data local only. Turn it on to send your data to our server (encrypted), for
+                back up or syncing to other devices.
+            </p>
+        </div>
+    </section>
+    <section class="card-group folds">
+        <details class="card" id="gradesDetails">
+            <summary class="card-head">
+                <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 13.5V10M8 13.5V6.5M13 13.5V2.5"/></svg></span>
+                <h3 class="card-label">Preferred Grades</h3>
+                ${foldChevron}
+            </summary>
+            <!-- from common/grades.js -->
+            <div class="card-body" id="preferredGrades"></div>
+        </details>
+    </section>
+    <!-- the goals page (common/goals.js) in the bottom nav -->
+    <section class="card-group">
+        <label class="switch-label card-switch">
+            <input type="checkbox" id="goalsOn" data-change="setGoalsOn" />
+            <span class="label-content">
+                <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${goalsIcon}</svg></span>
+                <span class="card-label">Goals</span>
+                <span class="switch-state"></span>
+            </span>
+        </label>
+    </section>
     <section class="card-group backup">
         <details class="card" id="backupDetails" open>
             <summary class="card-head">
@@ -348,28 +393,6 @@ var accountPanel = `<aside id="account" class="overlay open">
                 <input type="file" id="backupFile" accept=".json,application/json" hidden data-change="importBackupFile" />
             </div>
         </details>
-    </section>
-    <section class="card-group folds">
-        <details class="card" id="gradesDetails">
-            <summary class="card-head">
-                <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 13.5V10M8 13.5V6.5M13 13.5V2.5"/></svg></span>
-                <h3 class="card-label">Preferred Grades</h3>
-                ${foldChevron}
-            </summary>
-            <!-- from common/grades.js -->
-            <div class="card-body" id="preferredGrades"></div>
-        </details>
-    </section>
-    <!-- the goals page (common/goals.js) in the bottom nav -->
-    <section class="card-group">
-        <label class="switch-label card-switch">
-            <input type="checkbox" id="goalsOn" data-change="setGoalsOn" />
-            <span class="label-content">
-                <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${goalsIcon}</svg></span>
-                <span class="card-label">Goals</span>
-                <span class="switch-state"></span>
-            </span>
-        </label>
     </section>
     <!-- the same card as the progress page's settings, and the same import as the Outside Climbing app's, from common/ukc.js -->
     ${ukcCard({ "details" : "ukcDetails", "file" : "accountUkcFile", "choose" : "chooseAccountUkcFile", "imported" : "accountUkcImported", "status" : "accountUkcStatus" })}
@@ -423,6 +446,23 @@ function setPreferredGrades(input){
     keepGradeChoice(input.dataset.kind, input.value);
 }
 
+function showBio(){
+    let weights = bioList(bioWeightsKey);
+    let active = bioList(bioInjuriesKey).filter(injury => !injury.healed).length;
+    let sync = bioSync();
+    document.getElementById("bioWeightLink").innerText = weights.length > 0 ? weights[weights.length - 1].kg + " kg" : "Add";
+    document.getElementById("bioInjuriesLink").innerText = active > 0 ? active + " active" : "Add";
+    document.getElementById("bioSync").checked = sync !== null && sync.on;
+}
+
+function setBioSync(box){
+    localStorage.setItem(bioSyncKey, JSON.stringify({ "on" : box.checked, "at" : Date.now() }));
+    if(!box.checked && (signedIn() || localStorage.getItem(accountUsedKey) !== null)){
+        toast("Your Bio data will be removed from the server at the next sync. It stays on this device.");
+    }
+    if(signedIn()){ syncNow(); }
+}
+
 function chooseAccountUkcFile(){
     document.getElementById("accountUkcFile").click();
 }
@@ -441,13 +481,8 @@ function showAccount(){
     showSignedIn();
     let login = document.getElementById("accountLogin");
     if(login === null){ return; }
-    let backup = login.parentNode.querySelector(".backup");
-    if(signedIn() || localStorage.getItem(accountUsedKey) !== null){
-        backup.before(login);
-    } else {
-        backup.after(login);
-    }
     showBackup();
+    showBio();
     showUkc();
     showPreferredGrades();
     document.getElementById("goalsOn").checked = goalsOn();

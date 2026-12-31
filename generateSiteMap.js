@@ -88,7 +88,7 @@ function generate() {
         </url>
         <url>
             <loc>https://www.multi-pitch.com/privacy/</loc>
-            <lastmod>2026-11-01</lastmod>
+            <lastmod>2026-12-31</lastmod>
             <priority>0.3</priority>
         </url>
         <url>

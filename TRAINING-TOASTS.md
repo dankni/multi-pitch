@@ -51,6 +51,11 @@ newest at the top. Sources are under `website/training/` — search the file for
 | Outside, Progress, All apps (account panel) | Remove the imported UKC logbook from this device? | Confirm | Until REMOVE, Cancel or closed | Remove by the UKC logbook, or under it in the account panel | common/ukc.js | Yes | Only REMOVE removes; the page then reloads |
 | All apps | Backup restored: N sessions added | Info | 5.2 s | After a backup file is restored from the person in the nav and the page reloads | common/backup.js | Yes | |
 | All apps | Nothing new in that backup - it's all here already | Info | 5.2 s | After restoring a backup that adds nothing | common/backup.js | Yes | |
+| Profile | Your Bio data will be removed from the server at the next sync. It stays on this device. | Info | 5.2 s | Sync to profile is switched off on the Bio card, on a device that has been signed in | common/account.js | Yes | |
+| Weight page | Delete the weight from <date>? | Confirm | Until DELETE, Cancel or closed | The bin by a weight | weight/main.js | Yes | Only DELETE deletes |
+| Injuries page | Delete <injury>? | Confirm | Until DELETE, Cancel or closed | Delete under an injury | injuries/main.js | No | Only DELETE deletes; its scores go with it |
+| Weight, Injuries, Max Pull | Not saved | Warning | Until closed | A weight or an injury can't be written - storage full or blocked | common/bio.js | No | |
+| All apps | Bio added | Info | 5.2 s | After restoring a backup that adds no sessions or logbook but some Bio | common/backup.js | No | |
 | All apps | Log book added | Info | 5.2 s | After restoring a backup that adds no sessions but takes its UKC logbook | common/backup.js | Yes | |
 | All apps | Couldn't restore that file: that is not a training apps backup | Warning | 5.2 s | A backup file isn't JSON, or isn't a training apps backup | common/backup.js | Yes | Anything else that stops it says only Couldn't restore that file |
 | Outside, Progress, All apps (account panel) | Couldn't import the UKC logbook: that is not a UKC logbook export | Warning | 5.2 s | A UKC file without UKC's columns | common/ukc.js | Yes | Anything else that stops it says Couldn't import the UKC logbook - is it the CSV from UKC? |

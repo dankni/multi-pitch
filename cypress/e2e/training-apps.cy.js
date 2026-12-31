@@ -3342,6 +3342,57 @@ describe('Training apps', function () {
                 cy.contains('#account button', 'SIGN IN').click();
             }
 
+            const bioSeed = (sync) => (win) => {
+                win.localStorage.setItem('bioWeights', JSON.stringify([{ id: 5, date: '2026-09-10', kg: 71.5, updated: 1 }]));
+                win.localStorage.setItem('bioInjuries', JSON.stringify([{ id: 6, date: '2026-09-01', name: 'Finger', healed: false, updated: 1 }]));
+                win.localStorage.setItem('bioScores', JSON.stringify([{ id: 'boulderLog-1-6', date: '2026-09-10', key: 'boulderLog', session: 1, injury: 6, score: 3, updated: 1 }]));
+                win.localStorage.setItem('syncDeleted', JSON.stringify([{ key: 'bioWeights', id: 4, at: sessionDate.getTime() }]));
+                if (sync) { win.localStorage.setItem('bioSync', JSON.stringify(sync)); }
+            };
+            const puts = () => calls.filter((call) => call.target === 'PutItem').length;
+
+            it('keeps Bio off the server until its sync is on, and takes it off again', () => {
+                visitAccount(bioSeed());
+                signIn();
+                cy.wrap(null).should(() => expect(puts()).to.equal(1));
+                cy.window().then((win) => remoteBackup(win)).then((remote) => {
+                    expect(remote.logs).to.have.all.keys('boulderLog');
+                    expect(remote.deleted).to.deep.equal([]);
+                    expect(JSON.stringify(remote)).not.to.contain('Finger').and.not.to.contain('71.5');
+                });
+                cy.get('#bioSync').should('not.be.checked').check({ force: true });
+                cy.wrap(null).should(() => expect(puts()).to.equal(2));
+                cy.window().then((win) => remoteBackup(win)).then((remote) => {
+                    expect(remote.logs.bioWeights[0].kg).to.equal(71.5);
+                    expect(remote.logs.bioInjuries[0].name).to.equal('Finger');
+                    expect(remote.logs.bioScores[0].score).to.equal(3);
+                });
+                cy.tick(1000);
+                cy.get('#bioSync').uncheck({ force: true });
+                cy.get('.toast').should('contain', 'removed from the server');
+                cy.wrap(null).should(() => expect(puts()).to.equal(3));
+                cy.window().then((win) => {
+                    expect(JSON.parse(win.localStorage.getItem('bioWeights'))).to.have.length(1);
+                    return remoteBackup(win);
+                }).then((remote) => {
+                    expect(remote.logs).to.have.all.keys('boulderLog');
+                    expect(remote.bioSync.on).to.equal(false);
+                });
+            });
+
+            it('does not let an older on from another device undo Bio sync switched off, and takes its last copy in', () => {
+                visitAccount(bioSeed({ on: false, at: 2000 }));
+                cy.window().then((win) => win.gzip(JSON.stringify({ backup: 'multi-pitch training apps', version: 2, settings: { trainingGoalsOn: 'on' },
+                    settingsSaved: sessionDate.getTime() + 1000, bioSync: { on: true, at: 1000 },
+                    logs: { bioWeights: [{ id: 9, date: '2026-09-11', kg: 72, updated: 1 }] } }))
+                    .then((packed) => { stored = { id: { S: identity }, data: { B: win.toBase64(packed) }, version: { N: '1' } }; }));
+                signIn();
+                cy.wrap(null).should(() => expect(puts()).to.equal(1));
+                cy.get('#bioSync').should('not.be.checked');
+                cy.get('#bioWeightLink').should('have.text', '72 kg');
+                cy.window().then((win) => remoteBackup(win)).then((remote) => expect(remote.logs).to.have.all.keys('boulderLog'));
+            });
+
             it('signs in as a submitted form, for a password manager to save', () => {
                 visitAccount();
                 cy.get('#accountEmail').type('climber@example.com');
@@ -4224,8 +4275,8 @@ describe('Training apps', function () {
                 cy.get('#guideChart .range-you').should('not.exist');
                 cy.get('#guideSummary .link-button').should('have.text', 'Add your body weight').click();
                 cy.get('#settings').should('have.class', 'open');
-                cy.get('#benchWeight').should('be.focused').type('82');
-                cy.window().then((win) => expect(win.localStorage.getItem('maxPullBodyWeight')).to.equal('82'));
+                cy.get('#benchWeight').should('be.focused').type('82').blur();
+                cy.window().then((win) => expect(JSON.parse(win.localStorage.getItem('bioWeights'))[0]).to.include({ date: '2026-09-13', kg: 82 }));
                 cy.get('nav .icon-cog').click();
                 cy.get('#guideSummary').should('be.empty');
                 cy.get('#guideChart .range-you').should('contain', '50%');
@@ -4282,6 +4333,137 @@ describe('Training apps', function () {
                 cy.visit(maxPullUrl, { onBeforeLoad: pulls([{ id: 1, date: '2026-09-13', left: 50, grip: 'drag' }]) });
                 cy.get('#primaryButton').click();
                 cy.get('#pullGrip').should('have.value', 'open');
+            });
+        });
+    });
+
+    describe('Bio', function () {
+        const injury = (more) => Object.assign({ id: 6, date: '2026-09-01', name: 'Finger', healed: false, updated: 1 }, more);
+        const bio = (key) => cy.window().then((win) => JSON.parse(win.localStorage.getItem(key)) || []);
+        const seed = (items) => ({ onBeforeLoad(win) {
+            Object.keys(items).forEach((key) => win.localStorage.setItem(key, JSON.stringify(items[key])));
+        } });
+
+        it('sits on the Profile page above the grades, the backup under the goals switch', () => {
+            cy.visit(appUrl + '/training/profile/', seed({ bioInjuries: [injury(), injury({ id: 7, healed: true })] }));
+            cy.get('#bioCard').should('be.visible');
+            cy.get('#account > section').then((cards) => {
+                const at = (selector) => [...cards].findIndex((card) => card.matches(selector) || card.querySelector(selector));
+                const order = ['#accountLogin', '#bioCard', '#gradesDetails', '#goalsOn', '#backupDetails', '#ukcDetails'].map(at);
+                expect(order).to.deep.equal([...order].sort((a, b) => a - b)).and.not.to.include(-1);
+            });
+            cy.get('#bioSync').should('not.be.checked');
+            cy.get('#bioInjuriesLink').should('have.text', '1 active');
+            cy.get('#bioWeightLink').should('have.text', 'Add').click();
+            cy.location('pathname').should('eq', '/training/weight/');
+        });
+
+        it('logs a weight a day, replaces and deletes it, and charts the last 50', () => {
+            const weights = Array.from({ length: 60 }, (_, n) => ({ id: n + 1, kg: 70 + n / 10, updated: 1,
+                date: new Date(Date.UTC(2026, 5, 1 + n)).toISOString().slice(0, 10) }));
+            cy.visit(appUrl + '/training/weight/', seed({ bioWeights: weights }));
+            cy.get('#weightChart .dot').should('have.length', 50);
+            // 71 to 75.9 kg, 10 kg clear either side
+            cy.get('#weightChart .tick').then((ticks) => expect([...ticks].map((tick) => tick.textContent)).to.deep.equal(['60', '70', '80', '90']));
+            cy.get('#weightLog li').should('have.length', 60);
+            cy.get('#weightDate').should('have.value', '2026-09-13');
+            cy.get('#weightKg').type('74.2{enter}');
+            cy.get('#weightLog li').should('have.length', 61).first().should('contain', '13 Sep 2026').and('contain', '74.2 kg');
+            cy.get('#weightKg').type('73.9');
+            cy.contains('button', 'ADD WEIGHT').click();
+            cy.get('#weightLog li').should('have.length', 61).first().should('contain', '73.9 kg');
+            cy.get('#weightLog button').first().click(); cy.tick(50);
+            cy.contains('.toast button', 'DELETE').click();
+            cy.get('#weightLog li').should('have.length', 60);
+        });
+
+        it('adds an injury, asks for its pain at the finish, and shows it on the log and the injury', () => {
+            cy.visit(appUrl + '/training/injuries/');
+            cy.get('#injuryName').type('Left <b>finger</b>');
+            cy.get('#injuryStarted').type('2026-09-05');
+            cy.contains('button', 'ADD INJURY').click();
+            cy.get('.injury').should('have.length', 1).find('input[type=text]').should('have.value', 'Left <b>finger</b>');
+            cy.get('.injury .chart').should('not.exist');
+
+            cy.visit(appUrl + '/training/boulder/', seed({ boulderCurrent: { id: 77, date: '2026-09-13', climbs: ['V2'], rating: 4, title: 'Ok', comment: '' } }));
+            cy.get('#finishButton').click();
+            // asked for though the rest is filled in, and the fields folded away
+            cy.get('#sessionTitle').should('not.be.visible');
+            cy.get('body').then((body) => { if (body.find('#finishSummary[data-step]').length) { cy.get('#summaryNext').click(); } });
+            cy.get('#summaryInjuries .pain-option').should('have.length', 11).and('be.visible');
+            bio('bioScores').should('have.length', 0);   // never guessed
+            cy.get('#summaryInjuries [data-score="0"]').click().should('have.attr', 'aria-pressed', 'true');
+            bio('bioScores').then((scores) => expect(scores[0]).to.include({ session: 77, key: 'boulderLog', score: 0 }));
+            // slid along
+            cy.get('#summaryInjuries [data-score="0"]').trigger('pointerdown', { bubbles: true });
+            cy.get('#summaryInjuries [data-score="4"]').then((el) => {
+                const box = el[0].getBoundingClientRect();
+                cy.document().trigger('pointermove', { clientX: box.left + box.width / 2, clientY: box.top + 5 });
+            });
+            cy.document().trigger('pointerup');
+            cy.get('#summaryInjuries [data-score="4"]').should('have.class', 'active');
+            cy.get('#saveSession').click();
+            cy.get('#log .log-summary').first().should('contain', 'Left <b>finger</b> 4/10');
+            cy.window().then((win) => expect(win.localStorage.getItem('boulderLog')).not.to.contain('finger').and.not.to.contain('injury'));
+
+            cy.visit(appUrl + '/training/progress/');
+            cy.get('#allLogs .log-summary').first().should('contain', 'Left <b>finger</b> 4/10');
+            cy.visit(appUrl + '/training/injuries/');
+            cy.get('.injury .dot').should('have.length', 1);
+            cy.get('.injury input[type=checkbox]').check({ force: true });
+            cy.visit(appUrl + '/training/boulder/');
+            cy.get('#injuryScores').should('be.empty');
+        });
+
+        it('keeps a score through a reload, and drops it with its session', () => {
+            cy.visit(appUrl + '/training/trad/', seed({ bioInjuries: [injury()], tradLog: [{ id: 3, date: '2026-09-12', climbs: [], sport: ['6a'] }],
+                bioScores: [{ id: 'tradLog-3-6', date: '2026-09-12', key: 'tradLog', session: 3, injury: 6, score: 5, updated: 1 }] }));
+            cy.window().then((win) => win.editSession(3));
+            cy.get('#injuryScores [data-score="5"]').should('have.class', 'active').then(() => cy.window().then((win) =>
+                win.document.querySelector('#injuryScores [data-score="8"]').click()));
+            cy.reload();
+            cy.get('#injuryScores [data-score="8"]').should('have.class', 'active');
+            cy.window().then((win) => { win.removeLog(3); });
+            bio('bioScores').should('have.length', 0);
+        });
+
+        // the apps with no summary, by their own way to the save panel
+        ['rings', 'nohangs', 'tabata', 'loft', 'endurance', 'timer', 'gilford', 'dansloft', 'maxpull', 'tracker', 'gaps'].forEach((app) => {
+            it(`has a place to score an injury in ${app}`, () => {
+                cy.visit(appUrl + `/training/${app}/`, seed({ bioInjuries: [injury(), injury({ id: 7, name: 'Knee', healed: true })] }));
+                cy.get('#injuryScores .pain-row').should('have.length', 1).and('contain', 'Finger pain');
+            });
+        });
+
+        it('saves a workout\'s score with its session', () => {
+            cy.visit(appUrl + '/training/tabata/', seed({ bioInjuries: [injury()] }));
+            cy.window().then((win) => win.finishSession());
+            cy.get('#injuryScores').should('be.visible').find('[data-score="7"]').click();
+            cy.get('#saveSession').click();
+            bio('bioScores').then((scores) => expect(scores[0]).to.include({ key: 'tabataLog', injury: 6, score: 7 }));
+            cy.get('#injuryScores .active').should('not.exist');
+        });
+
+        it('shares its weight with Max Pull, taking in the one kept there', () => {
+            cy.visit(appUrl + '/training/maxpull/', { onBeforeLoad(win) { win.localStorage.setItem('maxPullBodyWeight', '70.5'); } });
+            cy.window().then((win) => expect(win.localStorage.getItem('maxPullBodyWeight')).to.equal(null));
+            cy.get('#primaryButton').click();
+            cy.get('#pullWeight').should('have.value', '70.5').clear().type('71');
+            cy.get('#pullHang').then((el) => { el[0].value = '100'; });
+            cy.get('#savePull').click({ force: true });
+            bio('bioWeights').then((weights) => {
+                expect(weights).to.have.length(1);
+                expect(weights[0]).to.include({ date: '2026-09-13', kg: 71 });
+            });
+            bio('maxPullLog').then((log) => expect(log[0]).to.include({ hang: 100 }).and.not.to.have.property('bodyWeight'));
+        });
+
+        it('goes in a backup file, without the sync switch', () => {
+            cy.visit(appUrl + '/training/profile/', seed({ bioWeights: [{ id: 5, date: '2026-09-10', kg: 71.5, updated: 1 }], bioSync: { on: true, at: 1 } }));
+            cy.contains('#account button', 'SAVE').click();
+            cy.readFile('cypress/downloads/training-backup-2026-09-13.json').should((backup) => {
+                expect(backup.logs.bioWeights).to.have.length(1);
+                expect(backup).not.to.have.property('bioSync');
             });
         });
     });

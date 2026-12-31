@@ -63,7 +63,7 @@
 	<div class="container privacy">
 	  <section>
 		<h1>Privacy Policy</h1>
-		<p><em>Last updated 1 November 2026</em></p>
+		<p><em>Last updated 31 December 2026</em></p>
 
 		<h2>Who we are</h2>
 		<p>
@@ -115,19 +115,27 @@
 				<strong>A copy of your training data</strong>: the same logs, notes, ratings and settings a backup
 				file holds, plus a list of sessions you've deleted (so they aren't brought back). It is stored,
 				compressed, in Amazon DynamoDB, and kept in step with each device you sign in on. Your UKC
-				logbook, heart rate readings and any session still in progress are not included.
+				logbook, heart rate readings and any session still in progress are not included. Your weight,
+				injuries and pain scores are only included if you choose, as below.
+			</li>
+			<li>
+				<strong>Your weight, injuries and pain scores</strong>, only if you turn on "Sync to profile" in
+				the Bio section of your profile. It is off unless you turn it on. They are stored in the same way
+				as your training data, and only used to back them up and keep your devices in step.
 			</li>
 		</ul>
 		<p>
-			Both are stored by Amazon Web Services in Ireland (eu-west-1). Only your own sign-in can read or
+			All of these are stored by Amazon Web Services in Ireland (eu-west-1). Only your own sign-in can read or
 			change your copy; no other user can reach it. We use it only to keep your devices in step. We don't
 			look at it, analyse it, or share it.
 		</p>
 		<p>
 			<strong>Signing out</strong> removes the account from that device; your training data stays on it.
 			<strong>Deleting your account</strong> (in the account panel) deletes your copy and your email
-			address straight away. AWS keeps automatic restore points of the table for up to 35 days, so a copy
-			can remain there for up to 35 days after you delete it. We keep your data until you delete your
+			address straight away. <strong>Turning off "Sync to profile"</strong> deletes your weight, injuries
+			and pain scores from our copy the next time you sync; they stay on your devices. AWS keeps automatic
+			restore points of the table for up to 35 days, so a copy can remain there for up to 35 days after you
+			delete your account or turn this off. We keep your data until you delete your
 			account.
 		</p>
 		<h3>When you email us</h3>
@@ -155,6 +163,10 @@
 				and only goes where you put it. Clearing your browser's data for the site deletes them from this
 				device, but not from your account. If you're signed in, the browser also keeps a sign-in token so
 				you stay signed in until you sign out.
+			</li>
+			<li>
+				Your weight, injuries and pain scores, if you add them. We never receive these unless you have an
+				account and turn on "Sync to profile". They are included in any backup file you save.
 			</li>
 		</ul>
 

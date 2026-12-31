@@ -166,13 +166,15 @@
         let edit = !session.readOnly && session.id && editable.includes(session.app.key)
             ? `<a class="icon-button demo-icon icon-wrench" href="${session.app.href}#edit-${session.id}" aria-label="Edit session ${escapeHtml(logDate(session.date))}"></a>` : "";
         let remove = !session.readOnly && session.id ? logButton("delete", session, "icon-trash", "Delete", session.app.key) : "";
+        let hurt = session.readOnly ? "" : injuryScoreText(session.app.key, session.id);
         return logEntry({
             "date" : session.date,
             "icon" : folder ? appIcon(folder[1], "log-app-icon") : "",
             "name" : session.name || session.app.name,
             "titled" : session.name !== "" && session.name !== undefined,
             "summary" : escapeHtml(session.title)
-                + (session.detail ? ' <span class="log-detail">· ' + escapeHtml(session.detail) + '</span>' : ""),
+                + (session.detail ? ' <span class="log-detail">· ' + escapeHtml(session.detail) + '</span>' : "")
+                + (hurt ? ' <span class="log-detail">· ' + hurt + '</span>' : ""),
             "face" : session.unrated ? "" : sessionStars(session),
             "note" : session.comment,
             "buttons" : edit + remove

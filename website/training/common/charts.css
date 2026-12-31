@@ -35,6 +35,17 @@
 .chart .bar {
     fill: var(--c);
 }
+.chart .line {
+    fill: none;
+    stroke: var(--link);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.chart .dot {
+    fill: var(--link);
+    stroke: var(--surface);
+}
 .chart .bar.dog {
     opacity: 0.15;
 }

@@ -98,6 +98,8 @@ function openSummary(){
         summaryMoved.push([element, placeholder]);
         into.appendChild(element);
     };
+    // asked for even with the rest of the panel already filled in
+    move(document.getElementById("injuryScores"), document.getElementById("summaryInjuries"));
     move(document.getElementById("endingDiv"), save);
     move(document.getElementById("saveSession"), document.getElementById("summaryActions"));
     drawSummaryNotes();
@@ -336,6 +338,7 @@ function drawSummaryMarkup(){
                 <div id="summaryHeight"></div>
             </div>
             <div id="summarySave"><div id="summaryNotes" class="summary-notes"></div></div>
+            <div id="summaryInjuries"></div>
             <div class="summary-actions" id="summaryActions">
                 <button type="button" class="link-button" id="summaryBack" data-action="backToSession">Back</button>
             </div>

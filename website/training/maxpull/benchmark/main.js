@@ -1,13 +1,6 @@
 /* Benchmark, under Max Pull's chart: the latest pull's stronger hand against the rough
-   guide's grades. The sums are in calc.js. Body weight stays on this device: its key
-   is not in the backup. */
-
-var benchWeightKey = "maxPullBodyWeight";
-
-function benchDeviceWeight(){
-    let kg = parseFloat(localStorage.getItem(benchWeightKey));
-    return isFinite(kg) && kg > 0 ? kg : null;
-}
+   guide's grades. The sums are in calc.js, and body weight is Bio's
+   (common/bio.js). */
 
 // Max pulls the guide can use: a hand recorded
 function benchEntries(){
@@ -19,8 +12,8 @@ function benchEntries(){
 function drawBenchmark(){
     let entries = benchEntries();
     let entry = entries.length > 0 ? entries[entries.length - 1] : null;
-    // the day's own body weight, else the one on this device
-    let weight = entry && benchKg(entry.bodyWeight) !== null ? entry.bodyWeight : benchDeviceWeight();
+    // the pull's own body weight, from before Bio kept it, else Bio's for the day
+    let weight = entry && benchKg(entry.bodyWeight) !== null ? entry.bodyWeight : bioWeightOn(entry ? entry.date : today());
     let stronger = entry ? guideStronger(entry.left, entry.right, weight) : null;
     let rows = guideGrades.map(grade => {
         let mid = guideExpected(grade);
@@ -67,11 +60,14 @@ function openBenchSettings(){
 
 function setBenchWeight(input){
     let kg = parseFloat(input.value);
-    isFinite(kg) && kg > 0 ? localStorage.setItem(benchWeightKey, kg) : localStorage.removeItem(benchWeightKey);
+    if(kg > 0 && kg !== bioWeightOn(today())){ setBioWeight(today(), kg); }
+    showBenchWeight();
     drawBenchmark();
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    let weight = benchDeviceWeight();
-    if(weight !== null){ document.getElementById("benchWeight").value = weight; }
-});
+function showBenchWeight(){
+    let kg = bioWeightOn(today());
+    document.getElementById("benchWeight").value = kg === null ? "" : kg;
+}
+
+document.addEventListener("DOMContentLoaded", showBenchWeight);

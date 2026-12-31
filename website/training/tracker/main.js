@@ -379,6 +379,8 @@ function showNotes(){
     let read = tracked === null ? null : readTracked(tracked);
     let notes = read === null ? {} : tracked.notes || loggedEntry(tracked, read) || {};
     setStar(notes.rating || 0);
+    let logged = read === null ? undefined : loggedEntry(tracked, read);
+    openInjuryScores(read === null ? null : trackerApps[tracked.a].log, logged ? logged.id : null, null, notes.injuryScores);
     setSessionComment(notes.comment);
     setSessionTitle(notes.title);
 }
@@ -386,7 +388,7 @@ function showNotes(){
 // as each changes, from storeChange() in functions.js
 function storeFinished(){
     if(tracked === null){ return; }
-    tracked.notes = { "rating" : sessionRating, "comment" : sessionComment, "title" : sessionTitle };
+    tracked.notes = { "rating" : sessionRating, "comment" : sessionComment, "title" : sessionTitle, "injuryScores" : injuryScores };
     keepTracked();
 }
 

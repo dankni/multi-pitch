@@ -64,6 +64,7 @@ function openSession(){
     app.draw();
     drawUndo();
     setStar(session.rating);
+    openInjuryScores(app.logKey, session.id, session.date, session.injuryScores);
     setSessionComment(session.comment);
     setSessionTitle(session.title);
 }

@@ -274,6 +274,7 @@ document.addEventListener("DOMContentLoaded", () => {
             startTicking();
         }
         setStar(session.rating);
+        openInjuryScores(app.logKey, session.id, session.date, session.injuryScores);
         if(session.missing){
             drawMissingFields();
             openSavePanel();

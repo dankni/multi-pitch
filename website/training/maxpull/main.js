@@ -117,7 +117,7 @@ function readings(){
 }
 
 function boxes(){
-    return JSON.stringify(readings());
+    return JSON.stringify([readings(), injuryScores]);
 }
 
 function unsaved(){
@@ -133,14 +133,19 @@ function writeBoxes(entry){
     setSessionComment(entry.comment);
     setSessionTitle(entry.title);
     setStar(entry.rating || 0);
+    openInjuryScores(app.logKey, entry.id, entry.date, entry.injuryScores);
     // three-finger drag was its own grip once: it is open
     if(entry.grip === "drag"){ document.getElementById("pullGrip").value = "open"; }
 }
 
+// Body weight is Bio's for the day (common/bio.js), bar an entry from before that with its own
+function withWeight(entry){
+    return Object.assign({ "bodyWeight" : bioWeightOn(entry === null ? pullDate() : entry.date) }, entry);
+}
+
 // The boxes show the day's saved readings on the edge, to add to or put right
-// a new reading takes the body weight kept on the Benchmark page; a saved one keeps its own, or none
 function showDay(){
-    writeBoxes(dayEntry(pullDate(), pullEdge()) || { "bodyWeight" : benchDeviceWeight() });
+    writeBoxes(withWeight(dayEntry(pullDate(), pullEdge())));
     shown = boxes();
     clearGauge();
 }
@@ -159,7 +164,7 @@ function running(){
 function keepDraft(){
     if(!running()){ return; }
     localStorage.setItem(draftKey, JSON.stringify({ "date" : pullDate(), "edge" : pullEdge(), "editing" : editing,
-        ...readings() }));
+        "injuryScores" : injuryScores, ...readings() }));
 }
 
 function showEditing(){
@@ -184,7 +189,7 @@ function restorePull(draft){
     let reopened = draft.editing ? getLog(app.logKey).find(item => item.id === draft.editing.id) : null;
     editing = reopened ? draft.editing : null;
     if(editing !== null){
-        writeBoxes(reopened);
+        writeBoxes(withWeight(reopened));
         shown = boxes();
     }
     document.getElementById("pullDate").value = draft.date || today();
@@ -202,7 +207,7 @@ function editPull(id){
     editing = { "id" : entry.id, "date" : entry.date, "edge" : edgeOf(entry) };
     document.getElementById("pullDate").value = entry.date;
     document.getElementById("pullEdge").value = edgeOf(entry) === null ? "" : entry.edge;
-    writeBoxes(entry);
+    writeBoxes(withWeight(entry));
     shown = boxes();
     if(entry.left === undefined && entry.right === undefined && entry.hang !== undefined){ localStorage.setItem(modeKey, "manual"); }
     else if(entry.hang === undefined){ localStorage.setItem(modeKey, "loadcell"); }
@@ -236,10 +241,17 @@ function savePull(){
         saved.id = editing.id;
         if(entry !== null && entry.id !== editing.id){
             Object.keys(values).forEach(key => { if(values[key] === null && entry[key] !== undefined){ values[key] = entry[key]; } });
+            injuryScores = Object.assign(savedInjuryScores(app.logKey, entry.id), injuryScores);
             removeLog(entry.id);
         }
     }
     if(edge !== null){ saved.edge = edge; }
+    // a weight put in goes to Bio, as this log syncs whatever Bio's switch says
+    let before = getLog(app.logKey).find(item => item.id === saved.id);
+    if(values.bodyWeight !== null && !(before && before.bodyWeight === values.bodyWeight)){
+        if(values.bodyWeight !== bioWeightOn(saved.date)){ setBioWeight(saved.date, values.bodyWeight); }
+        values.bodyWeight = null;
+    }
     Object.keys(values).forEach(key => { if(values[key] !== null){ saved[key] = values[key]; } });
     saveToLog(app.logKey, saved);
     chartEdge = edge;

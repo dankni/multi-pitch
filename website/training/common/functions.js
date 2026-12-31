@@ -22,7 +22,7 @@ function delegate(eventType, attribute){
 
 // GA event "toggle", e.g. toggle = "gym|trackFalls|on"
 function trackToggle(box){
-    if(typeof gtag !== "function"){ return; }
+    if(typeof gtag !== "function" || "untracked" in box.dataset){ return; }
     let name = box.id || box.dataset.part || box.dataset.name || box.getAttribute("data-change");
     let page = (window.trainingPageName || document.title).toLowerCase();
     gtag("event", "toggle", { "toggle" : page + "|" + name + "|" + (box.checked ? "on" : "off") });
@@ -352,7 +352,7 @@ function hideKeepNote(){
     if(note !== null){ note.remove(); }
 }
 
-// at the sign up rather than the backup above it
+// at the sign up
 function keepNoteAccount(){
     hideKeepNote();
     goToProfile("#accountLogin");
@@ -376,6 +376,7 @@ function saveToLog(key, entry){
         let existing = log.findIndex(item => item.id === entry.id);
         existing === -1 ? log.push(entry) : log[existing] = entry;
         setLog(key, log);
+        keepInjuryScores(key, entry);   // common/bio.js
     } catch(err){
         toast("Session not saved", null, true, true);
         return false;
@@ -394,6 +395,7 @@ function noteDeleted(key, id){
     let marks = getLog(deletedKey).filter(mark => mark.at > cutoff);
     marks.push({ "key" : key, "id" : id, "at" : Date.now() });
     setLog(deletedKey, marks);
+    forgetInjuryScores(key, id);
     if(typeof syncSoon === "function"){ syncSoon(); }
 }
 
@@ -568,6 +570,7 @@ function drawSavePanel(){
             placeholder="Anything worth remembering?" aria-label="A note about this session"></textarea>
         <p class="comment-count" id="commentCountLine" hidden><span id="commentCount">0</span>/${commentLimit}</p>
         <div class="rating-row"><p class="save-title">Rate session</p><div class="rating-bar">${options}</div></div>
+        <div id="injuryScores"></div>
         <button id="saveSession" class="save-session-button" data-action="saveSession">SAVE SESSION</button>`;
 }
 
@@ -610,6 +613,7 @@ function resetSavePanel(){
     setStar(0);
     setSessionComment("");
     setSessionTitle("");
+    clearInjuryScores();
 }
 
 /* Each app's icon, by its folder: the bottom nav's and the logs'. The same icons the app cards on the overview wear. */
@@ -820,7 +824,8 @@ function sessionLogRow(entry){
         "icon" : app.icon,
         "name" : title || app.name,
         "titled" : title !== "",
-        "summary" : described.title + (described.detail ? ` <span class="log-detail">· ${described.detail}</span>` : ""),
+        "summary" : described.title + [described.detail, entry.readOnly ? "" : injuryScoreText(sessionLogView.key, entry.id)]
+            .filter(part => part).map(part => ` <span class="log-detail">· ${part}</span>`).join(""),
         "face" : logStars(entry),
         "note" : logComment(entry),
         "buttons" : edit + remove,

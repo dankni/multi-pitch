@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <link rel="manifest" href="/training/manifest.json" />
+    <meta name="theme-color" content="#121212">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Training">
+    <link rel="apple-touch-icon" href="/img/favicon/apple-icon-180x180.png">
+    <link rel="icon" href="/img/favicon/android-icon-192x192.png">
+    <link href="/training/common/style.css" rel="stylesheet" />
+    <link href="/training/common/fontello.css" rel="stylesheet" />
+    <link href="/training/common/page.css" rel="stylesheet" />
+    <link href="/training/common/charts.css" rel="stylesheet" />
+    <link href="/training/common/bio.css" rel="stylesheet" />
+    <title>Injuries</title>
+  </head>
+  <body>
+    <nav>
+        <h1>Injuries</h1>
+    </nav>
+
+    <main class="column bio-page">
+        <form class="panel bio-form" data-submit="addInjury">
+            <input type="text" class="field" id="injuryName" maxlength="40" required placeholder="Name" aria-label="Name" />
+            <div class="field-row">
+                <label>Started <input type="date" class="field" id="injuryStarted" required /></label>
+            </div>
+            <p class="button-row even">
+                <button type="submit">ADD INJURY</button>
+            </p>
+        </form>
+        <div id="injuryList"></div>
+    </main>
+
+    <script src="/training/common/router.js"></script>
+    <script src="/training/common/functions.js"></script>
+    <script src="/training/common/bio.js"></script>
+    <script src="/training/common/bottom-nav.js" defer></script>
+    <script src="/training/common/grade-conversions.js"></script>
+    <script src="/training/common/grades.js"></script>
+    <script src="/training/common/charts.js"></script>
+    <script src="/training/injuries/main.js"></script>
+  </body>
+</html>

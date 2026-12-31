@@ -392,6 +392,7 @@ document.addEventListener("DOMContentLoaded", () => {
         requestWakeLock();
         if(session.stage === "rest"){ startRestTicker(); }
         setStar(session.rating);
+        openInjuryScores(app.logKey, session.id, session.date, session.injuryScores);
     }
     drawAll();
     drawSessionLog(logView);

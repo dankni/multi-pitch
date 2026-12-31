@@ -8,7 +8,7 @@
    the one before it for a big release (v180.0). It is the app version shown in
    the apps. */
 
-const CACHE_VERSION = 'v185.40';
+const CACHE_VERSION = 'v185.41';
 const CACHE_NAME = 'training-' + CACHE_VERSION;
 
 // Everything an app needs with no network. Add to it when you add a file.
@@ -27,6 +27,10 @@ const SHELL = [
     '/training/goals/style.css',
     '/training/profile/',
     '/training/profile/main.js',
+    '/training/weight/',
+    '/training/weight/main.js',
+    '/training/injuries/',
+    '/training/injuries/main.js',
 
     '/training/common/style.css',
     '/training/common/page.css',
@@ -34,6 +38,8 @@ const SHELL = [
     '/training/common/grade-conversions.js',
     '/training/common/grades.js',
     '/training/common/functions.js',
+    '/training/common/bio.js',
+    '/training/common/bio.css',
     '/training/common/router.js',
     '/training/common/backup.js',
     '/training/common/account.js',
