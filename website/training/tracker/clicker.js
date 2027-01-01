@@ -95,7 +95,8 @@ var clickerLink = (function(){
         self.error = "";
         setStatus("connecting");
         try {
-            device = await navigator.bluetooth.requestDevice({ "filters" : [{ "namePrefix" : "Clicker" }], "optionalServices" : [service] });
+            device = await navigator.bluetooth.requestDevice({ "filters" : [{ "namePrefix" : "climb-tracker-" }, { "namePrefix" : "Clicker" }],   // Clicker up to 1.8
+                "optionalServices" : [service] });
             self.name = device.name || "Clicker";
             device.addEventListener("gattserverdisconnected", disconnected);
             await open();

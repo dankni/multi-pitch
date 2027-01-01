@@ -66,8 +66,20 @@ test('a tabata counts in, stops itself after its reps, and is kept', () => {
 
 test('it powers off, and a turn of the dial wakes it', () => {
   const { c, wait, hold, tap, turn } = box();
-  hold(); turn(3); tap(); wait(1500);
+  hold(); turn(4); tap(); wait(1500);
   assert.equal(c.state.off, true);
   tap(); assert.equal(c.state.off, true);
   turn(1); assert.equal(c.state.off, false);
+});
+
+test('its ID is typed on the dial, and left empty is the chip\'s own', () => {
+  const { c, tap, hold, turn, press } = box();
+  hold(); turn(1); tap();
+  assert.equal(c.state.screen, 'NAMING');
+  turn(3); tap(); turn(-3); tap(); press('flash'); turn(7); tap(); tap(); press('fall'); press('tick');
+  assert.equal(c.state.id, 'da7');
+  assert.equal(c.state.screen, 'MENU');
+  tap(); for (let i = 0; i < 3; i++) press('fall');
+  press('tick');
+  assert.equal(c.state.id, '3f2a');
 });

@@ -180,7 +180,7 @@ describe('Training apps', function () {
     // A stand-in Bluetooth clicker, beside a stand-in Bangle if there is one:
     // what is written to it is kept in `toClicker`, a line of JSON each, and hi
     // says what `hi` gives
-    function fakeClicker(win, hi = () => [{ t: 'hello' }]) {
+    function fakeClicker(win, hi = () => [{ t: 'hello' }], name = 'climb-tracker-dans') {
         win.toClicker = [];
         let tx = new win.EventTarget();
         tx.startNotifications = () => Promise.resolve();
@@ -202,7 +202,7 @@ describe('Training apps', function () {
         } };
         let service = { getCharacteristic: (uuid) => Promise.resolve(uuid.startsWith('6e400003') ? tx : rx) };
         let device = new win.EventTarget();
-        device.name = 'Clicker';
+        device.name = name;
         device.gatt = {
             connected: false,
             connect: () => { device.gatt.connected = true; return Promise.resolve({ getPrimaryService: () => Promise.resolve(service) }); },
@@ -211,7 +211,7 @@ describe('Training apps', function () {
         win.clickerDevice = device;
         let others = win.navigator.bluetooth && win.navigator.bluetooth.requestDevice;
         Object.defineProperty(win.navigator, 'bluetooth', { configurable: true,
-            value: { requestDevice: (options) => options.filters.some((filter) => filter.namePrefix === 'Clicker') ? Promise.resolve(device) : others(options) } });
+            value: { requestDevice: (options) => options.filters.some((filter) => name.startsWith(filter.namePrefix)) ? Promise.resolve(device) : others(options) } });
     }
 
     function connectClicker() {
@@ -2541,7 +2541,7 @@ describe('Training apps', function () {
         });
 
         it('is given the code on a new clicker, once, and is known by its key after', () => {
-            cy.visit(trackerUrl, { onBeforeLoad: (win) => fakeClicker(win, () => [{ t: 'pair' }]) });
+            cy.visit(trackerUrl, { onBeforeLoad: (win) => fakeClicker(win, () => [{ t: 'pair' }], 'Clicker') });   // as 1.8 and before are called
             cy.get('#clickerCode').should('not.be.visible');
             cy.get('#clickerSwitch').check({ force: true });
             cy.get('#clickerStatusText').should('have.text', "Enter the clicker's code");

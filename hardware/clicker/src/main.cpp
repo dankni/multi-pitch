@@ -9,6 +9,8 @@
                   Tick and Fall together a dog (a rest on the rope; not on a boulder). Hold = menu. Kept in flash as it goes; finished, it is shared by NFC or Bluetooth.
     Tabata, General timer: set in the menu, press = start, pause and resume.
   Menu > Test, from the first screen, shows every input; hold the dial to leave it.
+  Menu > ID, from the first screen: the end of its name over Bluetooth and WiFi, typed on the dial;
+    the chip's own till then, or if left empty.
   Menu > Firmware update, from the first screen: WiFi (the saved network, or a scan, then WPS or a
     password typed on the dial), then www.multi-pitch.com/firmware/<board>.json; a newer version
     goes into the spare slot and is kept once it has run a few seconds. Releases: npm run release-clicker.
@@ -86,8 +88,9 @@
 #define WAKE_CAUSE ESP_SLEEP_WAKEUP_EXT1     // only D0-D2 can wake it, so a turn of the dial does
 
 // ---------- Settings ----------
-#define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.8"        // bump for each release: npm run release-clicker reads it
+#define NAME_PREFIX      "climb-tracker-"   // then its ID, over Bluetooth and WiFi: the app looks for this
+#define ID_MAX           12           // all a Bluetooth scan response has room for, near enough
+#define FW_VERSION       "1.9"        // bump for each release: npm run release-clicker reads it
 #define DIAL_REVERSE     1
 #define DIAL_HALF_STEP   0            // set to 1 if it takes two clicks to move one step
 #define LONG_PRESS_MS    700          // hold this long to open the menu
@@ -169,10 +172,10 @@ bool tagOk = false;
 uint32_t tagTriedAt = 0;
 
 // ---------- UI state ----------
-enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS, UPDATE, PAST };
+enum Screen { MAIN, MENU, KINDS, SYSTEMS, HISTORY, ASK, TEST, RESUME, STATS, UPDATE, PAST, NAMING };
 Screen screen = MAIN;
 
-enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_UPDATE, I_MUTE, I_POWER, I_CLOSE };
+enum Item { I_KIND, I_SYSTEM, I_UNDO, I_FINISH, I_DISCARD, I_WORK, I_REST, I_REPS, I_GRADES, I_GRADE, I_TIME, I_TEST, I_ID, I_UPDATE, I_MUTE, I_POWER, I_CLOSE };
 std::vector<Item> menuItems;
 int  menuPos  = 0;           // in whichever list is up
 bool changing = false;       // the dial is on the menu item's value
@@ -993,6 +996,40 @@ void saveLocal() {
   saveMarks();
 }
 
+std::string ownId;                       // as typed, empty for the chip's
+
+std::string clickerId() {
+  if (!ownId.empty()) return ownId;
+  uint64_t mac = ESP.getEfuseMac();      // its first byte lowest
+  char id[5];
+  snprintf(id, sizeof(id), "%02x%02x", (unsigned)(mac >> 32 & 0xFF), (unsigned)(mac >> 40 & 0xFF));
+  return id;
+}
+
+std::string clickerName() { return NAME_PREFIX + clickerId(); }
+
+// The name goes in the scan response, as the service nearly fills the advert
+void setAdvert() {
+  NimBLEDevice::setDeviceName(clickerName());
+  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
+  adv->stop();
+  adv->clearData();
+  adv->addServiceUUID(NUS_SERVICE);
+  adv->enableScanResponse(true);
+  adv->setName(clickerName());
+  if (!connected) adv->start();          // else as it disconnects
+}
+
+void saveId(const std::string& id) {
+  if (id == ownId) return;
+  ownId = id;
+  Preferences prefs;
+  prefs.begin("clicker");
+  prefs.putString("name", ownId.c_str());
+  prefs.end();
+  setAdvert();
+}
+
 // What is set in the menus, for next time
 void saveSettings() {
   Preferences prefs;
@@ -1013,6 +1050,7 @@ void loadSettings() {
     work = s[3]; rest = s[4]; reps = s[5]; gradeType = s[6] & 3; gradeRow = s[7]; countdownS = s[8];
   }
   muted = prefs.getBool("mute", false);
+  if (prefs.isKey("name")) ownId = prefs.getString("name", "").c_str();
   // the older firmware's, which would leave no room for the log
   for (const char* key : { "t_boulder", "t_trad", "t_gilford", "t_dansloft" }) if (prefs.isKey(key)) prefs.remove(key);
   prefs.end();
@@ -1691,6 +1729,7 @@ Line menuLine(int i) {
     case I_GRADE:   return { "Grade", graded ? pickedGrade() : "n/a", false };
     case I_TIME:    return { "Time", clockText(countdownS), false };
     case I_TEST:    return { "Test", "", false };
+    case I_ID:      return { "ID", clickerId(), false };
     case I_UPDATE:  return { "Firmware update", "v" FW_VERSION, false };
     case I_MUTE:    return { "Mute", muted ? "On" : "Off", false };
     case I_POWER:   return { "Power Off", "", false };
@@ -1866,11 +1905,17 @@ size_t newSize = 0;
 int loadPct = 0;
 bool restarting = false;
 
-// The password's keys: a set's characters, then the next set, delete and done
+// The keys a password or the ID is typed with: a set's characters, then the next set, delete and done
 const char* const KEY_SETS[] = { "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789", " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~" };
 const char* const SET_NAMES[] = { "abc", "ABC", "123", "#+=" };
 enum { K_SET = -1, K_DEL = -2, K_OK = -3 };
 int keySet = 0, keyPos = 0;
+std::string idTyped;                  // the ID being typed
+
+std::string& typedText() { return screen == NAMING ? idTyped : password; }
+
+// an ID is in a hostname, so only small letters and numbers
+int setAfter() { return screen == NAMING ? 2 - keySet : (keySet + 1) % 4; }
 
 int wheelSize() { return strlen(KEY_SETS[keySet]) + 3; }
 
@@ -1881,7 +1926,7 @@ int keyAt(int i) {
 
 std::string keyLabel(int i) {
   int k = keyAt(i);
-  if (k == K_SET) return SET_NAMES[(keySet + 1) % 4];
+  if (k == K_SET) return SET_NAMES[setAfter()];
   if (k == K_DEL) return "Del";
   if (k == K_OK)  return "OK";
   if (k == ' ')   return "Spc";
@@ -1890,7 +1935,7 @@ std::string keyLabel(int i) {
 
 // by the dial it stays on the set key, so pressing again goes on round
 void nextSet(bool stay) {
-  keySet = (keySet + 1) % 4;
+  keySet = setAfter();
   keyPos = stay ? strlen(KEY_SETS[keySet]) : 0;
 }
 
@@ -1959,8 +2004,8 @@ void startWps() {
   cfg.wps_type = WPS_TYPE_PBC;
   snprintf(cfg.factory_info.manufacturer, sizeof(cfg.factory_info.manufacturer), "multi-pitch.com");
   snprintf(cfg.factory_info.model_number, sizeof(cfg.factory_info.model_number), "%s", FW_BOARD);
-  snprintf(cfg.factory_info.model_name, sizeof(cfg.factory_info.model_name), DEVICE_NAME);
-  snprintf(cfg.factory_info.device_name, sizeof(cfg.factory_info.device_name), DEVICE_NAME);
+  snprintf(cfg.factory_info.model_name, sizeof(cfg.factory_info.model_name), "Climb tracker");
+  snprintf(cfg.factory_info.device_name, sizeof(cfg.factory_info.device_name), "%s", clickerName().c_str());
   wpsEvent = 0;
   wpsOn = esp_wifi_wps_enable(&cfg) == ESP_OK;
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
@@ -1981,7 +2026,14 @@ void pickNet(int i) {
   else openKeys();
 }
 
+void startNaming() {
+  idTyped = ownId;
+  keySet = keyPos = 0;
+  screen = NAMING;
+}
+
 void keysDone() {
+  if (screen == NAMING) { saveId(idTyped); screen = MENU; return; }
   if (password.size() < 8) { showToast("Too short"); return; }   // WPA2's least
   joinWifi(chosen.ssid, password, J_PASS);
 }
@@ -1989,9 +2041,9 @@ void keysDone() {
 void keyPress() {
   int k = keyAt(keyPos);
   if (k == K_OK) keysDone();
-  else if (k == K_DEL) { if (!password.empty()) password.pop_back(); }
+  else if (k == K_DEL) { if (!typedText().empty()) typedText().pop_back(); }
   else if (k == K_SET) nextSet(true);
-  else if (password.size() < 63) password += (char)k;
+  else if (typedText().size() < (screen == NAMING ? ID_MAX : 63)) typedText() += (char)k;
 }
 
 void startUpdate() {
@@ -2003,6 +2055,7 @@ void startUpdate() {
   NimBLEDevice::stopAdvertising();
   if (connected) server->disconnect(connHandle);
   WiFi.persistent(false);              // kept in our own prefs instead
+  WiFi.setHostname(clickerName().c_str());   // only taken before mode()
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
   wifiEvents = WiFi.onEvent(onWifiEvent);
@@ -2168,10 +2221,12 @@ void pollUpdate() {
   }
 }
 
+void turnKeys(int dir) { keyPos = (keyPos + dir + wheelSize()) % wheelSize(); }
+
 void updStep(int dir) {
   int n = nets.size() + 1;
   if (upd == U_NETS) menuPos = (menuPos + dir + n) % n;
-  else if (upd == U_KEYS) keyPos = (keyPos + dir + wheelSize()) % wheelSize();
+  else if (upd == U_KEYS) turnKeys(dir);
   else if (upd == U_WPS) { stopWps(); openKeys(); }
   else if (upd == U_ASK) confirmPos = 1 - confirmPos;
 }
@@ -2194,10 +2249,11 @@ Line netLine(int i) {
 
 // What's typed so far, and the keys on a wheel: the one picked large, those either side small
 void drawKeys() {
-  drawHeader(chosen.ssid.substr(0, 15).c_str());
+  drawHeader(screen == NAMING ? "ID" : chosen.ssid.substr(0, 15).c_str());
   oled.setTextSize(1);
   oled.setTextColor(SSD1306_WHITE);
-  std::string shown = password.size() > 20 ? password.substr(password.size() - 20) : password;
+  const std::string& text = typedText();
+  std::string shown = text.size() > 20 ? text.substr(text.size() - 20) : text;
   oled.setCursor(2, 13);
   oled.print(shown.c_str());
   if (millis() / 500 % 2) oled.print("_");
@@ -2279,6 +2335,7 @@ void draw() {
   else if (screen == PAST)    drawList("Reopen session", past.size() + 1, menuPos, pastLine);
   else if (screen == STATS)   drawStats();
   else if (screen == UPDATE)  drawUpdate();
+  else if (screen == NAMING)  drawKeys();
   else                        drawAsk();
   oled.display();
 }
@@ -2504,6 +2561,7 @@ void openMenu() {
     menuItems.push_back(I_DISCARD);
   } else {
     menuItems.push_back(I_TEST);
+    menuItems.push_back(I_ID);
     menuItems.push_back(I_UPDATE);
   }
   menuItems.push_back(I_MUTE);
@@ -2630,6 +2688,7 @@ void pickItem() {
       changing = !changing;
       if (!changing) saveSettings();
       break;
+    case I_ID:      startNaming(); break;
     case I_UPDATE:  startUpdate(); break;
     case I_MUTE:    muted = !muted; saveSettings(); break;
     case I_POWER:   screen = MAIN; powerOff(); break;
@@ -2675,6 +2734,7 @@ void markHeld() {
 void onStep(int dir) {
   if (pairCode[0]) return;
   if (screen == UPDATE) updStep(dir);
+  else if (screen == NAMING) turnKeys(dir);
   else if (screen == MAIN) {
     switch (view()) {
       case V_LADDER: moveLadder(dir); break;
@@ -2711,6 +2771,7 @@ void onShortPress() {
       break;
     case STATS:   ask(Q_CLEAR); break;
     case UPDATE:  updPress(); break;
+    case NAMING:  keyPress(); break;
     case MENU:    pickItem(); break;
     case KINDS:   pickKind(menuPos); screen = MAIN; break;
     case SYSTEMS: pickSystem(menuPos); screen = MAIN; break;
@@ -2746,11 +2807,11 @@ void onLongPress() {
   else if (screen != RESUME) closeMenus();
 }
 
-// typing a password: Flash the next set, Fall delete, Tick done
-bool typing() { return screen == UPDATE && upd == U_KEYS; }
+// typing a password or the ID: Flash the next set, Fall delete, Tick done
+bool typing() { return screen == NAMING || (screen == UPDATE && upd == U_KEYS); }
 void pressFlash() { if (refusePair()) return; if (screen == RESUME) return; if (typing()) nextSet(false); else if (screen == MAIN) mark(FLASH); else closeMenus(); }
-void pressFall()  { if (refusePair()) return; if (screen == RESUME) return; if (typing()) { if (!password.empty()) password.pop_back(); } else if (screen == MAIN) mark(FALL); else closeMenus(); }
-void pressTick()  { if (typing()) keysDone(); else onShortPress(); }
+void pressFall()  { if (refusePair()) return; if (screen == RESUME) return; if (typing()) { if (!typedText().empty()) typedText().pop_back(); } else if (screen == MAIN) mark(FALL); else closeMenus(); }
+void pressTick()  { if (refusePair()) return; if (typing()) keysDone(); else onShortPress(); }
 
 // Dial button: short press vs long press, with debounce
 bool     btnDown     = false;   // debounced physical state
@@ -2954,7 +3015,7 @@ void setup() {
   if (local && marksText().empty()) endLocal(false);     // nothing in it to go back to
   else if (local) screen = MAIN;                        // straight back into it: New session is Finish in the menu
 
-  NimBLEDevice::init(DEVICE_NAME);
+  NimBLEDevice::init(clickerName());
   NimBLEDevice::setMTU(247);
   server = NimBLEDevice::createServer();
   server->setCallbacks(new ServerCB());
@@ -2966,11 +3027,7 @@ void setup() {
   rx->setCallbacks(new RxCB());
   server->start();
 
-  NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
-  adv->setName(DEVICE_NAME);
-  adv->addServiceUUID(NUS_SERVICE);
-  adv->enableScanResponse(true);
-  adv->start();
+  setAdvert();
 
   lastInput = millis();
   draw();
@@ -3022,7 +3079,7 @@ void loop() {
   if (millis() > 5000) markGood();
 
   // Menus close themselves if left alone, but for a timer being set
-  uint32_t menuMs = screen == TEST ? TEST_TIMEOUT_MS : screen == UPDATE ? UPDATE_TIMEOUT_MS : MENU_TIMEOUT_MS;
+  uint32_t menuMs = screen == TEST ? TEST_TIMEOUT_MS : screen == UPDATE || screen == NAMING ? UPDATE_TIMEOUT_MS : MENU_TIMEOUT_MS;
   if (screen != MAIN && screen != RESUME && timerApp == NO_APP && millis() - lastInput > menuMs) {
     closeMenus();
     dirty = true;

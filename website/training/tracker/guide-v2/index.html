@@ -200,7 +200,7 @@ const press = (t, a, b) => Math.sin(Math.PI * part(t, a, b));
 
 const { VERSION, bits, o, list, ladder, markAnim, askScreen, shareScreen, lockedScreen, bye, gradesOf, createClicker } = clickerBox;
 const HOME = [['Gym'], ['Outside'], ['Tabata'], ['General timer'], ['Reopen session']];
-const HELD = [['Test'], ['Firmware update', 'v' + VERSION], ['Mute', 'Off'], ['Power Off'], ['Close menu']];
+const HELD = [['Test'], ['ID', '3f2a'], ['Firmware update', 'v' + VERSION], ['Mute', 'Off'], ['Power Off'], ['Close menu']];
 const GYM_NEW = [['Climbing type'], ['Grade type'], ['Finish session'], ['Discard session'], ['Mute', 'Off'], ['Power Off'], ['Close menu']];
 const GYM = [...GYM_NEW.slice(0, 2), ['Undo'], ...GYM_NEW.slice(2)];
 const labels = (kind) => gradesOf(kind, 0).map((g) => g.label);
@@ -389,7 +389,7 @@ const scenes = {
     return s;
   },
   off(t) {
-    const s = base(), [row, a] = turn(t, .3, .52, 0, 3); s.dial = 360 + a; s.hi = t < .7 ? 'dial' : '';
+    const s = base(), [row, a] = turn(t, .3, .52, 0, 4); s.dial = 360 + a; s.hi = t < .7 ? 'dial' : '';
     s.knob = ease(part(t, .06, .11)) * (1 - part(t, .22, .27)) + press(t, .56, .66);
     s.draw = () => t < .18 ? shareScreen('On your phone') : t < .61 ? list('Menu', HELD, row) : t < .85 ? bye() : 0;
     return s;

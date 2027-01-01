@@ -2,7 +2,7 @@
    it, and a working copy of what it does (hardware/clicker/src/main.cpp, whose names are kept
    here). test/clicker-guide.test.js checks its grades against the clicker's own. */
 (() => {
-const VERSION = '1.8';
+const VERSION = '1.9';
 const mix = (a, b, t) => a + (b - a) * t;
 
 // =====================================================================
@@ -119,6 +119,27 @@ function markAnim(style, ms, label) {
   } else { const y = 18 * t | 0; o.fill(60, y, 9, 12); o.tri(53, y + 12, 75, y + 12, 64, y + 22); }
   const big = label.length * 12 <= 128;
   o.mid(label, big ? 47 : 51, big ? 2 : 1);
+}
+
+// typing on the dial: what there is so far, and the keys on a wheel
+const KEY_SETS = ['abcdefghijklmnopqrstuvwxyz', '0123456789'].map((set, i) => [...set, ['123', 'abc'][i], 'Del', 'OK']);
+function keysScreen(head, text, keys, at, caret) {
+  header(head);
+  o.text(text + (caret ? '_' : ''), 2, 13);
+  o.fill(0, 24, 128, 1);
+  const w = keys[at].length * 12 + 6, left = 64 - (w >> 1), n = keys.length;
+  o.round(left, 31, w, 22, 3);
+  o.text(keys[at], left + 4, 35, 2, 0);
+  [-1, 1].forEach((side) => {
+    let x = side < 0 ? left - 6 : left + w + 6;
+    for (let i = 1; i < n; i++) {
+      const s = keys[((at + side * i) % n + n) % n], lw = s.length * 6 - 1;
+      if (side < 0) x -= lw;
+      if (x < 0 || x + lw > 128) break;
+      o.text(s, x, 39);
+      x += side < 0 ? -6 : lw + 6;
+    }
+  });
 }
 
 function button(s, x, y, sel) { sel ? o.fill(x, y, 42, 18) : o.rect(x, y, 42, 18); o.text(s, x + 21 - s.length * 3, y + 5, 1, sel ? 0 : 1); }
@@ -310,7 +331,7 @@ function createClicker(millis = () => performance.now()) {
   function openMenu() {
     if (timerApp !== NO_APP) menuItems = [...(running() ? [] : timerApp === TABATA ? ['WORK', 'REST', 'REPS', 'GRADES', 'GRADE'] : ['TIME']), 'FINISH'];
     else if (local()) menuItems = ['KIND', 'SYSTEM', ...(marks.length ? ['UNDO'] : []), 'FINISH', 'DISCARD'];
-    else menuItems = ['TEST', 'UPDATE'];
+    else menuItems = ['TEST', 'ID', 'UPDATE'];
     menuItems.push('MUTE', 'POWER', 'CLOSE');
     menuPos = 0; changing = false; screen = 'MENU';
   }
@@ -328,6 +349,7 @@ function createClicker(millis = () => performance.now()) {
       case 'GRADE':   return ['Grade', gradeType > 0 ? pickedGrade() : 'n/a'];
       case 'TIME':    return ['Time', clockText(countdownS)];
       case 'TEST':    return ['Test'];
+      case 'ID':      return ['ID', ownId || CHIP_ID];
       case 'UPDATE':  return ['Firmware update', 'v' + VERSION];
       case 'MUTE':    return ['Mute', muted ? 'On' : 'Off'];
       case 'POWER':   return ['Power Off'];
@@ -376,12 +398,26 @@ function createClicker(millis = () => performance.now()) {
       case 'DISCARD': ask('DISCARD'); break;
       case 'WORK': case 'REST': case 'REPS': case 'GRADES': case 'TIME': changing = !changing; break;
       case 'GRADE':   if (gradeType > 0) changing = !changing; break;
+      case 'ID':      idTyped = ownId; keySet = keyPos = 0; screen = 'NAMING'; break;
       case 'UPDATE':  screen = 'UPDATE'; updateAt = millis(); break;
       case 'MUTE':    muted = !muted; break;
       case 'POWER':   screen = 'MAIN'; offAt = millis(); break;
       case 'TEST':    screen = 'TEST'; testDial = 0; testLast = '-'; break;
       default:        screen = 'MAIN';
     }
+  }
+
+  // ---------- The ID, typed ----------
+  const CHIP_ID = '3f2a';
+  let ownId = '', idTyped = '', keySet = 0, keyPos = 0;
+  function nextSet(stay) { keySet = 1 - keySet; keyPos = stay ? KEY_SETS[keySet].length - 3 : 0; }
+  function keysDone() { ownId = idTyped; screen = 'MENU'; }
+  function keyPress() {
+    const key = KEY_SETS[keySet][keyPos];
+    if (key === 'OK') keysDone();
+    else if (key === 'Del') idTyped = idTyped.slice(0, -1);
+    else if (key.length > 1) nextSet(true);
+    else if (idTyped.length < 12) idTyped += key;
   }
 
   // ---------- Input ----------
@@ -397,6 +433,7 @@ function createClicker(millis = () => performance.now()) {
       if (view() === 'LADDER') pick[kind] = clampTo(rowAt() + dir, 0, grades().length - 1);
       else if (view() === 'HOME') homePos = (homePos + dir + homeRows().length) % homeRows().length;
     }
+    else if (screen === 'NAMING') keyPos = (keyPos + dir + KEY_SETS[keySet].length) % KEY_SETS[keySet].length;
     else if (screen === 'STATS') statsFrom += dir;
     else if (screen === 'MENU' && changing) changeValue(dir);
     else if (now) menuPos = (menuPos + dir + now.length) % now.length;
@@ -415,6 +452,7 @@ function createClicker(millis = () => performance.now()) {
         break;
       case 'STATS':   ask('CLEAR'); break;
       case 'UPDATE':  if (millis() - updateAt > 1800) screen = 'MAIN'; break;
+      case 'NAMING':  keyPress(); break;
       case 'MENU':    pickItem(); break;
       case 'KINDS':   kind = kindsHere()[menuPos]; screen = 'MAIN'; break;
       case 'SYSTEMS': pickSystem(menuPos); screen = 'MAIN'; break;
@@ -446,6 +484,7 @@ function createClicker(millis = () => performance.now()) {
     if (!down) { if (held === style) markHeld(); return; }
     if (locked || offAt) return;
     if (screen === 'TEST') testLast = STYLES[style];
+    else if (screen === 'NAMING') { if (style === 'tick') keysDone(); else if (style === 'flash') nextSet(false); else idTyped = idTyped.slice(0, -1); }
     else if (style !== 'flash' && canDog()) {
       if (!held) { held = style; heldAt = millis(); }
       else if (held !== style) { held = ''; mark('dog'); }
@@ -471,7 +510,7 @@ function createClicker(millis = () => performance.now()) {
     }
   }
   // something on it is moving, so it needs drawing again
-  const busy = () => Boolean(dialAt || held) || run === 'GOING' || millis() - animAt < MARK_ANIM_MS + 50 || millis() < Math.max(toastUntil, lastDoneLit) + 50
+  const busy = () => Boolean(dialAt || held) || run === 'GOING' || screen === 'NAMING' || millis() - animAt < MARK_ANIM_MS + 50 || millis() < Math.max(toastUntil, lastDoneLit) + 50
     || offAt > 0 && millis() - offAt < 1050 || screen === 'UPDATE' && millis() - updateAt < 1850;
 
   // ---------- Drawing ----------
@@ -544,6 +583,7 @@ function createClicker(millis = () => performance.now()) {
     else if (locked) lockedScreen();
     else if (up) list({ MENU: 'Menu', KINDS: 'Climbing type', SYSTEMS: 'Grade type', HISTORY: 'Undo', PAST: 'Reopen session' }[screen], up, menuPos, changing);
     else if (screen === 'STATS') drawStats();
+    else if (screen === 'NAMING') keysScreen('ID', idTyped, KEY_SETS[keySet], keyPos, (now / 500 | 0) % 2);
     else if (screen === 'UPDATE') {
       header('Firmware update');
       if (now - updateAt < 1800) o.mid('Checking', 28); else { o.mid('Up to date', 24); button('OK', 43, 46, true); }
@@ -567,7 +607,7 @@ function createClicker(millis = () => performance.now()) {
     else if (millis() - offAt < 1000) bye();
   }
 
-  return { step, dial, press, lock, draw, busy, get locked() { return locked; }, get state() { return { screen, view: view(), kind, row: rowAt(), marks, past, shared, off: offAt > 0 }; },
+  return { step, dial, press, lock, draw, busy, get locked() { return locked; }, get state() { return { screen, id: ownId || CHIP_ID, view: view(), kind, row: rowAt(), marks, past, shared, off: offAt > 0 }; },
     // turned, not pressed after all
     dialCancel() { dialAt = 0; } };
 }
