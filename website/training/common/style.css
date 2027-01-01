@@ -869,6 +869,26 @@ input[type="checkbox"].nice-radios:checked + label:before {
     min-width: 0;
 }
 
+/* Eight chips, as the trad grades: two rows of four, as --column never fits them on one */
+.setting-group:has(> .picker > [type="radio"]:nth-of-type(8)) {
+    container-type: inline-size;
+}
+.picker.picker:has(> [type="radio"]:nth-of-type(8)) {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+}
+@container (max-width: 320px) {
+    .picker:has(> [type="radio"]:nth-of-type(8)) > .nice-radios + label {
+        padding-left: var(--s1);
+        padding-right: var(--s1);
+    }
+}
+@container (max-width: 260px) {
+    .picker:has(> [type="radio"]:nth-of-type(8)) > .nice-radios + label {
+        font-size: var(--t-xs);
+    }
+}
+
 /* ================= Icons ================= */
 .demo-icon {
     font-family: "fontello";

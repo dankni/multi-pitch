@@ -19,12 +19,32 @@
 .ukc-prompt a {
     text-decoration: underline;
 }
-/* The table of conversions: a colour for each grade the charts count, and a row that fits a phone */
+/* The table of conversions: a colour for each grade the charts count, slid sideways
+   where it is wider than the screen, its first column staying put */
+.conversion-scroll {
+    overflow-x: auto;
+}
 .conversion-table {
     font-size: var(--t-sm);
+    white-space: nowrap;
 }
-.conversion-table td {
-    padding: var(--s2) var(--s1);
+.overlay .conversion-table th, .overlay .conversion-table td {
+    padding: var(--s2);
+}
+.conversion-table th:first-child, .conversion-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+}
+/* the row's stripe over the surface, so what slides under doesn't show through */
+.conversion-table tbody tr:nth-child(even) td:first-child {
+    background: linear-gradient(light-dark(rgba(16, 24, 40, 0.04), rgba(255, 255, 255, 0.06)) 0 100%) var(--surface);
+}
+.conversion-table tbody tr:nth-child(even) {
+    background: none;
+}
+.conversion-table tbody tr:nth-child(even) td:not(:first-child) {
+    background: light-dark(rgba(16, 24, 40, 0.04), rgba(255, 255, 255, 0.06));
 }
 .conversion-table .between {
     font-size: var(--t-xs);
@@ -36,13 +56,10 @@
     font-size: var(--t-xs);
     color: var(--ink-2);
 }
-.conversion-table abbr {
-    text-decoration: none;
-}
 .conversion-table .swatch {
     vertical-align: -1px;
 }
-.conversion-table + .show-more {
+.conversion-scroll + .show-more {
     display: block;
     margin: var(--s3) auto 0;
     padding: var(--s2) var(--s5);

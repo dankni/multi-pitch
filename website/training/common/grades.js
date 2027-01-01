@@ -33,6 +33,19 @@ function boulderNumber(grade){
     return v === "" ? -2 : v === "VB" ? -1 : Number(v.slice(1));
 }
 
+// The easiest V grade with the same British one: V8 is 6b, as V7 is
+function boulderStep(grade){
+    let v = boulderV(grade);
+    let row = gradeConversions.boulder.find(each => each.v === v);
+    return row ? gradeConversions.boulder.find(each => each.british === row.british).v : "";
+}
+
+function boulderBritish(grade){
+    let v = boulderV(grade);
+    let row = gradeConversions.boulder.find(each => each.v === v);
+    return row ? row.british : grade;
+}
+
 /* The gym session's sport ladder: French, as a UK wall labels its routes, and
    all on the progress page's sport ladder. With "split out low grades" on, 4 to
    5+ are 4a to 5c, as the chart counts them - see ukc.sportGrade. "Show plus
@@ -44,9 +57,13 @@ var gymSportHigherPlus = gymSportHigher.flatMap(grade => grade === "9c" ? [grade
 // all of them in one order, to find the hardest of a session with any in it
 var gymSportOrder = ["4", "4a", "4b", "4+", "4c", "5", "5a", "5b", "5+", "5c"].concat(gymSportHigherPlus);
 
-// Routes, a row per British grade, each other system as the range it spans
+// Routes, a row per British grade, each other system as the range it spans, or its names where it has none
+function nameSpan(names){
+    return names.length > 1 ? [names[0], names[names.length - 1]] : names[0];
+}
 var routeGradeTable = gradeConversions.trad.filter(row => row.ranges)
-    .map(row => Object.assign({ "uk" : row.british, "tech" : row.tech }, row.ranges));
+    .map(row => Object.assign({ "uk" : row.british, "tech" : row.tech },
+        Object.fromEntries(Object.keys(row.names).map(system => [system, nameSpan(row.names[system])])), row.ranges));
 
 // easiest first
 var tradLadder = gradeConversions.trad.map(row => row.british);
@@ -87,14 +104,34 @@ function tradName(system, grade){
     return tradSystems[system] ? tradSystems[system][tradStep(system, grade)] || grade : grade;
 }
 
-var sportYds = Object.fromEntries(gradeConversions.sport.map(row => [row.french, row.names.yds[0]]));
-Object.keys(gradeConversions.wall).forEach(grade => { sportYds[grade] = sportYds[gradeConversions.wall[grade].slice(-1)[0]]; });
+// The name each French grade is shown by, by system, as tradSystems
+var sportSystems = {};
+gradeConversions.sport.forEach(row => ["yds", "australian"].filter(system => row.names[system]).forEach(system => {
+    sportSystems[system] = Object.assign(sportSystems[system] || {}, { [row.french] : row.names[system][0] });
+}));
+Object.values(sportSystems).forEach(names => Object.keys(gradeConversions.wall).forEach(grade => {
+    names[grade] = names[gradeConversions.wall[grade].slice(-1)[0]];
+}));
+
+// The French grade whose name this one takes: 6c+ has no Ewbank of its own, so 6c's
+function sportStep(grade){
+    let names = sportSystems[gradeChoice("sport")];
+    let rung = sportLadder.indexOf(grade);
+    if(!names || names[grade] || rung === -1){ return grade; }
+    while(rung > 0 && !names[sportLadder[rung]]){ rung--; }
+    return sportLadder[rung];
+}
+
+function sportName(grade){
+    let names = sportSystems[gradeChoice("sport")];
+    return names ? names[sportStep(grade)] || grade : grade;
+}
 
 // standard is the one until another is picked
 var gradeChoices = {
-    "boulder" : { "key" : "progressBoulderGrades", "title" : "Bouldering", "standard" : "hueco", "systems" : { "font" : "Font", "hueco" : "Hueco (V)" } },
-    "sport"   : { "key" : "sportGradeSystem", "title" : "Sport", "standard" : "french", "systems" : { "french" : "French", "yds" : "YDS" } },
-    "trad"    : { "key" : "tradGradeSystem", "title" : "Trad", "standard" : "british", "systems" : { "british" : "British", "uiaa" : "UIAA", "french" : "French", "yds" : "YDS", "saxon" : "Saxon", "australian" : "Australian" } }
+    "boulder" : { "key" : "progressBoulderGrades", "title" : "Bouldering", "standard" : "hueco", "systems" : { "british" : "British", "font" : "Font", "hueco" : "Hueco (V)" } },
+    "sport"   : { "key" : "sportGradeSystem", "title" : "Sport", "standard" : "french", "systems" : { "french" : "French", "yds" : "YDS", "australian" : "Ewbank" } },
+    "trad"    : { "key" : "tradGradeSystem", "title" : "Trad", "standard" : "british", "systems" : { "british" : "British", "uiaa" : "UIAA", "french" : "French", "yds" : "YDS", "norwegian" : "Norwegian", "saxon" : "Saxon", "australian" : "Ewbank", "brazilian" : "Brazilian" } }
 };
 
 function gradeChoice(kind){
@@ -108,16 +145,17 @@ function keepGradeChoice(kind, system){
     if(typeof syncSoon === "function"){ syncSoon(); }
 }
 
-// A route's grade in the system picked; a boulder's is converted by boulderChartGrade()
+// A grade in the system picked; a boulder's as Font or V is converted by boulderChartGrade()
 function gradeName(kind, grade){
-    if(kind === "sport" && gradeChoice("sport") === "yds"){ return sportYds[grade] || grade; }
+    if(kind === "boulder" && gradeChoice("boulder") === "british"){ return boulderBritish(grade); }
+    if(kind === "sport"){ return sportName(grade); }
     if(kind === "trad"){ return tradName(gradeChoice("trad"), grade); }
     return grade;
 }
 
 // Rows for a ladder's app.grades, none in French, which needs no other name
 function sportGradeRows(){
-    return gradeChoice("sport") === "yds" ? gymSportOrder.map(grade => ({ "key" : grade, "french" : grade, "yds" : sportYds[grade], "system" : "sportYds" })) : [];
+    return gradeChoice("sport") === "french" ? [] : gymSportOrder.map(grade => ({ "key" : grade, "french" : grade, "sport" : sportName(grade), "system" : "sportNamed" }));
 }
 
 // data-change names what the page does with the pick

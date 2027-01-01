@@ -7,10 +7,10 @@
     const showAtMost = 25;
     const kinds = ["Climbing", "Fingerboard", "Other"];   // the time bars', in their order
 
-    // V grades by their number: V9 is below V10, which it isn't as text. A Font grade as logged.
+    // V grades by their number: V9 is below V10, which it isn't as text. As logged, unless British is picked.
     function hardestV(climbs){
         let hardest = climbs.reduce((max, name) => boulderNumber(name) > boulderNumber(max) ? name : max, "");
-        return boulderNumber(hardest) < 0 ? "" : hardest;
+        return boulderNumber(hardest) < 0 ? "" : gradeName("boulder", hardest);
     }
 
     const styleNames = { "endurance" : "Endurance", "power" : "Power Endurance" };

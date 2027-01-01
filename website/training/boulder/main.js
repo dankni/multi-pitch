@@ -101,7 +101,7 @@ var app = {
         "font"    : { "main" : "font", "also" : ["v", "brit"] },
         "british" : { "main" : "brit", "also" : ["v", "font"] },
         // the sport climbs' own, whichever is picked
-        "sportYds" : { "main" : "yds",  "also" : ["french"] }
+        "sportNamed" : { "main" : "sport", "also" : ["french"] }
     },
     "newSession" : () => Object.assign(ladderSession(), { "boulderScale" : systemScale() }),
     // boulders and sport climbs together, for the longest session in common/records.js

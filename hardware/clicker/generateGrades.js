@@ -37,11 +37,11 @@ export function clickerGrades() {
     SPORT_SYSTEMS: [
       ['French', sport.map(row => row.french)],
       ['YDS', named(sport, 'french', 'yds', true)],
-      ['Australian', named(sport, 'french', 'australian', true)],
+      ['Ewbank', named(sport, 'french', 'australian', true)],
     ],
     TRAD_SYSTEMS: [
       ['British', routes.map(row => row.british)],
-      ...[['UIAA', 'uiaa'], ['Norwegian', 'norwegian'], ['YDS', 'yds'], ['Australian', 'australian'], ['Saxon', 'saxon'], ['French', 'french']]
+      ...[['UIAA', 'uiaa'], ['Norwegian', 'norwegian'], ['YDS', 'yds'], ['Ewbank', 'australian'], ['Saxon', 'saxon'], ['French', 'french'], ['Brazilian', 'brazilian']]
         .map(([name, id]) => [name, named(routes, 'british', id)]),
     ],
   };

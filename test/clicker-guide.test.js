@@ -22,7 +22,7 @@ function box() {
 test('it has the clicker\'s grades and version', () => {
   const systems = [...firmware('grades.h').matchAll(/\{ "([^"]+)",\s*((?:"[^"]*"\s*)+)\}/g)].map(([, name, text]) =>
     ({ name, grades: [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]).join('').split(' ').map((g) => ({ label: g.split('=')[0], key: g.split('=')[1] || g })) }));
-  assert.equal(systems.length, 13);
+  assert.equal(systems.length, 14);
   assert.deepEqual(KINDS.flatMap((kind) => kind.systems), systems);
   assert.equal(VERSION, /FW_VERSION\s+"([^"]+)"/.exec(firmware('main.cpp'))[1]);
 });

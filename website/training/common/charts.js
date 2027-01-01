@@ -322,18 +322,25 @@ function fontColumns(present){
     return fontBoulderOrder.slice(present.includes("f3") ? 0 : 1, hardest + 1);
 }
 
-/* Boulders are charted in Font or V, as picked (gradeChoices in grades.js), whichever
+/* Boulders are charted in Font, V or British, as picked (gradeChoices in grades.js), whichever
    they were logged in: a V grade as Font is the first Font grade that counts as
-   it, so the two only roughly agree */
+   it, so the two only roughly agree. British is kept as V, the grades that share
+   one in the easiest's column, and named by gradeName() */
 function boulderChartFont(){
     return gradeChoice("boulder") === "font";
 }
 
+function boulderChartBritish(){
+    return gradeChoice("boulder") === "british";
+}
+
 function boulderChartGrade(grade){
+    if(boulderChartBritish()){ return boulderStep(grade); }
     return boulderChartFont() ? boulderFont(grade) : boulderV(grade);
 }
 
 function boulderColumns(present){
+    if(boulderChartBritish()){ return vColumns(present).filter(grade => boulderStep(grade) === grade); }
     return boulderChartFont() ? fontColumns(present) : vColumns(present);
 }
 
@@ -350,9 +357,8 @@ function tradChartGrade(grade){
 }
 
 // Each kind of climb a chart is drawn for: its columns, a grade as charted, its grade colours and what one is called
-var sameGrade = grade => grade;
 var climbKinds = {
-    "sport"   : { "columns" : sportColumns,   "shown" : sameGrade,         "band" : gradeBands.sport,   "noun" : "climb",      "title" : "Sport" },
+    "sport"   : { "columns" : sportColumns,   "shown" : sportStep,         "band" : gradeBands.sport,   "noun" : "climb",      "title" : "Sport" },
     "boulder" : { "columns" : boulderColumns, "shown" : boulderChartGrade, "band" : gradeBands.boulder, "noun" : "boulder",    "title" : "Bouldering" },
     "trad"    : { "columns" : tradColumns,    "shown" : tradChartGrade,    "band" : gradeBands.trad,    "noun" : "trad climb", "title" : "Trad" }
 };

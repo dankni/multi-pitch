@@ -141,8 +141,8 @@ function gradeRank(kind, grade){
 }
 
 function goalGrades(kind){
-    if(kind === "boulder"){ return gradeLadder(kind).slice(1); }
-    return gradeLadder(kind).filter(grade => climbKinds[kind].shown(grade) === grade);
+    let grades = gradeLadder(kind).filter(grade => climbKinds[kind].shown(grade) === grade);
+    return kind === "boulder" ? grades.slice(1) : grades;
 }
 
 function goalDone(goal, month){
@@ -361,7 +361,7 @@ function showGoalForm(){
     grade.hidden = kind === "";
     let list = kind === "" ? "" : kind + " " + gradeChoice(kind);
     if(kind !== "" && grade.dataset.list !== list){
-        // a boulder's stays picked as Font or V is changed
+        // a boulder's stays picked as its system is changed
         let picked = (grade.dataset.list || "").split(" ")[0] === kind ? climbKinds[kind].shown(grade.value) : "";
         grade.dataset.list = list;
         grade.innerHTML = `<option value="">Any grade</option>` + goalGrades(kind).map(name => `<option value="${name}">${gradeName(kind, name)}</option>`).join("");
@@ -369,7 +369,7 @@ function showGoalForm(){
     }
 }
 
-// Font or V, the same setting as the progress page's and Profile's
+// The same setting as the progress page's and Profile's
 function setGoalGrades(input){
     keepGradeChoice(input.dataset.kind, input.value);
     showGoalForm();

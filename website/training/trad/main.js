@@ -52,12 +52,14 @@ var app = {
         "uiaa"    : { "main" : "uiaa", "also" : ["brit"] },
         "french"  : { "main" : "french", "also" : ["brit"] },
         "yds"     : { "main" : "yds", "also" : ["brit"] },
+        "norwegian" : { "main" : "norwegian", "also" : ["brit"] },
         "saxon"   : { "main" : "saxon", "also" : ["brit"] },
         "australian" : { "main" : "australian", "also" : ["brit"] },
+        "brazilian" : { "main" : "brazilian", "also" : ["brit"] },
         // the boulders' and sport climbs' own, whichever is picked
         "hueco"   : { "main" : "v",    "also" : ["font"] },
         "font"    : { "main" : "font", "also" : ["v"] },
-        "sportYds" : { "main" : "yds", "also" : ["french"] }
+        "sportNamed" : { "main" : "sport", "also" : ["french"] }
     },
     // merged with the day in UKC unless switched off - ukcOff saved only then
     "newSession" : () => Object.assign(ladderSession(), { "ukcOff" : false }),

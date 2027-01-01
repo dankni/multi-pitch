@@ -322,12 +322,13 @@ var accountPanel = `<aside id="account" class="overlay open">
         </div>
     </section>
     <!-- weight and injuries, kept by common/bio.js -->
-    <section class="card-group" id="bioCard">
-        <div class="card">
-            <div class="card-head">
+    <section class="card-group folds" id="bioCard">
+        <details class="card" id="bioDetails">
+            <summary class="card-head">
                 <span class="card-icon"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.5 2.7 8.2a3.2 3.2 0 0 1 4.6-4.5l.7.7.7-.7a3.2 3.2 0 0 1 4.6 4.5z"/></svg></span>
                 <h3 class="card-label">Bio</h3>
-            </div>
+                ${foldChevron}
+            </summary>
             <ul class="card-rows">
                 <li><span>Weight</span><a href="/training/weight/" id="bioWeightLink"></a></li>
                 <li><span>Injuries</span><a href="/training/injuries/" id="bioInjuriesLink"></a></li>
@@ -340,7 +341,7 @@ var accountPanel = `<aside id="account" class="overlay open">
                 Leave this off to keep this data local only. Turn it on to send your data to our server (encrypted), for
                 back up or syncing to other devices.
             </p>
-        </div>
+        </details>
     </section>
     <section class="card-group folds">
         <details class="card" id="gradesDetails">

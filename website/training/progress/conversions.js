@@ -30,25 +30,27 @@
 
     function boulderTable(){
         let hidden = hiddenAfter(boulderGradeTable, "v", "V8");
-        return `<table class="log-table conversion-table">
+        return `<div class="conversion-scroll"><table class="log-table conversion-table">
             <thead><tr><th>V</th><th>Font</th><th>British</th></tr></thead>
             <tbody>${boulderGradeTable.map((grade, index) => `<tr${hidden(index)}>
                 <td>${swatch(gradeBands.boulder(grade.v))}${grade.v}</td>
                 <td>${grade.font}</td><td>${grade.brit}</td>
             </tr>`).join("")}</tbody>
-        </table>` + showMore;
+        </table></div>` + showMore;
     }
 
     function routeTable(){
         let hidden = hiddenAfter(routeGradeTable, "uk", "E4");
-        return `<table class="log-table conversion-table">
-            <thead><tr><th>UK</th><th>UIAA</th><th>French</th><th>YDS</th><th><abbr title="Norwegian">Nor</abbr></th></tr></thead>
+        return `<div class="conversion-scroll"><table class="log-table conversion-table">
+            <thead><tr><th>UK</th><th>UIAA</th><th>French</th><th>YDS</th>
+                <th>Norwegian</th><th>Saxon</th><th>Ewbank</th><th>Brazilian</th></tr></thead>
             <tbody>${routeGradeTable.map((grade, index) => `<tr${hidden(index)}>
                 <td>${swatch(gradeBands.trad(grade.uk))}${grade.uk}<small>${span(grade.tech)}</small></td>
                 <td>${span(grade.uiaa)}</td><td>${span(grade.french)}</td>
                 <td>${span(grade.yds)}</td><td>${span(grade.norwegian)}</td>
+                <td>${span(grade.saxon)}</td><td>${span(grade.australian)}</td><td>${span(grade.brazilian)}</td>
             </tr>`).join("")}</tbody>
-        </table>` + showMore;
+        </table></div>` + showMore;
     }
 
     document.getElementById("boulderConversions").innerHTML = boulderTable();

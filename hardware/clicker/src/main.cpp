@@ -87,7 +87,7 @@
 
 // ---------- Settings ----------
 #define DEVICE_NAME      "Clicker"    // the app looks for a name starting with this
-#define FW_VERSION       "1.7"        // bump for each release: npm run release-clicker reads it
+#define FW_VERSION       "1.8"        // bump for each release: npm run release-clicker reads it
 #define DIAL_REVERSE     1
 #define DIAL_HALF_STEP   0            // set to 1 if it takes two clicks to move one step
 #define LONG_PRESS_MS    700          // hold this long to open the menu

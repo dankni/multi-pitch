@@ -39,7 +39,7 @@
         "trad" : grade => tradLadder.includes(grade)
     };
 
-    // each grade as charted - a boulder in Font or V, as picked under the cog
+    // each grade as charted - a boulder in the system picked under the cog
     function climbsOfKind(logs, kind){
         let climbs = [];
         let shown = climbKinds[kind].shown;

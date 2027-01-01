@@ -3238,7 +3238,7 @@ describe('Training apps', function () {
 
         describe('Grade conversions', function () {
 
-            it('switches to routes in five systems', () => {
+            it('switches to routes in every system, scrolled sideways on a phone', () => {
                 cy.visit(appUrl + '/training/progress/');
                 cy.get('nav .icon-info').click();
                 cy.get('label[for="conversions-route"]').click();
@@ -3247,6 +3247,12 @@ describe('Training apps', function () {
                 cy.get('#routeConversions tbody tr').should('have.length', 17);
                 cy.get('#routeConversions tbody tr').eq(6).should('contain', 'E1').and('contain', '5.10a to c');
                 cy.get('#routeConversions tbody tr').eq(6).find('.swatch').should('have.class', 'band-hard');
+                cy.get('#routeConversions tbody tr').eq(7).should('contain', 'VIIIb').and('contain', 'VI to VIsup').and('contain', '20 to 21');
+                cy.viewport(375, 700);
+                cy.get('#routeConversions .conversion-scroll').should(($box) => expect($box[0].scrollWidth).to.be.above($box[0].clientWidth))
+                    .scrollTo('right');
+                cy.contains('#routeConversions th', 'Brazilian').should('be.visible');
+                cy.document().then((doc) => expect(doc.documentElement.scrollWidth).to.be.at.most(375));
             });
         });
 
@@ -4488,6 +4494,8 @@ describe('Training apps', function () {
                 expect(order).to.deep.equal([...order].sort((a, b) => a - b)).and.not.to.include(-1);
             });
             cy.get('#bioSync').should('not.be.checked');
+            cy.get('#bioWeightLink').should('not.be.visible');
+            cy.get('#bioDetails summary').click();
             cy.get('#bioInjuriesLink').should('have.text', '1 active');
             cy.get('#bioWeightLink').should('have.text', 'Add').click();
             cy.location('pathname').should('eq', '/training/weight/');
@@ -4876,6 +4884,32 @@ describe('Training apps', function () {
             cy.window().then((win) => expect(win.localStorage.getItem('progressBoulderGrades')).to.equal('font'));
         });
 
+        it('charts and names boulders in British, V grades that share one together', () => {
+            const goals = JSON.stringify({ '2026-09': [{ id: 1, type: 'climbs', amount: 2, kind: 'boulder', grade: 'V8' }] });
+            cy.visit(appUrl + '/training/progress/', { onBeforeLoad: (win) => {
+                win.localStorage.setItem('progressBoulderGrades', 'british');
+                win.localStorage.setItem('trainingGoals', goals);
+                win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['V3', 'V7', 'f7B+'] }]));
+            } });
+            cy.get('#boulderChart title').contains('6b: 2').should('exist');
+            cy.get('#boulderChart title').contains('5a: 1').should('exist');
+            cy.get('#boulderChart').should('not.contain', 'V');
+            cy.contains('hardest 6b').should('exist');
+            cy.visit(appUrl + '/training/goals/');
+            cy.get('.goal').eq(0).should('contain', '≥ 6b').and('have.class', 'met');
+            cy.get('.goal').eq(0).find('.icon-wrench').click();
+            cy.get('#goalGrade').should('have.value', 'V7');
+            cy.get('#goalGrade option').then((options) => expect([...options].map((option) => option.textContent))
+                .to.deep.equal(['Any grade', '4a', '4b', '4c', '5a', '5b', '5c', '6a', '6b', '6c', '7a', '7b', '7c']));
+            openProfile();
+            cy.get('#gradesDetails summary').click();
+            cy.get('#boulderChartGrades-british').should('be.checked');
+            cy.get('#boulderChartGrades-font').check({ force: true });
+            cy.get('#boulderChartGrades-british').check({ force: true });
+            cy.visit(appUrl + '/training/boulder/');
+            cy.window().then((win) => expect(win.shownName('V8')).to.equal('6b'));
+        });
+
         it('names goals in the grades picked on the goals and Profile pages, counting the same climbs', () => {
             const goals = JSON.stringify({ '2026-09': [{ id: 1, type: 'climbs', amount: 2, kind: 'boulder', grade: 'V4' },
                 { id: 2, type: 'climbs', amount: 1, kind: 'sport', grade: '6b' }, { id: 3, type: 'climbs', amount: 1, kind: 'trad', grade: 'VS' }] });
@@ -4912,6 +4946,24 @@ describe('Training apps', function () {
             cy.window().then((win) => expect([win.shownName('6b'), win.shownName('VS'), win.shownName('V4')]).to.deep.equal(['5.10d', 'V', 'V4']));
         });
 
+        it('names sport grades in Ewbank, 6c+ as 6c', () => {
+            cy.visit(appUrl + '/training/progress/', { onBeforeLoad: (win) => {
+                win.localStorage.setItem('boulderLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: [], sport: ['6b', '6c', '6c+'] }]));
+            } });
+            openProfile();
+            cy.get('#gradesDetails summary').click();
+            cy.get('label[for="sportChartGrades-australian"]').should('have.text', 'Ewbank');
+            cy.get('#sportChartGrades-australian').check({ force: true });
+            cy.visit(appUrl + '/training/progress/');
+            cy.get('#sportChart title').contains('20: 1').should('exist');
+            cy.get('#sportChart title').contains('22: 2').should('exist');
+            cy.contains('hardest 22').should('exist');
+            ['boulder', 'trad'].forEach((app) => {
+                cy.visit(appUrl + '/training/' + app + '/');
+                cy.window().then((win) => expect([win.shownName('6b'), win.shownName('4a'), win.shownName('6c+')]).to.deep.equal(['20', '12', '22']));
+            });
+        });
+
         it('names trad grades in every system within the ranges of the conversion table on Logs', () => {
             cy.visit(appUrl + '/training/trad/', { onBeforeLoad: (win) => win.localStorage.setItem('tradLog', JSON.stringify([{ id: 1, date: '2026-09-10', climbs: ['HVD', 'E2'] }])) });
             cy.window().then((win) => {
@@ -4924,7 +4976,7 @@ describe('Training apps', function () {
                 }));
             });
             cy.get('#primaryButton').click();
-            [['french', '6b'], ['yds', '5.10c'], ['saxon', 'VIIIb'], ['australian', '20']].forEach(([system, name]) => {
+            [['french', '6b'], ['yds', '5.10c'], ['norwegian', '6'], ['saxon', 'VIIIb'], ['brazilian', 'VI'], ['australian', '20']].forEach(([system, name]) => {
                 cy.get('#system-' + system).check({ force: true });
                 cy.get('#row-E2 .route-grade').should('have.text', name);
                 cy.get('#row-E2 .route-colour').should('have.text', 'E2');

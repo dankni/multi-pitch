@@ -15,7 +15,8 @@ const order = {
     yds: [...Array.from({ length: 10 }, (_, i) => '5.' + i), ...[10, 11, 12, 13, 14, 15].flatMap(each => ['a', 'b', 'c', 'd'].map(letter => `5.${each}${letter}`))],
     norwegian: ['2', '3', ...signed(['4', '5', '6', '7', '8', '9', '10'])],
     saxon: ['I', 'II', 'III', 'IV', 'V', 'VI', ...['VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'].flatMap(each => ['a', 'b', 'c'].map(letter => each + letter))],
-    australian: Array.from({ length: 40 }, (_, i) => String(i))
+    australian: Array.from({ length: 40 }, (_, i) => String(i)),
+    brazilian: [...['I', 'II', 'III', 'IV', 'V', 'VI'].flatMap(each => [each, each + 'sup']), ...[7, 8, 9, 10, 11, 12].flatMap(each => ['a', 'b', 'c'].map(letter => each + letter))]
 };
 const place = (system, name) => {
     const at = order[system].indexOf(name);
@@ -26,7 +27,7 @@ const span = (system, range) => [].concat(range).map(name => place(system, name)
 
 for (const [kind, rows] of [['trad', trad], ['sport', sport]]) {
     test(`${kind} names get harder down the table, in every system`, () => {
-        for (const system of ['uiaa', 'french', 'yds', 'norwegian', 'saxon', 'australian']) {
+        for (const system of ['uiaa', 'french', 'yds', 'norwegian', 'saxon', 'australian', 'brazilian']) {
             const places = rows.flatMap(row => (row.names[system] || []).map(name => place(system, name)));
             places.slice(1).forEach((at, i) => assert.ok(kind === 'sport' ? at >= places[i] : at > places[i], `${system}: ${order[system][at]}`));
         }

@@ -2,7 +2,7 @@
    it, and a working copy of what it does (hardware/clicker/src/main.cpp, whose names are kept
    here). test/clicker-guide.test.js checks its grades against the clicker's own. */
 (() => {
-const VERSION = '1.7';
+const VERSION = '1.8';
 const mix = (a, b, t) => a + (b - a) * t;
 
 // =====================================================================
@@ -157,10 +157,10 @@ const KINDS = [
   { name: 'Sport', systems: [
     { name: 'French', grades: same(sport.map((row) => row.french)) },
     { name: 'YDS', grades: named(sport, 'french', 'yds', true) },
-    { name: 'Australian', grades: named(sport, 'french', 'australian', true) } ] },
+    { name: 'Ewbank', grades: named(sport, 'french', 'australian', true) } ] },
   { name: 'Trad', systems: [
     { name: 'British', grades: same(routes.map((row) => row.british)) },
-    ...[['UIAA', 'uiaa'], ['Norwegian', 'norwegian'], ['YDS', 'yds'], ['Australian', 'australian'], ['Saxon', 'saxon'], ['French', 'french']]
+    ...[['UIAA', 'uiaa'], ['Norwegian', 'norwegian'], ['YDS', 'yds'], ['Ewbank', 'australian'], ['Saxon', 'saxon'], ['French', 'french'], ['Brazilian', 'brazilian']]
       .map(([name, id]) => ({ name, grades: named(routes, 'british', id) })) ] },
 ];
 const gradesOf = (kind, system) => KINDS[kind].systems[system].grades;

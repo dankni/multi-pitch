@@ -18,8 +18,8 @@ const System SPORT_SYSTEMS[] = {
     "5.5=4a 5.6=4b 5.7=4c 5.8=5b 5.9=5c 5.10a=6a 5.10b=6a 5.10c=6a+ 5.10d=6b 5.11a=6b+ 5.11b=6c 5.11c=6c+ 5.11d=7a "
     "5.12a=7a+ 5.12b=7b 5.12c=7b+ 5.12d=7c 5.13a=7c+ 5.13b=8a 5.13c=8a+ 5.13d=8b 5.14a=8b+ 5.14b=8c 5.14c=8c+ "
     "5.14d=9a 5.15a=9a+ 5.15b=9b 5.15c=9b+ 5.15d=9c" },
-  { "Australian",
-    "12=4a 13=4b 14=4c 15=5a 16=5b 17=5c 18=6a 19=6a+ 20=6b 21=6b+ 22=6c 23=6c+ 24=7a 25=7a+ 26=7b 27=7b+ 28=7c "
+  { "Ewbank",
+    "12=4a 13=4b 14=4c 15=5a 16=5b 17=5c 18=6a 19=6a+ 20=6b 21=6b+ 22=6c 23=7a 24=7a+ 25=7b 26=7b+ 27=7c 28=7c+ "
     "29=8a 30=8a+ 31=8b 32=8b+ 33=8c 34=8c+ 35=9a 36=9a+ 37=9b 38=9b+ 39=9c" },
 };
 const System TRAD_SYSTEMS[] = {
@@ -35,13 +35,16 @@ const System TRAD_SYSTEMS[] = {
     "5.2=M 5.3=D 5.4=VD 5.5=S 5.6=HS 5.7=VS 5.8=VS 5.9=HVS 5.10a=E1 5.10b=E1 5.10c=E2 5.10d=E2 5.11a=E3 5.11b=E3 "
     "5.11c=E4 5.11d=E4 5.12a=E5 5.12b=E5 5.12c=E6 5.12d=E6 5.13a=E7 5.13b=E7 5.13c=E8 5.13d=E8 5.14a=E9 5.14b=E9 "
     "5.14c=E10 5.14d=E10 5.15a=E11 5.15b=E11" },
-  { "Australian",
-    "7=M 8=D 10=VD 11=S 12=S 13=HS 14=VS 15=VS 16=VS 17=HVS 18=E1 19=E1 20=E2 21=E2 22=E3 23=E3 24=E4 25=E5 26=E5 "
-    "27=E6 28=E6 29=E7 30=E8 31=E8 32=E9 33=E9 34=E10 35=E10 36=E11 37=E11" },
+  { "Ewbank",
+    "7=M 8=D 10=VD 11=S 12=S 13=HS 14=VS 15=VS 16=VS 17=HVS 18=E1 19=E1 20=E2 21=E2 22=E3 23=E4 24=E5 25=E5 26=E6 "
+    "27=E6 28=E7 29=E7 30=E8 31=E8 32=E9 33=E9 34=E10 35=E10 36=E11 37=E11" },
   { "Saxon",
     "II=M III=D IV=VD V=S VI=HS VIIa=VS VIIb=HVS VIIc=E1 VIIIa=E1 VIIIb=E2 VIIIc=E3 IXa=E3 IXb=E4 IXc=E5 Xa=E5 "
     "Xb=E6 Xc=E7 XIa=E7 XIb=E8 XIc=E9 XIIa=E9 XIIb=E10 XIIc=E10 XIIIa=E11" },
   { "French",
     "2=M 3a=D 3b=D 3c=VD 4a=S 4b=HS 4c=VS 5a=VS 5b=HVS 5c=HVS 6a=E1 6a+=E1 6b=E2 6b+=E3 6c=E3 6c+=E4 7a=E4 7a+=E5 "
     "7b=E5 7b+=E6 7c=E6 7c+=E7 8a=E7 8a+=E8 8b=E8 8b+=E9 8c=E9 8c+=E10 9a=E10 9a+=E11 9b=E11" },
+  { "Brazilian",
+    "II=M IIsup=D III=VD IIIsup=S IV=HS IVsup=VS V=HVS Vsup=E1 VI=E2 VIsup=E2 7a=E3 7b=E3 7c=E4 8a=E5 8b=E5 8c=E6 "
+    "9a=E6 9b=E7 9c=E7 10a=E8 10b=E8 10c=E9 11a=E9 11b=E10 11c=E10 12a=E11 12b=E11" },
 };
